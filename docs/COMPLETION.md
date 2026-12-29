@@ -1,6 +1,6 @@
 # Completion table
 
-Tested means: run in Chromium with the web build of the React Native apps, against the real server and PostgreSQL. The three APK files were built and their signatures checked, but no Android phone or emulator was available to run them.
+Tested means: run in Chromium with the web build of the React Native apps, against the real server and PostgreSQL. The apps were also started on an Android 11 emulator without a full keyboard; see the last rows of the checks.
 
 "Functions working" lists what the screen does; "Tested" says which of it was really tried by a flow test. "Compared" means: a picture of the built screen was placed next to your screenshot and checked. Small differences remain everywhere: Inter font, slightly larger text, sample data and dates, no iPhone status bar.
 
@@ -59,12 +59,14 @@ Tested means: run in Chromium with the web build of the React Native apps, again
 | Admin flow: add, edit, delete, reply, settings, CSV file, limited role | All steps pass |
 | Hindi at 340 px and English at 320 px, all app screens | No overlap or cut text, except names shortened with "…" |
 | Tablet size 1024 x 768 | Home screen of each app only |
+| Android 11 emulator: login and home page of all three apps, search, rider order page with route | Pass. Map pictures could not load there because of its network |
+| Android 11 emulator: over-the-air update of the customer app, from download to restart and next start | Pass |
 
 Public website: English and Hindi at 1280, 390 and 340 px, contact form with wrong input, no internet and right input. All pass.
 
 ## Not tested
 
-- The apps on a real Android phone. The build command is `npm run build:apk`.
+- The apps on a real Android phone, other pages than those above on Android, and the on-screen keyboard. The build command is `npm run build:apk`.
 - SMS, Razorpay, Google, WhatsApp and reset mails with real accounts.
 - iPhone, real GPS, camera and phone calls.
 - Load with many users at once. No outside security review was made.

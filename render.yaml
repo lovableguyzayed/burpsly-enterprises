@@ -11,7 +11,7 @@ services:
     region: singapore
     branch: claude/gracious-keller-33dj4h
     autoDeployTrigger: off
-    buildCommand: npm ci --include=dev && npm run build:web && npm run build:updates
+    buildCommand: npm ci --include=dev && npm run build:web
     startCommand: npm run start:demo -w server
     healthCheckPath: /api/config
     envVars:

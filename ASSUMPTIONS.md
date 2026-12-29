@@ -49,3 +49,4 @@ Decisions made where the screenshots or document do not give an answer. Items ma
 - The server must run as one process: request limits and short-lived links are kept in memory.
 - SMS, Razorpay, Google, WhatsApp and reset mails were never tested with real accounts.
 - No iPhone build was made.
+- App updates over the air are protected by HTTPS, not by an extra signature. Whoever controls the server controls the app code.

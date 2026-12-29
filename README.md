@@ -79,6 +79,15 @@ EXPO_PUBLIC_API_URL=https://your-server.example npm run build:apk
 
 The files appear in `release/`. Without `EXPO_PUBLIC_API_URL` the app asks for the server address on its first start; for a test at home enter `http://<IP address of your computer>:4000`. Without your own key (see the top of `scripts/build-apk.sh`) the files are signed with a test key: good for installing, not for Google Play.
 
+### Updates over the air
+
+Phones with version 1.0.2 or newer get later changes to screens, texts and app code from your own server, without a new APK:
+
+1. `npm run build:web` on the server also builds the update. It needs the server address in `EXPO_PUBLIC_API_URL` (on render.com the address is found automatically).
+2. The app looks for an update when it opens, and at most every 15 minutes when it comes back to the front. It downloads the update, then asks "New version is ready": Restart now or Later. With Later it starts the next time the app is opened.
+
+A new APK is still needed for: icon, app name, phone permissions, and any package with Android code. In that case raise `runtimeVersion` in the three `app.config.js` files, so that older apps ignore updates they cannot run. If an update crashes on start, the app returns to its previous version.
+
 ## 5. Put it online
 
 1. A server with Node.js 22.18+, PostgreSQL, and Nginx or Caddy with HTTPS in front.
@@ -128,6 +137,7 @@ https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterp
 
 - The running trial server is https://burpsly-demo.onrender.com, and the supplied APK files have this address built in.
 - Login codes are fixed: `123456` for customers and riders, `1234` for restaurants. **Anyone who knows the address can log in, so never enter real customer data.**
+- After a change: open burpsly-demo on render.com, Manual Deploy, Deploy latest commit. This updates the website, the admin panel and the apps on the phones.
 - The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
 - The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.
 - The sample rider stays near the sample restaurants; the real position of the phone is ignored.
