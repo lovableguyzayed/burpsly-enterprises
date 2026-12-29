@@ -1,0 +1,105 @@
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import Icons from '@expo/vector-icons/MaterialCommunityIcons';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { CommonActions, createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useRef, useState, type ComponentType } from 'react';
+import { Animated, Image, Platform, View, type ImageSourcePropType } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
+import { finishGoogleOnWeb } from './device';
+import { toast, unread, useLive, useLiveConnection } from './hooks';
+import { language, t } from './i18n';
+import { ServerAddress, sharedScreens } from './shared';
+import { color, x, type Color } from './theme';
+import { Icon, Overlays, Tap, Txt } from './ui';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+const Stack = createNativeStackNavigator();
+export const nav = createNavigationContainerRef<any>();
+/** Clears the history and opens one page, for example after signing in. */
+export const resetTo = (name: string, params?: object) => { if (nav.isReady()) nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name, params }] })); };
+
+/** Splash page as drawn: brand green, logo, slogan and progress. */
+function Splash({ logo, bg, segments }: { logo: ImageSourcePropType; bg: string; segments: boolean }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 1500, useNativeDriver: false }).start(); }, []);
+  const bar = (from: number, to: number, w: number) => <View key={from} style={{ width: w, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' }}><Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: '#fff', width: a.interpolate({ inputRange: [from, to], outputRange: [0, w], extrapolate: 'clamp' }) }} /></View>;
+  return <View style={[x.center, { flex: 1, backgroundColor: bg }]}><StatusBar style="light" />
+    <Image source={logo} style={{ width: 230, height: 230 }} resizeMode="contain" accessibilityLabel="Burpsly" />
+    <View style={[x.abs, x.center, { bottom: '11%', left: 0, right: 0, gap: 22 }]}><Txt v="big" c="white">Local Food Delivered Fast</Txt><View style={[x.row, x.g4]}>{segments ? [0, 1, 2].map((n) => bar(n / 3, (n + 1) / 3, 31)) : bar(0, 1, 98)}</View></View>
+  </View>;
+}
+
+type Config = {
+  id: 'customer' | 'restaurant' | 'rider'; role: 'customer' | 'owner' | 'rider'; logo: ImageSourcePropType; splashBg: string; segments?: boolean;
+  screens: Record<string, ComponentType<any>>; /** First page for people who are signed in, and for those who are not. */ home: string; login: string; guest?: boolean;
+  onLink: (link: any) => void; Watch?: ComponentType;
+};
+export let openLink: (link: any) => void = () => {};
+
+function Root({ c }: { c: Config }) {
+  const s = session.use(), connected = online.use();
+  const { top } = useSafeAreaInsets();
+  language.use();
+  useLiveConnection();
+  useLive('notification', (n) => { unread.set((v) => v + 1); toast(n.title); });
+  // Signing out anywhere (or a session that ended) returns to the login page.
+  const had = useRef(s.token);
+  useEffect(() => { if (had.current && !s.token) resetTo(c.login); had.current = s.token; }, [s.token]);
+  useEffect(() => { if (s.token) api('GET', '/auth/me').then((u) => updateUser(u)).catch(() => {}); }, [s.token]);
+  const retry = useRef<any>(null);
+  useEffect(() => { clearInterval(retry.current); if (!connected) retry.current = setInterval(() => api('GET', '/config').catch(() => {}), 5000); return () => clearInterval(retry.current); }, [connected]);
+  return (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <NavigationContainer ref={nav} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
+        <Stack.Navigator initialRouteName={s.token && s.user?.name ? c.home : c.login} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+          {Object.entries({ ...sharedScreens, ...c.screens }).map(([name, comp]) => <Stack.Screen key={name} name={name} component={comp} />)}
+        </Stack.Navigator>
+      </NavigationContainer>
+      {c.Watch && s.token ? <c.Watch /> : null}
+      {!connected ? <View style={[x.abs, x.row, x.center, x.g8, { top: 0, left: 0, right: 0, paddingTop: top + 4, paddingBottom: 6, backgroundColor: color.dark }]} accessibilityLiveRegion="polite"><Icon name="wifi-off" size={14} c="white" /><Txt v="small" c="white">No internet connection. Trying again…</Txt></View> : null}
+      <Overlays />
+    </View>
+  );
+}
+
+export function createApp(c: Config) {
+  appId.name = c.id; appId.role = c.role;
+  if (process.env.EXPO_PUBLIC_TEST === '1') (globalThis as any).burpslyNav = nav; // only for automated screenshots
+  openLink = c.onLink;
+  return function App() {
+    const [fonts, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, ...(Icons as any).font });
+    const [shown, setShown] = useState(false);
+    const s = session.use();
+    const loaded = fonts || Boolean(fontError);
+    useEffect(() => { start().then(finishGoogleOnWeb); }, []);
+    useEffect(() => { if (!loaded) return; SplashScreen.hideAsync().catch(() => {}); const id = setTimeout(() => setShown(true), 1600); return () => clearTimeout(id); }, [loaded]);
+    if (!loaded) return <View style={{ flex: 1, backgroundColor: c.splashBg }} />;
+    return <SafeAreaProvider>{!shown || !s.ready ? <Splash logo={c.logo} bg={c.splashBg} segments={Boolean(c.segments)} /> : !s.server && !serverIsFixed ? <><ServerAddress /><Overlays /></> : <Root c={c} />}</SafeAreaProvider>;
+  };
+}
+
+// ---------- bottom tabs ----------
+type TabDef = { name: string; label: string; icon: string; activeIcon: string; component: ComponentType<any> };
+const Tab = createBottomTabNavigator();
+export function createTabs(tabs: TabDef[], rounded = false) {
+  const Bar = ({ state, navigation }: BottomTabBarProps) => <TabBar tabs={tabs} active={state.routes[state.index].name} rounded={rounded} onPress={(n) => navigation.navigate(n)} />;
+  return () => <Tab.Navigator tabBar={(p) => <Bar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }} backBehavior="firstRoute">{tabs.map((d) => <Tab.Screen key={d.name} name={d.name} component={d.component} />)}</Tab.Navigator>;
+}
+export function TabBar({ tabs, active, onPress, rounded }: { tabs: Omit<TabDef, 'component'>[]; active: string; onPress: (name: string) => void; rounded?: boolean }) {
+  const { bottom } = useSafeAreaInsets();
+  return <View style={[{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.line, paddingBottom: Math.max(bottom, 8), paddingTop: 8 }, rounded && { borderTopLeftRadius: 18, borderTopRightRadius: 18 }]} accessibilityRole="tablist"><View style={[x.row, x.limit]}>
+    {tabs.map((d) => { const on = d.name === active, c: Color = on ? 'bright' : 'text2'; return <Tap key={d.name} role="tab" selected={on} label={d.label} onPress={() => onPress(d.name)} style={[x.center, { flex: 1, gap: 3, minHeight: 46 }]}><Icon name={on ? d.activeIcon : d.icon} size={25} c={c} /><Txt v={on ? 'smallB' : 'small'} c={c} n={1} style={{ fontSize: 11.5 }}>{d.label}</Txt></Tap>; })}
+  </View></View>;
+}
+/** Bell with a dot when something is new. */
+export const Bell = ({ c = 'text' }: { c?: Color }) => { const n = unread.use(); return <Tap label={n ? t('Notifications, {n} new', { n }) : 'Notifications'} onPress={() => nav.navigate('Notifications')}><Icon name="bell-outline" size={27} c={c} />{n ? <View style={{ position: 'absolute', right: 1, top: 1, width: 9, height: 9, borderRadius: 5, backgroundColor: c === 'white' ? color.orange : '#E5322D', borderWidth: 1, borderColor: c === 'white' ? color.header : '#fff' }} /> : null}</Tap>; };
+export const Bar = ({ light }: { light?: boolean }) => <StatusBar style={light ? 'light' : 'dark'} />;
+export const isWeb = Platform.OS === 'web';

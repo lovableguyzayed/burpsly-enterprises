@@ -20,8 +20,8 @@ const mapPage = (track = '') => shell('Burpsly', `<div id="map"></div><div class
   `<link rel="stylesheet" href="/leaflet/leaflet.css"><style>
   html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#EEF1EF}#map{position:absolute;inset:0;background:#EEF1EF}
   .grey{filter:grayscale(.75) brightness(1.06) contrast(.92)}
-  .dot{width:42px;height:42px;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}.dot.rider{border-color:#076C3C}
-  .label{position:absolute;top:48px;left:23px;transform:translateX(-50%);background:#fff;border-radius:6px;padding:2px 7px;font:600 11px Inter,system-ui;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .dot{width:34px;height:34px;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}.dot.rider{border-color:#076C3C}
+  .label{position:absolute;top:40px;left:19px;transform:translateX(-50%);background:#fff;border-radius:6px;padding:2px 7px;font:600 11px Inter,system-ui;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
   .leaflet-control-attribution{font-size:9px!important}.centre{display:none}
   .pick .centre{display:block;position:absolute;z-index:900;left:50%;top:50%;width:26px;height:26px;margin:-34px 0 0 -13px;background:#E53935;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-sizing:border-box;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none}
   .offline{display:none;position:absolute;z-index:800;top:10px;left:50%;transform:translateX(-50%);background:#fff;color:#5B6670;font-size:12px;border-radius:8px;padding:5px 10px;white-space:nowrap}.no-tiles .offline{display:block}
