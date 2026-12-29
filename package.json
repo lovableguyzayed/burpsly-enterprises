@@ -18,6 +18,7 @@
     "test": "npm test -w server",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:web": "node scripts/build-web.mjs",
+    "build:updates": "node scripts/build-updates.mjs",
     "build:apk": "bash scripts/build-apk.sh"
   },
   "devDependencies": {

@@ -6,6 +6,10 @@ module.exports = {
     slug: 'burpsly-restaurant',
     scheme: 'burpsly-restaurant',
     version: '1.0.2',
+    // Updates over the air come from the API server. Raise this number whenever a package with Android/iOS code
+    // is added, removed or upgraded: phones then need a new APK and ignore updates made for another number.
+    runtimeVersion: '1',
+    updates: { enabled: Boolean(apiUrl), url: `${apiUrl || 'https://updates.invalid'}/updates/restaurant/manifest`, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
     orientation: 'default',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',

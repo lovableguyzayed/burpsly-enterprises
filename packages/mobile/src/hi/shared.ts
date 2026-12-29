@@ -303,4 +303,8 @@ a title | शीर्षक
 the value | मूल्य
 the highest discount | सबसे ज़्यादा छूट
 the lowest order | न्यूनतम ऑर्डर
+New version is ready | नया वर्ज़न तैयार है
+Restart the app to use it. If you choose Later, it starts the next time you open the app. | इस्तेमाल करने के लिए ऐप दोबारा खोलें। "बाद में" चुनने पर यह अगली बार ऐप खोलने पर शुरू होगा।
+Restart now | अभी दोबारा खोलें
+Later | बाद में
 `;

@@ -19,6 +19,7 @@ import { pages, webhook } from './routes/pages.ts';
 import { bank, partner } from './routes/partner.ts';
 import { rider } from './routes/rider.ts';
 import { site } from './routes/site.ts';
+import { updates } from './routes/updates.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const allowed = (origin?: string) => !origin || origin === config.publicUrl || config.webOrigins.includes(origin) || (!config.production && /^http:\/\/localhost:\d+$/.test(origin));
@@ -66,6 +67,7 @@ export function createApp() {
   };
   for (const id of ['customer', 'restaurant', 'rider']) spa(`/app/${id}`, path.join(root, `apps/${id}/dist`));
   spa('/admin', path.join(root, 'apps/admin/dist'));
+  app.use(updates);
   app.use(site);
 
   app.use((_req, _res, next) => next(new AppError(404, 'Page not found')));

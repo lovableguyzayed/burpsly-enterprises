@@ -14,6 +14,7 @@ import { Animated, Image, Platform, useWindowDimensions, View, type ImageSourceP
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
 import { finishGoogleOnWeb } from './device';
+import { useAppUpdates } from './updates';
 import { toast, unread, useLive, useLiveConnection } from './hooks';
 import { language, t } from './i18n';
 import { ServerAddress, sharedScreens } from './shared';
@@ -50,6 +51,7 @@ function Root({ c }: { c: Config }) {
   const { top } = useSafeAreaInsets();
   language.use();
   useLiveConnection();
+  useAppUpdates();
   useLive('notification', (n) => { unread.set((v) => v + 1); toast(n.title); });
   // Signing out anywhere (or a session that ended) returns to the login page.
   const had = useRef(s.token);
