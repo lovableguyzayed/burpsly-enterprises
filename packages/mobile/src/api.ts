@@ -32,12 +32,12 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
     res = await fetch(`${server}/api${path}`, { method, signal: stop.signal, headers: { ...(form ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: form ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body) });
   } catch { online.set(false); throw new ApiError(0, 'No internet connection. Please check and try again.', 'OFFLINE'); } finally { clearTimeout(timer); }
   if (!online.get()) online.set(true);
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch(() => undefined);
   if (!res.ok) {
     if (res.status === 401 && token && session.get().token === token) await signOut(false);
     throw new ApiError(res.status, data?.error || 'Something went wrong. Please try again.', data?.code);
   }
-  if (data === null) throw new ApiError(502, 'The server sent an unexpected answer.');
+  if (data === undefined) throw new ApiError(502, 'The server sent an unexpected answer.');
   return data as T;
 }
 export const get = <T = any>(path: string) => api<T>('GET', path);

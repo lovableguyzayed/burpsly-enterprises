@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 import { get, session } from './api';
 import { color } from './theme';
 
-export type Marker = { id: string; kind: 'restaurant' | 'store' | 'rider' | 'home' | 'pickup' | 'drop'; lat: number; lng: number; label?: string };
+export type Marker = { id: string; kind: 'restaurant' | 'store' | 'rider' | 'home' | 'pickup' | 'drop' | 'me'; lat: number; lng: number; label?: string };
 type Props = { markers?: Marker[]; path?: { lat: number; lng: number }[]; pick?: { lat: number; lng: number }; onPick?: (p: { lat: number; lng: number }) => void; recentre?: number; style?: StyleProp<ViewStyle>; colour?: boolean };
 
 /** Map shown by the server's /map page. path is drawn along roads when a routing server is set, otherwise as a straight dashed line. */

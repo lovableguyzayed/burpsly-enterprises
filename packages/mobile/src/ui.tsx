@@ -38,10 +38,10 @@ export const Tap = ({ onPress, children, style, label, disabled, role = 'button'
   <Pressable onPress={onPress} disabled={disabled || !onPress} hitSlop={8} accessibilityRole={role} accessibilityLabel={label ? t(label) : undefined} accessibilityState={{ disabled, selected, checked }} style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}>{children}</Pressable>
 );
 
-type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
+type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'bright' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
 export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled, small, big, style, children }: BtnProps) {
   const look: Record<string, [string, Color, string]> = {
-    fill: [color.cta, 'white', color.cta], line: [color.white, 'primary', '#9CC7B0'], soft: [color.tint, 'primary', color.tint], danger: [color.error, 'white', color.error], dangerLine: [color.white, 'error', '#F2B8B5'],
+    fill: [color.cta, 'white', color.cta], bright: [color.action, 'white', color.action], line: [color.white, 'primary', '#9CC7B0'], soft: [color.tint, 'primary', color.tint], danger: [color.error, 'white', color.error], dangerLine: [color.white, 'error', '#F2B8B5'],
     orangeLine: [color.white, 'orangeDeep', color.orangeDeep], white: [color.white, 'primary', color.border], grey: [color.white, 'text', color.border], plain: ['transparent', 'primary', 'transparent'],
   };
   const [bg, fg, line] = look[kind];

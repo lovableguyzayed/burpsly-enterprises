@@ -2,7 +2,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 /** Every colour, size and shadow of the three apps. Colours were measured in the supplied screenshots. */
 export const color = {
-  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', open: '#0AA61E', header: '#025D30', splash: '#034E32',
+  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', action: '#0B8040', open: '#0AA61E', header: '#025D30', splash: '#034E32',
   orange: '#FE8609', orangeDeep: '#F0641E', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
   blue: '#2563EB', blueSoft: '#E7F0FE', pinkSoft: '#FDE8E8', yellowSoft: '#FEF6DD', grey: '#F4F6F6',
   text: '#12181D', text2: '#5B6472', text3: '#8A929D', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
