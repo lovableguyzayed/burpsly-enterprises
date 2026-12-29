@@ -1,1 +1,133 @@
-# burpsly-enterprises
+# Burpsly
+
+Local food delivery. One order can hold food from several restaurants; one rider brings it all.
+
+| Part | Folder | Built with |
+|---|---|---|
+| Customer, restaurant and rider apps | `apps/customer`, `apps/restaurant`, `apps/rider` | React Native (Expo) |
+| Shared app kit: design system, Hindi, login, maps | `packages/mobile` | React Native |
+| Admin panel | `apps/admin` | React, Vite |
+| Server, database schema, sample data, tests | `server` | Node.js, Express, Socket.IO, PostgreSQL |
+
+More: [ASSUMPTIONS.md](ASSUMPTIONS.md) (decisions and limits), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCREEN_INVENTORY.md](docs/SCREEN_INVENTORY.md), [docs/COMPLETION.md](docs/COMPLETION.md) (what was tested).
+
+## 1. Set up
+
+Needed: Node.js 22.18 or newer, PostgreSQL 14 or newer.
+
+```bash
+npm install
+```
+
+```bash
+sudo -u postgres psql -c "create user burpsly with password 'burpsly'" -c "create database burpsly owner burpsly" -c "create database burpsly_test owner burpsly"
+```
+
+```bash
+cp server/.env.example server/.env
+```
+
+Open `server/.env` and set `ADMIN_PASSWORD` (12 or more characters). Then create the tables and the **sample data**:
+
+```bash
+npm run db:reset && npm run db:seed
+```
+
+`db:reset` erases the database. `server/src/db/schema.sql` is the schema, `server/src/db/seed.ts` the sample data.
+
+## 2. Run
+
+```bash
+npm run build:web
+```
+
+```bash
+npm run server
+```
+
+| Open | Sign in with (sample data) |
+|---|---|
+| http://localhost:4000/admin/ | username `admin`, password from `server/.env` |
+| http://localhost:4000/app/customer/ | 98765 43210 |
+| http://localhost:4000/app/restaurant/ | 98765 00010 (Foodies Restaurant) or 98765 00011 (Spice Hub Restaurant) |
+| http://localhost:4000/app/rider/ | 98765 00001 (Bengaluru) or 98765 00002 (Noida) |
+
+Login codes appear in the terminal of the server (`[development SMS]`) until an SMS key is set.
+
+To try a full order: order from Spice Hub as the customer, accept it in the restaurant app (98765 00011), and keep the rider app (98765 00001) online in another window. Use separate browser windows or phones. The customer app shows the delivery code; the rider app shows the pickup code.
+
+## 3. Test
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+The tests use and erase only the database `burpsly_test`.
+
+## 4. Android apps
+
+Needed: JDK 17 and the Android SDK, with `ANDROID_HOME` set.
+
+```bash
+EXPO_PUBLIC_API_URL=https://your-server.example npm run build:apk
+```
+
+The files appear in `release/`. Without `EXPO_PUBLIC_API_URL` the app asks for the server address on its first start; for a test at home enter `http://<IP address of your computer>:4000`. Without your own key (see the top of `scripts/build-apk.sh`) the files are signed with a test key: good for installing, not for Google Play.
+
+## 5. Put it online
+
+1. A server with Node.js 22.18+, PostgreSQL, and Nginx or Caddy with HTTPS in front.
+2. In `server/.env`: `NODE_ENV=production`, `DATABASE_URL`, `PUBLIC_URL=https://…`, `TRUST_PROXY=1`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and the SMS keys. In production nobody can log in to the apps without an SMS service.
+3. Create the tables and the first admin only (no sample data):
+
+```bash
+npm ci && npm run build:web && npm run db:reset -- --yes-delete-everything && npm run db:admin
+```
+
+Run this once. `db:reset` erases everything, so never use it again on a live database.
+
+4. Keep the server running, for example with systemd:
+
+```ini
+[Service]
+WorkingDirectory=/srv/burpsly
+ExecStart=/usr/bin/npm run server
+Restart=always
+User=burpsly
+[Install]
+WantedBy=multi-user.target
+```
+
+5. Nginx must pass WebSockets on:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:4000;
+  proxy_http_version 1.1;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  client_max_body_size 10m;
+}
+```
+
+6. Back up the database and the folder `server/uploads` every day. Run one server process only (see ASSUMPTIONS.md).
+
+## 6. Outside services
+
+All keys go in `server/.env`. The code is complete, but **none of these was tested with a real account**, because no keys were available.
+
+| Service | Variables | Without it |
+|---|---|---|
+| SMS: MSG91 or Twilio | `SMS_PROVIDER`, `MSG91_*`, `TWILIO_*` | Codes are printed in the terminal (development only) |
+| Razorpay | `RAZORPAY_*` | Only Cash on Delivery works; the app says so |
+| Google sign-in | `GOOGLE_*` | The button says it is not set up |
+| WhatsApp code | `WHATSAPP_*` | Same |
+| Password reset mail | `RESET_WEBHOOK_URL` | Another Super Admin sets the password |
+| Map pictures and routes | `MAP_TILES_URL`, `ROUTING_URL` | OpenStreetMap (light use only), straight dashed route line |

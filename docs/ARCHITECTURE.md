@@ -1,6 +1,6 @@
-# Architecture (Phase 2)
+# Architecture
 
-Status: proposal, waiting for approval of the platform and database.
+Status: built. React Native and PostgreSQL were approved.
 
 ## What the product does
 
@@ -24,9 +24,9 @@ Every check is made on the server for every request.
 - `apps/customer`, `apps/restaurant`, `apps/rider` - React Native (Expo, native Android build, no Expo account needed)
 - `apps/admin` - React + Vite
 - `server` - Node.js, Express, Socket.IO, PostgreSQL
-- `packages/ui`, `packages/shared` - design system, types, calculations, translations
+- `packages/mobile` - design system, translations, login, maps and shared pages of the three apps
 
-PostgreSQL is proposed instead of the document's MongoDB: orders, refunds and earnings need transactions and exact links between records.
+PostgreSQL is used instead of the document's MongoDB: orders, refunds and earnings need transactions and exact links between records.
 
 ## Navigation
 
@@ -84,18 +84,20 @@ Phone: 10 digits starting 6-9. OTP: 5-minute life, 5 attempts, resend after 25 s
 
 ## Data model
 
-| Group | Tables (main fields) |
+`server/src/db/schema.sql` is the exact schema. In short:
+
+| Group | Tables |
 |---|---|
-| Accounts | `users` (role, name, phone, email, google_id, photo, referral_code), `admins` (email, username, password_hash, role), `otps` (phone, purpose, code_hash, expires_at, attempts), `sessions`, `password_resets` |
-| Customer | `addresses` (label, line, city, pincode, lat, lng), `payment_methods` (type, label, provider token), `favorites`, `recent_searches`, `points_ledger`, `referrals` |
-| Restaurant | `restaurants` (owner_id, code, name, logo, cuisines, address, lat, lng, is_open, radius, delivery_fee, free_above, packaging_fee, gstin, commission), `opening_hours`, `restaurant_views`, `bank_accounts` |
-| Menu | `categories`, `items` (price, prep_minutes, is_veg, active, highlighted, position), `item_photos`, `option_groups` (required, min, max), `options` (extra price) |
-| Cart, offers | `carts`, `cart_items`, `cart_item_options`, `coupons`, `coupon_uses` |
-| Orders | `orders` (numbers, customer, rider, status, address copy, totals, payment, delivery OTP), `order_parts` (restaurant, number, status, ready_at, pickup OTP), `order_items`, `order_item_options`, `order_events` |
-| Delivery | `riders` (vehicle, plate, online, lat, lng, verification), `rider_documents`, `rider_offers` |
-| Money | `payments`, `refunds`, `ledger_entries`, `payouts` |
-| Contact | `ratings`, `restaurant_ratings`, `tickets`, `messages`, `notifications`, `device_tokens` |
-| Platform | `settings`, `activity_log` |
+| Accounts | `users` (customers, owners, riders), `admins`, `sessions`, `otps`, `login_codes` (Google and password reset) |
+| Customer | `addresses`, `payment_methods`, `favorites`, `recent_searches`, `points_ledger` |
+| Restaurant | `restaurants`, `opening_hours`, `restaurant_views`, `bank_accounts` (also riders) |
+| Menu | `categories`, `items`, `option_groups`, `options` |
+| Cart, offers | `carts`, `cart_items`, `coupons`, `coupon_uses` |
+| Orders | `orders`, `order_parts` (one per restaurant), `order_items` |
+| Delivery | `riders`, `rider_documents`, `rider_offers` |
+| Money | `payments`, `refunds`, `ledger`, `payouts` |
+| Contact | `ratings`, `restaurant_ratings`, `tickets`, `messages`, `notifications`, `campaigns` |
+| Platform | `settings`, `activity` |
 
 Main links: owner 1-n restaurants 1-n categories 1-n items 1-n option groups 1-n options. Customer 1-n orders 1-n order parts 1-n order items. Rider 1-n orders. Order 1-1 payment 1-n refunds.
 
@@ -103,17 +105,17 @@ Main links: owner 1-n restaurants 1-n categories 1-n items 1-n option groups 1-n
 
 | Area | Endpoints (`/api`) | Screens |
 |---|---|---|
-| Sign in | `POST /auth/otp`, `/auth/otp/verify`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `/admin/auth/login`, `/admin/auth/forgot`, `/admin/auth/reset` | A2, A3, B2, B3, C1, C2, D1 |
-| Discovery | `GET /home`, `/restaurants`, `/restaurants/:id`, `/restaurants/:id/reviews`, `/items/:id`, `/search`, `/offers` | A4-A6 |
-| Cart | `GET, DELETE /cart`, `POST /cart/items`, `PATCH, DELETE /cart/items/:id`, `POST, DELETE /cart/coupon` | A5-A9 |
-| Orders | `POST /orders`, `GET /orders`, `/orders/:id`, `/orders/:id/invoice`, `POST /orders/:id/cancel`, `/reorder`, `/rating` | A9-A15 |
-| Payment | `POST /payments/:orderId/start`, `/verify`, `/payments/webhook` | A9 |
-| Customer | `/me`, `/me/addresses`, `/payment-methods`, `/favorites`, `/searches`, `/points`, `/referral`, `/notifications` | A16 |
-| Restaurant | `/partner/outlets`, `/dashboard`, `/orders`, `/orders/:id/accept, reject, preparing, ready, verify-pickup`, `/categories`, `/items`, `/offers`, `/earnings`, `/transactions`, `/payouts`, `/settings/*` | B4-B13 |
-| Rider | `/rider/online`, `/location`, `/offers/:id/accept, reject`, `/active`, `/orders/:id/arrived, picked, reached, verify-delivery`, `/earnings`, `/orders`, `/wallet`, `/profile` | C3-C9 |
-| Support | `/tickets`, `/tickets/:id/messages`, `/chats/:orderId` | Help and chat |
-| Admin | `/admin/dashboard` and one list/detail/edit set per sidebar page | D2 |
-| Live | Socket.IO: order status, new order, rider offer, rider location, chat, dashboard | A10, A11, B4-B7, C3-C9, D2 |
+| Sign in | `/auth/otp`, `/auth/otp/verify`, `/auth/google/*`, `/auth/admin/*`, `/auth/me`, `/auth/logout` | A2, A3, B2, B3, C1, C2, D1 |
+| Discovery | `/home`, `/restaurants`, `/restaurants/:id`, `/items/:id`, `/offers`, `/searches` | A4-A6 |
+| Cart | `/cart`, `/cart/items`, `/cart/coupon` | A5-A9 |
+| Orders | `/orders`, `/orders/:id` and `/pay`, `/cancel`, `/reorder`, `/rating`, `/invoice` below it | A9-A15 |
+| Payment | `/payments/verify`, `/payments/webhook` | A9 |
+| Customer | `/me`, `/addresses`, `/payment-methods`, `/favorites`, `/points`, `/referral`, `/notifications` | A16 |
+| Restaurant | `/partner/outlets`, `/partner/:restaurant/*` (dashboard, orders, menu, offers, earnings, payouts, settings) | B4-B13 |
+| Rider | `/rider/*` (home, online, location, offers, orders, earnings, wallet, documents) | C3-C9 |
+| Support | `/tickets`, `/chats/:id` | Help and chat |
+| Admin | `/admin/*`, one group per sidebar page | D2 |
+| Live | Socket.IO: order status, new order, rider offer, rider location, chat, notifications | A10, A11, B4-B7, C3-C9, D2 |
 
 ## Outside services
 
@@ -123,7 +125,7 @@ Main links: owner 1-n restaurants 1-n categories 1-n items 1-n option groups 1-n
 | Razorpay | UPI, cards, wallets, refunds | COD works; online payment is disabled with a clear message |
 | Google sign-in | A2, B2, D1 | Button explains it is not set up |
 | WhatsApp Business | OTP over WhatsApp in B2 | Same |
-| Firebase | Push when the app is closed | In-app notifications still work |
+| Mail relay | Admin password reset | Link is printed in the log in development |
 | Map tiles and routes | A11, B7, C5, C7 | OpenStreetMap by default, address configurable |
 
 These integrations stay marked "untested" until real keys are added.
@@ -143,4 +145,4 @@ These integrations stay marked "untested" until real keys are added.
 | Background | #FAFCFC | A2 |
 | Cream / violet cards | #FEF7E9 / #F2ECFD | A4 offers |
 
-Text, warning, error and border colours, type scale, spacing and radii are fixed in Phase 3. Closest free font: Inter, with Noto Sans Devanagari for Hindi.
+All colours, sizes and shadows are in `packages/mobile/src/theme.ts` (apps) and `apps/admin/src/style.css` (admin). Closest free font: Inter, with Noto Sans Devanagari for Hindi.

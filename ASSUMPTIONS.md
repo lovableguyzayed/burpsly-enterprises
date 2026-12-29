@@ -15,7 +15,7 @@ Decisions made where the screenshots or document do not give an answer. Items ma
 10. The customer can cancel until the first pickup.
 11. A restaurant has 6 minutes to accept, then its part is rejected automatically.
 12. "Share live location" shares a tracking link that stops working after delivery.
-13. Hindi and English can be switched in Settings of each app. Names and menu text appear as entered.
+13. Hindi and English can be switched in Settings of each app. Names and menu text appear as entered. The admin panel is in English only.
 
 ## Money
 14. **Confirm:** cancelling before pickup gives a full refund.
@@ -32,3 +32,19 @@ Decisions made where the screenshots or document do not give an answer. Items ma
 23. The iPhone status bar and home indicator in the screenshots are part of the phone and are not drawn by the app.
 24. **Confirm:** PCI DSS, RuPay, UPI and Google Pay marks belong to other parties. Permission to show them must be checked before launch.
 25. Terms and Privacy pages contain a draft that needs a lawyer's review.
+26. The apps are drawn for a 430 px wide phone, and text is 10-15% larger than a strict scale of the screenshots, so that it stays readable. Phones narrower than 380 px get slightly smaller text. Wide screens centre the content at 680 px.
+27. The font is Inter, the closest free font. Hindi uses Noto Sans Devanagari or the Hindi font of the phone.
+28. The green outlined splash logo exists only inside the screenshots, so it was cut from there. The other logos are your files with the white corners made transparent. Better files needed: SVG or transparent PNG.
+29. C7 says "Call Restaumer"; the app says "Call Customer". Other misspellings are listed in `docs/SCREEN_INVENTORY.md`.
+30. The rider's customer and OTP screens show "Collect ₹x in cash" for cash orders, because the rider needs the amount.
+31. The restaurant's More page has two extra rows, Offers and Ratings, because "Create Offer" and the ratings need a permanent place.
+32. Arrows on the admin dashboard are coloured by meaning: fewer cancelled orders is green. The colours in the screenshot contradict each other.
+33. The "Today" lists on the dashboard charts offer Today, Last 7 days and Last 30 days.
+34. Footers show the current year, not 2024.
+
+## Known limits
+- Notifications arrive only while an app is open. Push to a closed app needs a Firebase account and is not built.
+- The rider's position is sent only while the rider app is open.
+- The server must run as one process: request limits and short-lived links are kept in memory.
+- SMS, Razorpay, Google, WhatsApp and reset mails were never tested with real accounts.
+- No iPhone build was made.

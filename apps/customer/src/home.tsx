@@ -19,7 +19,7 @@ const Code = ({ code }: { code: string }) => <View style={{ borderWidth: 1, bord
 function Promo({ offers }: { offers: any[] }) {
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
-  const list = offers.slice(0, 4), w = Math.min(width, 680) - PAD * 2 - 12, h = Math.max(136, Math.min(w * 0.34, 200));
+  const list = offers.slice(0, 4), w = Math.min(width, 680) - PAD * 2 - 12, h = 136 /* the picture has a button painted in it; at this size the real one covers it */;
   const ref = useRef<any>(null);
   if (!list.length) return null;
   return <View style={x.g8}><ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={w + 10} decelerationRate="fast" scrollEventThrottle={50} onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (w + 10)))} style={{ marginHorizontal: -PAD }} contentContainerStyle={{ gap: 10, paddingHorizontal: PAD }}>
