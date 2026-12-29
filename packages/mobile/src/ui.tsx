@@ -46,9 +46,9 @@ export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled
   };
   const [bg, fg, line] = look[kind];
   return (
-    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 56 : 48, paddingHorizontal: small ? 12 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
+    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 52 : 46, paddingHorizontal: small ? 12 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
       {busy ? <ActivityIndicator size="small" color={color[fg]} /> : icon ? <Icon name={icon} size={small ? 16 : 20} c={fg} /> : null}
-      <Txt v={small ? 'smallB' : big ? 'title' : 'bigB'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
+      <Txt v={small ? 'smallB' : big ? 'bigB' : 'sub'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
       {children}
       {right ? <Icon name={right} size={small ? 16 : 20} c={fg} /> : null}
     </Tap>
@@ -131,15 +131,15 @@ export const SearchBox = ({ value, onChange, placeholder, autoFocus, onSubmit, s
   <Field box={style} icon="magnify" value={value} onChangeText={onChange} placeholder={placeholder} autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={onSubmit} maxLength={60} right={value ? <Tap label="Clear" onPress={() => onChange('')}><Icon name="close-circle" size={18} c="text3" /></Tap> : null} />
 );
 /** OTP boxes over one hidden input, so SMS autofill and paste work. */
-export function Otp({ length, value, onChange, error, dark }: { length: number; value: string; onChange: (s: string) => void; error?: boolean; dark?: boolean }) {
+export function Otp({ length, value, onChange, error, dark, small }: { length: number; value: string; onChange: (s: string) => void; error?: boolean; dark?: boolean; /** Small boxes inside a page: no automatic focus. */ small?: boolean }) {
   const ref = useRef<any>(null);
   const [focus, setFocus] = useState(false);
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={[x.row, { gap: length > 4 ? 10 : 16, justifyContent: 'space-between' }]} accessible={false}>
+    <Pressable onPress={() => ref.current?.focus()} style={[x.row, { gap: small ? 6 : length > 4 ? 10 : 16, justifyContent: 'space-between' }]} accessible={false}>
       {Array.from({ length }, (_, i) => (
-        <View key={i} style={[x.center, { flex: 1, maxWidth: length > 4 ? 54 : 74, height: length > 4 ? 58 : 66, borderRadius: 10, borderWidth: focus && i === Math.min(value.length, length - 1) ? 1.8 : 1.2, borderColor: error ? color.error : focus && i === Math.min(value.length, length - 1) ? color.primary : dark ? color.darkLine : color.border, backgroundColor: dark ? color.darkCard : color.white }]}><Txt raw v="h1" c={dark ? 'white' : 'text'}>{value[i] ?? ''}</Txt></View>
+        <View key={i} style={[x.center, { flex: 1, maxWidth: length > 4 ? 54 : 74, height: small ? 32 : length > 4 ? 58 : 66, borderRadius: small ? 6 : 10, borderWidth: focus && i === Math.min(value.length, length - 1) ? 1.8 : 1.2, borderColor: error ? color.error : focus && i === Math.min(value.length, length - 1) ? color.primary : dark ? color.darkLine : color.border, backgroundColor: dark ? color.darkCard : color.white }]}><Txt raw v={small ? 'sub' : 'h1'} c={dark ? 'white' : 'text'}>{value[i] ?? ''}</Txt></View>
       ))}
-      <TextInput ref={ref} value={value} onChangeText={(s) => onChange(s.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={length} autoFocus onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Enter OTP')} caretHidden
+      <TextInput ref={ref} value={value} onChangeText={(s) => onChange(s.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={length} autoFocus={!small} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Enter OTP')} caretHidden
         style={[StyleSheet.absoluteFill, { opacity: 0.011, fontSize: 1 }]} />
     </Pressable>
   );

@@ -1,0 +1,65 @@
+import { askReason, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, PAD, post, Screen, session, t, Tap, toast, Txt, useData, x, type Color } from '@burpsly/mobile';
+import React, { type ReactNode } from 'react';
+import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+/** Restaurant that is open in the app. Owners with more than one can change it on the home page. */
+export const chosen = createStore<number | null>(null);
+export function useOutlets() {
+  const { token } = session.use(), id = chosen.use();
+  const d = useData<any[]>(token ? '/partner/outlets' : null);
+  const outlet = d.data?.find((o) => o.id === id) ?? d.data?.[0] ?? null;
+  return { d, outlet, base: outlet ? `/partner/${outlet.id}` : null };
+}
+/** Data of the open restaurant. */
+export function useOutlet(path: string, options?: { live?: string[]; every?: number }) { const { base } = useOutlets(); return { ...useData(base ? base + path : null, options), base: base! }; }
+
+/** Page with the green top and a first card that overlaps it, as drawn. */
+export function GreenPage({ header, children, refresh, footer, style, cover = 38, onEnd }: { header: ReactNode; children: ReactNode; refresh?: { refreshing: boolean; refresh: () => void }; footer?: ReactNode; style?: StyleProp<ViewStyle>; cover?: number; onEnd?: () => void }) {
+  return <View style={x.page}>{header}<ScrollView style={x.flex} keyboardShouldPersistTaps="handled" refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.refresh} colors={[color.primary]} /> : undefined} scrollEventThrottle={200} onScroll={onEnd ? ({ nativeEvent: e }) => { if (e.layoutMeasurement.height + e.contentOffset.y > e.contentSize.height - 300) onEnd(); } : undefined}>
+    <View style={[x.abs, { top: 0, left: 0, right: 0, height: cover, backgroundColor: color.header }]} /><View style={[x.limit, { paddingHorizontal: 10, paddingBottom: PAD, gap: 12 }, style]}>{children}</View></ScrollView>{footer}</View>;
+}
+/** Large page title in the green top. */
+export const TopTitle = ({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) => <Header green back={false} title={title} sub={sub} right={right} />;
+/** White sheet with round corners under a green header, for forms. */
+export const GreenForm = ({ title, children, footer, right }: { title: string; children: ReactNode; footer?: ReactNode; right?: ReactNode }) => {
+  const { bottom } = useSafeAreaInsets();
+  return <View style={x.page}><Header green title={title} right={right} /><View style={[x.abs, { top: 0, left: 0, right: 0, height: 130, backgroundColor: color.header, zIndex: -1 }]} /><View style={[x.flex, { backgroundColor: color.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' }]}><Screen style={{ padding: 20, gap: 14 }} footer={footer} safeBottom>{children}</Screen>{!footer ? <View style={{ height: bottom }} /> : null}</View></View>;
+};
+export const NoOutlet = ({ d }: { d: { data?: any[] } }) => d.data ? <Screen><Empty icon="store-off-outline" title="No restaurant is linked to this number" body="Burpsly adds new restaurants. Please contact support." action="Contact Support" onAction={() => nav.navigate('NewTicket', { subject: t('New restaurant') })} /><Tap label="Log Out" onPress={logout} style={x.center}><Txt v="bodyM" c="error">Log Out</Txt></Tap></Screen> : <Loader />;
+
+export const PSTATUS: Record<string, [string, Color, Color]> = { new: ['New Order', 'orangeDeep', 'yellowSoft'], accepted: ['Accepted', 'primary', 'tint'], preparing: ['Preparing', 'orangeDeep', 'yellowSoft'], ready: ['Ready', 'primary', 'tint'], picked_up: ['Picked up', 'blue', 'blueSoft'], delivered: ['Delivered', 'primary', 'tint'], rejected: ['Rejected', 'error', 'pinkSoft'], cancelled: ['Cancelled', 'error', 'pinkSoft'] };
+export const StatusChip = ({ s, big }: { s: string; big?: boolean }) => { const [l, c, bg] = PSTATUS[s]; return <View style={{ backgroundColor: s === 'new' || s === 'preparing' ? '#FFEFD6' : color[bg], borderRadius: 20, paddingHorizontal: big ? 14 : 10, paddingVertical: big ? 6 : 4 }}><Txt v={big ? 'bodyM' : 'tiny'} c={c}>{l}</Txt></View>; };
+export const REJECT = ['The restaurant is too busy', 'An item is not available', 'The restaurant is closing', 'Other'];
+export async function rejectOrder(base: string, id: number): Promise<any> {
+  const reason = await askReason({ title: 'Reject this order?', body: 'The customer will be told. Money that was already paid is returned.', ok: 'Reject Order', danger: true, reasons: REJECT });
+  if (!reason) return null;
+  const r = await post(`${base}/orders/${id}/reject`, { reason });
+  toast('The order was rejected');
+  return r;
+}
+export const Square = ({ icon, c = 'primary', bg = 'tint', size = 36 }: { icon: string; c?: Color; bg?: Color; size?: number }) => <View style={[x.center, { width: size, height: size, borderRadius: 8, backgroundColor: color[bg] }]}><Icon name={icon} size={size * 0.54} c={c} /></View>;
+export const Change = ({ v, than }: { v: number | null; than: string }) => v == null ? <Txt v="tiny" c="text2">{t('No data {than}', { than: t(than) })}</Txt> : <View style={[x.row, x.g4, x.wrap]}><Icon name={v < 0 ? 'arrow-down' : 'arrow-up'} size={12} c={v < 0 ? 'error' : 'success'} /><Txt raw v="tiny" c={v < 0 ? 'error' : 'primary'}>{`${Math.abs(v)}%`}</Txt><Txt v="tiny" c="text2">{than}</Txt></View>;
+export const What = ({ title, body }: { title: string; body: string }) => <Tap label="More information" onPress={() => info(title, body)}><Icon name="information-outline" size={14} c="text2" /></Tap>;
+
+const TX: Record<string, [string, string, string, Color, Color]> = { order_earning: ['Order', 'Order Earning', 'clipboard-text-outline', 'primary', 'tint'], delivery_fee: ['Delivery Fee', 'Delivery Fee', 'moped', 'primary', 'tint'], commission: ['Platform Commission', 'Commission', 'file-percent', 'orangeDeep', 'creamSoft'], bonus: ['Bonus', 'Other Earning', 'star', 'warning', 'yellowSoft'], payout: ['Settlement', 'Paid to you', 'bank-outline', 'blue', 'blueSoft'], payout_reversal: ['Payout returned', 'Returned', 'bank-transfer-in', 'blue', 'blueSoft'] };
+export const TxRow = ({ r, last, money, when }: { r: any; last: boolean; money: string; when: string }) => { const [title, sub, icon, c, bg] = TX[r.kind] ?? [r.note, '', 'cash', 'primary', 'tint'];
+  return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Square icon={icon} c={c} bg={bg} /><View style={x.flex}><Txt raw v="bodyM">{r.kind === 'order_earning' ? r.note || t(title) : t(title)}</Txt><Txt raw v="small" c="text2">{when}</Txt></View><View style={x.end}><Txt raw v="bodyB" c={r.amount < 0 ? 'error' : 'primary'}>{money}</Txt><Txt v="small" c="text2">{sub}</Txt></View></Tap>; };
+export const LiveNow = () => <Chip text="LIVE" dot />;
+export function openOwnerLink(l: any) {
+  if (l.screen === 'order') nav.navigate('Order', { id: l.id });
+  else if (l.screen === 'payouts') nav.navigate('Payouts');
+  else if (l.screen === 'chat') nav.navigate('OrderChat', { id: l.id, title: t('Chat with the rider') });
+  else if (l.screen === 'ticket') nav.navigate('Ticket', { id: l.id });
+}
+
+/** Bottom bar. The order page shows it too, as in the design. */
+export const TABS = [
+  { name: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' }, { name: 'Orders', label: 'Orders', icon: 'clipboard-text-outline', activeIcon: 'clipboard-text' }, { name: 'Menu', label: 'Menu', icon: 'map-outline', activeIcon: 'map' },
+  { name: 'Earnings', label: 'Earnings', icon: 'sack', activeIcon: 'sack' }, { name: 'More', label: 'More', icon: 'dots-horizontal', activeIcon: 'dots-horizontal' },
+];
+/** Straight distance times a road factor, for "2.1 km away". */
+export function roadKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(h)) * 1.3 * 10) / 10;
+}
