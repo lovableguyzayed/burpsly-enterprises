@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState, type ComponentType } from 'react';
-import { Animated, Image, Platform, View, type ImageSourcePropType } from 'react-native';
+import { Animated, Image, Platform, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
 import { finishGoogleOnWeb } from './device';
@@ -28,11 +28,12 @@ export const resetTo = (name: string, params?: object) => { if (nav.isReady()) n
 
 /** Splash page as drawn: brand green, logo, slogan and progress. */
 function Splash({ logo, bg, segments }: { logo: ImageSourcePropType; bg: string; segments: boolean }) {
-  const a = useRef(new Animated.Value(0)).current;
+  const a = useRef(new Animated.Value(0)).current, { width, height } = useWindowDimensions();
+  const size = Math.min(width, 430, height * 0.55);
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 1500, useNativeDriver: false }).start(); }, []);
   const bar = (from: number, to: number, w: number) => <View key={from} style={{ width: w, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' }}><Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: '#fff', width: a.interpolate({ inputRange: [from, to], outputRange: [0, w], extrapolate: 'clamp' }) }} /></View>;
   return <View style={[x.center, { flex: 1, backgroundColor: bg }]}><StatusBar style="light" />
-    <Image source={logo} style={{ width: 230, height: 230 }} resizeMode="contain" accessibilityLabel="Burpsly" />
+    <Image source={logo} style={{ width: size * 0.66, height: size * 0.84, marginBottom: size * 0.06 }} resizeMode="contain" accessibilityLabel="Burpsly" />
     <View style={[x.abs, x.center, { bottom: '11%', left: 0, right: 0, gap: 22 }]}><Txt v="big" c="white">Local Food Delivered Fast</Txt><View style={[x.row, x.g4]}>{segments ? [0, 1, 2].map((n) => bar(n / 3, (n + 1) / 3, 31)) : bar(0, 1, 98)}</View></View>
   </View>;
 }

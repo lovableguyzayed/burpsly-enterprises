@@ -22,7 +22,7 @@ module.exports = {
     experiments: { baseUrl: process.env.WEB_BASE_URL || '' },
     plugins: [
       'expo-font', 'expo-secure-store', 'expo-web-browser',
-      ['expo-splash-screen', { image: './assets/splash-logo.png', imageWidth: 200, backgroundColor: '#167940' }],
+      ['expo-splash-screen', { image: './assets/splash-logo.png', imageWidth: 230, backgroundColor: '#167940' }],
       ['expo-image-picker', { photosPermission: 'Choose a photo to upload.', cameraPermission: 'Take a photo to upload.', microphonePermission: false }],
       ['expo-location', { locationWhenInUsePermission: 'Your location is used to deliver the order.' }],
       // Plain http is allowed only when the build is not tied to an https server (local testing).
