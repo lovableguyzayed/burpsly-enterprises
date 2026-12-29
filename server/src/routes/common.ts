@@ -78,9 +78,9 @@ common.post('/support/public', async (req, res) => {
   const b = parse(schemas.publicTicket, req.body);
   countTry(`public-ticket:${req.ip}`, 5, 60 * 60_000);
   await transaction(async (tx) => {
-    const t = await one(`insert into tickets (phone, role, subject) values ($1,$2,'Help with login') returning id`, [b.phone, b.role], tx);
+    const t = await one(`insert into tickets (phone, role, subject) values ($1,$2,$3) returning id`, [b.phone, b.role, b.topic], tx);
     await tx.query('insert into messages (ticket_id, sender, sender_name, body) values ($1,$2,$3,$4)', [t.id, b.role, `+91 ${b.phone}`, b.body]);
-    await notifyAdmin(tx, 'New support request', 'Help with login', { page: 'support', id: t.id });
+    await notifyAdmin(tx, 'New support request', b.topic, { page: 'support', id: t.id });
   });
   res.json({ ok: true });
 });

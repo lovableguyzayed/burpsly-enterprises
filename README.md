@@ -47,6 +47,7 @@ npm run server
 
 | Open | Sign in with (sample data) |
 |---|---|
+| http://localhost:4000/ | Public website, no sign-in (Hindi: `/?lang=hi`) |
 | http://localhost:4000/admin/ | username `admin`, password from `server/.env` |
 | http://localhost:4000/app/customer/ | 98765 43210 |
 | http://localhost:4000/app/restaurant/ | 98765 00010 (Foodies Restaurant) or 98765 00011 (Spice Hub Restaurant) |
@@ -129,6 +130,8 @@ https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterp
 - The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
 - The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.
 - The sample rider stays near the sample restaurants; the real position of the phone is ignored.
+
+The address itself opens the public website. Set `CUSTOMER_APP_URL`, `RESTAURANT_APP_URL` and `RIDER_APP_URL` to show Android download buttons on it.
 
 ## 7. Outside services
 

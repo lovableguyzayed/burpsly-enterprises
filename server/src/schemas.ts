@@ -28,7 +28,7 @@ export const schemas = {
     restaurants: z.array(z.object({ restaurantId: id, food: z.number().int().min(1).max(5).nullish(), packaging: z.number().int().min(1).max(5).nullish() })).default([]),
   }),
   ticket: z.object({ subject: text(100, 'a subject'), body: text(1000, 'your message'), orderId: id.nullish(), kind: z.enum(['help', 'complaint', 'feedback']).default('help') }),
-  publicTicket: z.object({ phone, body: text(1000, 'your message'), role: z.enum(['customer', 'owner', 'rider']) }),
+  publicTicket: z.object({ phone, body: text(1000, 'your message'), role: z.enum(['customer', 'owner', 'rider']), topic: z.enum(['Help with login', 'Join as a restaurant', 'Join as a rider', 'Question']).default('Help with login') }),
   message: z.object({ body: text(1000, 'a message') }),
   category: z.object({ name: text(40, 'a category name'), description: opt(100), photo: file.nullish() }),
   item: z.object({

@@ -19,6 +19,8 @@ export const config = {
   routingUrl: e.ROUTING_URL || '',
   mapTiles: e.MAP_TILES_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   mapCredit: e.MAP_CREDIT || '&copy; OpenStreetMap contributors',
+  /** Where people download the Android apps, for example the Google Play pages. Empty: the website shows only the web versions. */
+  downloads: { customer: e.CUSTOMER_APP_URL || '', restaurant: e.RESTAURANT_APP_URL || '', rider: e.RIDER_APP_URL || '' },
   supportPhone: e.SUPPORT_PHONE || '',
 };
 

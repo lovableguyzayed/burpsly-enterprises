@@ -41,6 +41,7 @@ Decisions made where the screenshots or document do not give an answer. Items ma
 32. Arrows on the admin dashboard are coloured by meaning: fewer cancelled orders is green. The colours in the screenshot contradict each other.
 33. The "Today" lists on the dashboard charts offer Today, Last 7 days and Last 30 days.
 34. Footers show the current year, not 2024.
+35. The public website has no screenshot. It uses the colours, logo and pictures of the apps, and describes only functions that exist. Its contact form creates a request in Support & Disputes.
 
 ## Known limits
 - Notifications arrive only while an app is open. Push to a closed app needs a Firebase account and is not built.

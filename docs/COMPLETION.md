@@ -1,6 +1,6 @@
 # Completion table
 
-Tested means: run in Chromium with the web build of the React Native apps, against the real server and PostgreSQL. No Android phone or emulator was available, so the Android apps were not run.
+Tested means: run in Chromium with the web build of the React Native apps, against the real server and PostgreSQL. The three APK files were built and their signatures checked, but no Android phone or emulator was available to run them.
 
 "Functions working" lists what the screen does; "Tested" says which of it was really tried by a flow test. "Compared" means: a picture of the built screen was placed next to your screenshot and checked. Small differences remain everywhere: Inter font, slightly larger text, sample data and dates, no iPhone status bar.
 
@@ -51,7 +51,7 @@ Tested means: run in Chromium with the web build of the React Native apps, again
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`): prices, coupons, refunds, commission, permissions, order steps, uploads | 30 of 30 pass |
+| Automated tests (`npm test`): prices, coupons, refunds, commission, permissions, order steps, uploads | 31 of 31 pass |
 | Type check (`npm run typecheck`) | No errors |
 | Customer and restaurant flow: login, order, accept, cancel, no internet, server restart | All steps pass |
 | Restaurant flow: menu, offers, hours, bank, withdrawal, wrong input | All steps pass |
@@ -59,6 +59,8 @@ Tested means: run in Chromium with the web build of the React Native apps, again
 | Admin flow: add, edit, delete, reply, settings, CSV file, limited role | All steps pass |
 | Hindi at 340 px and English at 320 px, all app screens | No overlap or cut text, except names shortened with "…" |
 | Tablet size 1024 x 768 | Home screen of each app only |
+
+Public website: English and Hindi at 1280, 390 and 340 px, contact form with wrong input, no internet and right input. All pass.
 
 ## Not tested
 

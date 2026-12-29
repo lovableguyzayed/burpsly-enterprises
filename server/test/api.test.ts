@@ -353,3 +353,11 @@ test('settings: wrong values are refused, right ones are used', async () => {
   await fails(boss('PUT', '/admin/settings', { commission_pct: 90 }), 400);
   assert.equal((await ok(boss('PUT', '/admin/settings', { commission_pct: 12.5, unknown: 1 }))).commission_pct, 12.5);
 });
+test('website: both languages, legal pages, contact form', async () => {
+  const get = async (p: string) => { const r = await fetch(base + p); return { status: r.status, text: await r.text() }; };
+  assert.match((await get('/')).text, /Two kitchens/); assert.match((await get('/?lang=hi')).text, /<html lang="hi">/);
+  for (const p of ['/terms', '/privacy?lang=hi', '/fonts/inter-400.ttf', '/public/site/site.css']) assert.equal((await get(p)).status, 200, p);
+  await fails(guest('POST', '/support/public', { phone: '123', body: 'x', role: 'owner', topic: 'Join as a restaurant' }), 400);
+  await ok(guest('POST', '/support/public', { phone: '9811100022', body: 'Please call me', role: 'owner', topic: 'Join as a restaurant' }));
+  assert.equal((await one('select subject from tickets order by id desc limit 1')).subject, 'Join as a restaurant');
+});
