@@ -25,5 +25,5 @@ for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => {
   timers.forEach(clearInterval);
   io.close();
   server.close(() => { pool.end().finally(() => process.exit(0)); });
-  setTimeout(() => process.exit(0), 5000).unref();
+  (setTimeout(() => process.exit(0), 5000) as unknown as NodeJS.Timeout).unref();
 });

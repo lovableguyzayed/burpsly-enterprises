@@ -9,7 +9,7 @@ import { id as idSchema, schemas } from '../schemas.ts';
 import { broadcast, logActivity, notify } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
 import { sendRefund } from '../services/payments.ts';
-import { defaults, getSettings, saveSettings } from '../services/settings.ts';
+import { flag, defaults, getSettings, saveSettings } from '../services/settings.ts';
 import { saveCoupon } from './partner.ts';
 
 export const admin = Router();
@@ -25,9 +25,9 @@ async function list(req: any, sql: string, values: any[]) {
 }
 const log = (req: any, kind: string, text: string) => logActivity(pool, kind, text, req.admin.id);
 
-admin.get('/admin/me', needAdmin(null), (req, res) => {
+admin.get('/admin/me', needAdmin(null), async (req, res) => {
   const role = req.admin.role;
-  res.json({ ...req.admin, areas: role === 'super_admin' ? null : (permissions as any)[role] });
+  res.json({ ...req.admin, sample: Boolean(await flag('sample_data')), areas: role === 'super_admin' ? null : (permissions as any)[role] });
 });
 
 // ---------- dashboard ----------
@@ -59,6 +59,17 @@ admin.get('/admin/dashboard', needAdmin('dashboard'), async (req, res) => {
     many(`select distinct address->>'city' city from orders where address->>'city' <> '' order by 1`),
   ]);
   res.json({ date: d, now: { ...now, ...t0 }, before: { ...before, ...t1 }, hours, live, cities, activity, week, counts, places: places.map((p) => p.city) });
+});
+/** The same charts for the last 7 or 30 days. */
+admin.get('/admin/dashboard/range', needAdmin('dashboard'), async (req, res) => {
+  const d = day(req.query.date) ?? (await one('select current_date d')).d, city = String(req.query.city || '') || null, n = Number(req.query.days) === 30 ? 29 : 6;
+  const base = `from orders o where o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2)`;
+  const [days, cities] = await Promise.all([
+    many(`select to_char(x,'YYYY-MM-DD') as day, (select count(*)::int ${base} and o.created_at::date = x::date) total, (select count(*)::int ${base} and o.delivered_at::date = x::date) delivered, (select count(*)::int ${base} and o.cancelled_at::date = x::date) cancelled,
+      (select coalesce(sum(o.total),0)::float ${base} and o.status = 'delivered' and o.delivered_at::date = x::date) revenue from generate_series($1::date - ${n}, $1::date, interval '1 day') x order by x`, [d, city]),
+    many(`select o.address->>'city' city, count(*)::int n ${base} and o.created_at >= $1::date - ${n} and o.created_at < $1::date + 1 group by 1 order by 2 desc`, [d, city]),
+  ]);
+  res.json({ days, cities });
 });
 const badges = () => one(`select (select count(*)::int from orders where status in ('confirmed','preparing','on_the_way','out_for_delivery')) orders, (select count(*)::int from notifications where user_id is null and not read) notifications, (select count(*)::int from tickets where status = 'open') support,
   (select count(*)::int from payouts where status = 'pending') payments, (select count(*)::int from refunds where status <> 'done') wallet`);
