@@ -1,6 +1,6 @@
 import { Badge, Btn, call, Card, color, createStore, cache, dateTime, del, Icon, info, items as itemsText, Line, mins, nav, Note, Pair, patch, Photo, Pic, post, Round, rs, Seal, session, share, t, Tap, time, toast, Txt, useData, x, type Color, type IconName } from '@burpsly/mobile';
 import React from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 /** Address and payment method chosen for this order. Empty means the default ones. */
 export const choice = createStore<{ address: any | null; methodId: number | null }>({ address: null, methodId: null });
@@ -58,12 +58,12 @@ export const PartRow = ({ p, status = true, last }: { p: any; status?: boolean; 
   <Tap onPress={() => nav.navigate('Restaurant', { id: p.restaurant.id })} label={p.restaurant.name} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Photo src={p.restaurant.logo} name={p.restaurant.name} w={46} /><View style={x.flex}><Txt raw v="bodyB" n={1}>{p.restaurant.name}</Txt><Txt v="small" c="text2">{itemsText(count(p))}  •  {rs(p.itemTotal)}</Txt>{status ? <Txt v="small" c={['rejected', 'cancelled'].includes(p.status) ? 'error' : 'primary'}>{PART[p.status]}</Txt> : <Txt raw v="small" c="text2" n={1}>{p.items.map((i: any) => `${i.name} x${i.qty}`).join(', ')}</Txt>}</View><Photo src={p.items[0]?.photo} w={50} /></Tap>
 );
 export function PartnerCard({ order, title }: { order: any; title?: boolean }) {
-  const r = order.rider;
+  const r = order.rider, narrow = useWindowDimensions().width < 390;
   if (!r) return isOpen(order) ? <Card><View style={[x.row, x.g12]}><Round icon="moped" size={44} /><View style={x.flex}><Txt v="bodyB">Delivery Partner</Txt><Txt v="small" c="text2">A delivery partner is assigned after the restaurant accepts.</Txt></View></View></Card> : null;
-  return <Card>{title ? <Txt v="sub" style={x.mb8}>Delivery Partner</Txt> : null}<View style={[x.row, x.g12]}>
-    <Photo src={r.photo} name={r.name} w={52} r={26} /><View style={[x.flex, x.g2]}><View style={[x.row, x.g8, x.wrap]}><Txt raw v="bodyB">{r.name}</Txt><Badge rating={r.rating} /></View><Txt v="small" c="text2">Your delivery partner</Txt>{r.phone ? <Tap onPress={() => call(r.phone)} label="Call" style={[x.row, x.g6, { paddingVertical: 4 }]}><Icon name="phone-outline" size={16} c="primary" /><Txt v="smallM" c="primary">Call</Txt></Tap> : null}</View>
-    <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: color.line }} />
-    <View style={[x.g8, { flexShrink: 1 }]}><View style={[x.row, x.g8]}><Icon name={r.vehicle === 'Bicycle' ? 'bicycle' : 'motorbike'} size={24} /><View><Txt raw v="smallM">{r.plate}</Txt><Txt v="small" c="text2">{r.vehicle}</Txt></View></View>{isOpen(order) ? <Btn small kind="white" icon="map-marker" title="Share live location" onPress={() => shareTracking(order)} /> : null}</View>
+  return <Card>{title ? <Txt v="sub" style={x.mb8}>Delivery Partner</Txt> : null}<View style={[x.row, x.g12, narrow && x.wrap]}>
+    <Photo src={r.photo} name={r.name} w={52} r={26} /><View style={[x.flex, x.g2, narrow && { minWidth: 190 }]}><View style={[x.row, x.g8, x.wrap]}><Txt raw v="bodyB">{r.name}</Txt><Badge rating={r.rating} /></View><Txt v="small" c="text2">Your delivery partner</Txt>{r.phone ? <Tap onPress={() => call(r.phone)} label="Call" style={[x.row, x.g6, { paddingVertical: 4 }]}><Icon name="phone-outline" size={16} c="primary" /><Txt v="smallM" c="primary">Call</Txt></Tap> : null}</View>
+    {narrow ? null : <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: color.line }} />}
+    <View style={narrow ? [x.between, x.wrap, x.g8, { width: '100%' }] : [x.g8, { flexShrink: 1 }]}><View style={[x.row, x.g8]}><Icon name={r.vehicle === 'Bicycle' ? 'bicycle' : 'motorbike'} size={24} /><View><Txt raw v="smallM">{r.plate}</Txt><Txt v="small" c="text2">{r.vehicle}</Txt></View></View>{isOpen(order) ? <Btn small kind="white" icon="map-marker" title="Share live location" onPress={() => shareTracking(order)} /> : null}</View>
   </View></Card>;
 }
 export const shareTracking = (o: any) => share(`${t('Follow my Burpsly order live:')} ${session.get().server}/track/${o.shareToken}`);

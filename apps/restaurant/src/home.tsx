@@ -13,7 +13,7 @@ function Spark({ data, c, w = 48, h = 26 }: { data: number[]; c: Color; w?: numb
   return <Svg width={w} height={h}><Path d={`M${p.join('L')}`} stroke={color[c]} strokeWidth={1.8} fill="none" strokeLinejoin="round" strokeLinecap="round" /></Svg>;
 }
 function Tile({ label, value, sub, icon, onPress, star }: { label: string; value: string; sub: React.ReactNode; icon: string; onPress: () => void; star?: boolean }) {
-  return <Card onPress={onPress} style={[x.flex, x.row, x.g8, { minHeight: 82 }]}><View style={[x.flex, x.g2]}><Txt c="text2" n={1}>{label}</Txt><View style={[x.row, x.g6]}><Txt raw v="h2" c="cta" n={1}>{value}</Txt>{star ? <Icon name="star" size={20} style={{ color: color.star }} /> : null}</View>{sub}</View><Round icon={icon} size={42} iconSize={23} /></Card>;
+  return <Card onPress={onPress} style={[x.flex, x.row, x.g8, { minHeight: 82 }]}><View style={[x.flex, x.g2]}><Txt c="text2" n={2}>{label}</Txt><View style={[x.row, x.g6]}><Txt raw v="h2" c="cta" n={1}>{value}</Txt>{star ? <Icon name="star" size={20} style={{ color: color.star }} /> : null}</View>{sub}</View><Round icon={icon} size={42} iconSize={23} /></Card>;
 }
 export function HomeTab() {
   const { d: outlets, outlet, base } = useOutlets(), { top } = useSafeAreaInsets(), { token } = session.use();
@@ -42,7 +42,7 @@ const Bars = ({ data, label, every = 1 }: { data: { k: string; n: number }[]; la
 export function Insights() {
   const { base } = useOutlets(), d = useData(base ? `${base}/insights` : null), i = d.data;
   return <Screen header={<Header green title="Business Insights" sub="Last 30 days" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar light /><Load from={d}>{() => <>
-    <View style={[x.row, x.g8]}>{([['Orders', String(i.total)], ['Delivered', String(i.delivered)], ['Lost', String(i.lost)], ['Average', rs(i.average)]] as const).map(([k, v]) => <Card key={k} pad={10} style={x.flex}><Txt v="tiny" c="text2">{k}</Txt><Txt raw v="sub">{v}</Txt></Card>)}</View>
+    <View style={[x.row, x.g8]}>{([['Orders', String(i.total)], ['Delivered', String(i.delivered)], ['Lost', String(i.lost)], ['Average', rs(Math.round(i.average / 100) * 100)]] as const).map(([k, v]) => <Card key={k} pad={7} style={x.flex}><Txt v="tiny" c="text2">{k}</Txt><Txt raw v="sub">{v}</Txt></Card>)}</View>
     <Card style={x.g8}><Txt v="sub">Orders by hour</Txt><Bars every={4} label="orders" data={i.byHour.map((n: number, h: number) => ({ k: hour(h), n }))} /></Card>
     <Card style={x.g8}><Txt v="sub">Views in the last 7 days</Txt><Bars label="views" data={i.views.map((v: any) => ({ k: v.day, n: v.n }))} /></Card>
     <Card><Txt v="sub">Best-selling items</Txt>{i.items.length ? i.items.map((p: any, n: number) => <View key={p.name} style={[x.row, x.g12, { paddingVertical: 9 }, n < i.items.length - 1 && x.bb]}><Photo src={p.photo} w={40} /><Txt raw v="bodyM" style={x.flex}>{p.name}</Txt><View style={x.end}><Txt v="bodyB">{t('{n} sold', { n: p.n })}</Txt><Txt raw v="small" c="text2">{rs(p.amount)}</Txt></View></View>) : <Txt c="text2" style={x.mt8}>No orders yet</Txt>}</Card></>}</Load></Screen>;

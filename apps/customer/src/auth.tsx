@@ -1,4 +1,4 @@
-import { BackBtn, Bar, Btn, cleanPhone, Field, googleSignIn, GoogleG, LegalLine, Line, nav, Otp, phoneText, Pic, resetTo, saveSession, Screen, sendOtp, Tap, Txt, useAction, useOtpLogin, validPhone, x } from '@burpsly/mobile';
+import { BackBtn, Bar, Btn, cleanPhone, Field, googleSignIn, GoogleG, LegalLine, Line, nav, Otp, phoneText, Pic, resetTo, saveSession, Screen, sendOtp, t, Tap, Txt, useAction, useOtpLogin, validPhone, x } from '@burpsly/mobile';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
@@ -32,7 +32,7 @@ export function VerifyOtp() {
   const o = useOtpLogin(phone);
   const verify = (c = code) => o.verify(c, async (r) => { await saveSession(r.token, r.user); afterLogin(r.isNew); });
   return <Screen style={{ paddingHorizontal: 24, gap: 16, flexGrow: 1 }}><Bar /><TopRow />
-    <View style={x.mt16}><Txt v="hero">Enter <Txt v="hero" c="primary">OTP</Txt></Txt><Txt v="big" c="text2" style={x.mt8}>We have sent a 6 digit OTP to</Txt></View>
+    <View style={x.mt16}><Txt v="hero">{t('Enter')} <Txt v="hero" c="primary">OTP</Txt></Txt><Txt v="big" c="text2" style={x.mt8}>We have sent a 6 digit OTP to</Txt></View>
     <View style={x.between}><Txt raw v="title">{`+91 ${phoneText(phone)}`}</Txt><Tap label="Change" onPress={() => go.goBack()}><Txt v="big" c="primary">Change</Txt></Tap></View>
     <Otp length={6} value={code} error={Boolean(o.error)} onChange={(c) => { setCode(c); o.clear(); }} />{o.error ? <Txt c="error" style={x.textC}>{o.error}</Txt> : null}
     <View style={[x.row, x.center, x.g4, x.mt8]}>{o.left ? <><Txt v="big" c="text2">Resend OTP in</Txt><Txt raw v="bigB" c="primary">{o.clock}</Txt></> : <Tap label="Resend OTP" onPress={() => { setCode(''); o.resend(); }}><Txt v="bigB" c="primary">Resend OTP</Txt></Tap>}</View>

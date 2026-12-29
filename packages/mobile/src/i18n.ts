@@ -1,10 +1,10 @@
 import { createStore } from './store';
-import { hi } from './hi';
+import { hindi } from './hi';
 
 export const language = createStore<'en' | 'hi'>('en');
 /** English text is the key. Text that is not in the list (names, menu items) is shown as it is. */
 export function t(text: string, values?: Record<string, string | number>): string {
-  let s = language.get() === 'hi' ? hi[text] ?? text : text;
+  let s = language.get() === 'hi' ? hindi(text) : text;
   if (values) for (const [k, v] of Object.entries(values)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }

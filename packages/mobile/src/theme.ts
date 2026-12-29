@@ -1,4 +1,4 @@
-import { Platform, StyleSheet } from 'react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 /** Every colour, size and shadow of the three apps. Colours were measured in the supplied screenshots. */
 export const color = {
@@ -11,7 +11,9 @@ export const color = {
 } as const;
 export type Color = keyof typeof color;
 
-const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: size, lineHeight: Math.round(size * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
+/** Text gets a little smaller on phones narrower than 380. */
+const shrink = Math.max(0.86, Math.min(1, (Dimensions.get('window').width || 380) / 380)), px = (n: number) => Math.round(n * shrink * 10) / 10;
+const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: Math.max(10, px(size)), lineHeight: Math.round(px(size) * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
 export const type = StyleSheet.create({
   hero: f(28, '700', -0.6), h1: f(24, '700', -0.4), h2: f(20, '700', -0.3), title: f(17.5, '600', -0.2), sub: f(14.5, '600', -0.1),
   body: f(13, '400'), bodyM: f(13, '500'), bodyB: f(13, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),

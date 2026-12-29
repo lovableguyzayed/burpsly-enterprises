@@ -66,7 +66,7 @@ function Notifications() {
   const d = useData<any[]>('/notifications', { live: ['notification'] });
   useEffect(() => { if (d.data?.some((n) => !n.read)) post('/notifications/read').then(() => unread.set(0)).catch(() => {}); else if (d.data) unread.set(0); }, [d.data]);
   return <Screen header={<Header title="Notifications" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Load from={d}>{() => d.data!.length ? d.data!.map((n) => (
-    <Card key={n.id} tone={n.read ? 'surface' : 'tintSoft'} onPress={n.link ? () => openLink(n.link) : undefined}><View style={[x.top, x.g12]}><Round icon="bell-outline" size={36} /><View style={x.flex}><Txt v="bodyB">{n.title}</Txt>{n.body ? <Txt c="text2">{n.body}</Txt> : null}<Txt v="small" c="text3" style={x.mt4}>{dateTime(n.created_at)}</Txt></View></View></Card>
+    <Card key={n.id} tone={n.read ? 'surface' : 'tintSoft'} onPress={n.link ? () => openLink(n.link) : undefined}><View style={[x.top, x.g12]}><Round icon="bell-outline" size={36} /><View style={x.flex}><Txt raw v="bodyB">{n.title}</Txt>{n.body ? <Txt raw c="text2">{n.body}</Txt> : null}<Txt v="small" c="text3" style={x.mt4}>{dateTime(n.created_at)}</Txt></View></View></Card>
   )) : <Empty icon="bell-outline" title="No notifications yet" body="Updates about your orders appear here." />}</Load></Screen>;
 }
 

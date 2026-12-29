@@ -7,7 +7,7 @@ import { choice, nearQuery, needLogin, reorder } from './parts';
 
 // ---------- offers ----------
 export const offerLines = (c: any) => ({
-  flat: c.type === 'PERCENT' ? 'FLAT' : null, big: c.type === 'PERCENT' ? t('{n}% OFF', { n: c.value }) : c.type === 'FLAT' ? t('{amount} OFF', { amount: rs(c.value) }) : t('FREE DELIVERY'),
+  flat: c.type === 'PERCENT' ? t('FLAT') : null, big: c.type === 'PERCENT' ? t('{n}% OFF', { n: c.value }) : c.type === 'FLAT' ? t('{amount} OFF', { amount: rs(c.value) }) : t('FREE DELIVERY'),
   upTo: c.type === 'PERCENT' && c.max_discount ? t('Up to {amount}', { amount: rs(c.max_discount) }) : null,
   rule: c.first_order ? t('on your first order') : c.min_order ? t('on orders above {amount}', { amount: rs(c.min_order) }) : c.restaurant_name ? t('at {name}', { name: c.restaurant_name }) : t('on every order'),
 });
