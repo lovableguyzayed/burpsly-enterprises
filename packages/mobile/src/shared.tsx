@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appId, del, patch, post, put, serverIsFixed, session, setLanguage, setServer, signOut, updateUser } from './api';
 import { call, choosePhoto } from './device';
 import { confirm, toast, unread, useAction, useData, useSecondsTo } from './hooks';
+import { versionTime } from './updates';
 import { dateTime, language, phoneText, t, time } from './i18n';
 import { privacy, terms } from './legal';
 import { nav, openLink } from './shell';
@@ -157,6 +158,7 @@ function Settings() {
       {!serverIsFixed ? <MenuRow icon="server-network" title="Server address" body={session.get().server} onPress={() => nav.navigate('ServerAddress')} last /> : null}</Card>
     <Card style={{ paddingVertical: 2 }}><MenuRow icon="file-document-outline" title="Terms & Conditions" onPress={() => nav.navigate('Legal', { page: 'terms' })} /><MenuRow icon="shield-check-outline" title="Privacy Policy" onPress={() => nav.navigate('Legal', { page: 'privacy' })} /><MenuRow icon="information-outline" title="About Us" onPress={() => nav.navigate('About')} last /></Card>
     {user ? <Btn title="Log Out" icon="logout" kind="dangerLine" onPress={logout} /> : null}
+    {versionTime ? <Txt raw v="small" c="text2" style={x.textC}>{t('App version of {when}', { when: dateTime(versionTime) })}</Txt> : null}
     <PickSheet open={open} onClose={() => setOpen(false)} title="Language" value={lang} options={[{ value: 'en' as const, label: 'English' }, { value: 'hi' as const, label: 'हिन्दी' }]} onPick={setLanguage} />
   </Screen>;
 }

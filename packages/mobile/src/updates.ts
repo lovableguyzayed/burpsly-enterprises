@@ -21,6 +21,9 @@ async function look() {
   } catch { /* offline or no update: try again later */ } finally { busy = false; }
 }
 
+/** When this version of the app was made: the installed APK or the last update over the air. */
+export const versionTime = Platform.OS === 'web' ? null : Updates.createdAt;
+
 export function useAppUpdates() {
   useEffect(() => {
     if (Platform.OS === 'web' || !Updates.isEnabled) return;

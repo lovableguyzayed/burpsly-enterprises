@@ -307,4 +307,5 @@ New version is ready | नया वर्ज़न तैयार है
 Restart the app to use it. If you choose Later, it starts the next time you open the app. | इस्तेमाल करने के लिए ऐप दोबारा खोलें। "बाद में" चुनने पर यह अगली बार ऐप खोलने पर शुरू होगा।
 Restart now | अभी दोबारा खोलें
 Later | बाद में
+App version of {when} | ऐप का वर्ज़न: {when}
 `;
