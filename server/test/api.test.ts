@@ -361,3 +361,15 @@ test('website: both languages, legal pages, contact form', async () => {
   await ok(guest('POST', '/support/public', { phone: '9811100022', body: 'Please call me', role: 'owner', topic: 'Join as a restaurant' }));
   assert.equal((await one('select subject from tickets order by id desc limit 1')).subject, 'Join as a restaurant');
 });
+
+test('trial server: the rider is only moved when a restaurant is near', async () => {
+  const at = () => one('select lat, lng from riders where user_id = $1', [riderId]);
+  await ok(rider('POST', '/rider/location', { lat: 12.931, lng: 77.621 }));
+  (config as any).demo = true;
+  try {
+    await ok(rider('POST', '/rider/location', { lat: 28.6, lng: 77.2 }));
+    assert.deepEqual(await at(), { lat: 12.931, lng: 77.621 }, 'far from every restaurant: ignored');
+    await ok(rider('POST', '/rider/location', { lat: 12.95, lng: 77.63 }));
+    assert.deepEqual(await at(), { lat: 12.95, lng: 77.63 }, 'near a restaurant: used');
+  } finally { (config as any).demo = false; }
+});

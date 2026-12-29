@@ -7,9 +7,9 @@ export const TABS = [
   { name: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' }, { name: 'Earnings', label: 'Earnings', icon: 'rupee', activeIcon: 'rupee' }, { name: 'Orders', label: 'Orders', icon: 'text-box-outline', activeIcon: 'text-box' },
   { name: 'Wallet', label: 'Wallet', icon: 'wallet-outline', activeIcon: 'wallet' }, { name: 'Profile', label: 'Profile', icon: 'account-outline', activeIcon: 'account' },
 ];
-/** The rider is online: the phone's place is sent every 15 seconds and new orders open by themselves. */
+/** The rider is online: the phone's place is sent every 10 seconds and new orders open by themselves. */
 export const onDuty = createStore(false);
-export async function sendPlace(ask = false) { const l = await whereAmI(ask); await post('/rider/location', l); return l; }
+export async function sendPlace(ask = false) { const l = await whereAmI(ask, true); await post('/rider/location', l); return l; }
 let shown = 0;
 /** Opens the page for a new order offer once. */
 export function showOffer(o: any) { if (o && o.id !== shown && nav.isReady()) { shown = o.id; nav.navigate('Offer'); } }
@@ -20,7 +20,7 @@ export function Watch() {
   useEffect(() => {
     if (!on) return;
     const send = () => { sendPlace().catch(() => {}); };
-    send(); const id = setInterval(send, 15_000);
+    send(); const id = setInterval(send, 10_000);
     return () => clearInterval(id);
   }, [on]);
   return null;

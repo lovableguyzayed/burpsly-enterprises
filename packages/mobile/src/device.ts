@@ -31,11 +31,15 @@ export async function choosePhoto(aspect: [number, number] = [1, 1], camera = fa
   if (r.canceled) return null;
   return upload(r.assets[0].uri, r.assets[0].mimeType, path);
 }
-export async function whereAmI(ask = true): Promise<{ lat: number; lng: number }> {
+/** exact: uses GPS for a moving rider, and falls back to the quicker way when GPS finds nothing in 8 seconds. */
+export async function whereAmI(ask = true, exact = false): Promise<{ lat: number; lng: number }> {
   const p = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (!p.granted) throw new Error('Please allow location in your phone settings');
+  // Without maximumAge a browser keeps returning the first place it found.
+  const at = (accuracy: Location.LocationAccuracy) => Location.getCurrentPositionAsync({ accuracy, ...(web ? { maximumAge: 5000 } : {}) });
   try {
-    const l = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const gps = exact ? await Promise.race([at(Location.Accuracy.High).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 8000))]) : null;
+    const l = gps ?? await at(Location.Accuracy.Balanced);
     return { lat: l.coords.latitude, lng: l.coords.longitude };
   } catch { throw new Error('Your location could not be found. Please switch on GPS.'); }
 }

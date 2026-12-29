@@ -140,7 +140,9 @@ https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterp
 - After a change: open burpsly-demo on render.com, Manual Deploy, Deploy latest commit. This updates the website, the admin panel and the apps on the phones.
 - The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
 - The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.
-- The sample rider stays near the sample restaurants; the real position of the phone is ignored.
+- The real position of the rider's phone is used when an approved restaurant is within 30 km of it. To test in your own town, first set the restaurant's place in the restaurant app (More, Address, Use my location). Otherwise the sample rider stays near the sample restaurants.
+- For this test log in as rider 98765 00005: the usual sample rider 98765 00001 is still busy with a sample order.
+- Anyone with the fixed codes can see the places you save there, so choose a public place nearby instead of your home.
 
 The address itself opens the public website. Set `CUSTOMER_APP_URL`, `RESTAURANT_APP_URL` and `RIDER_APP_URL` to show Android download buttons on it.
 
