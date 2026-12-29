@@ -27,10 +27,12 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   const { token } = session.get();
   const form = typeof FormData !== 'undefined' && body instanceof FormData;
   let res: Response;
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), form ? 60_000 : 20_000);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 75_000); // a sleeping free server needs about a minute to wake up
   try {
     res = await fetch(`${server}/api${path}`, { method, signal: stop.signal, headers: { ...(form ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: form ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body) });
-  } catch { online.set(false); throw new ApiError(0, 'No internet connection. Please check and try again.', 'OFFLINE'); } finally { clearTimeout(timer); }
+  } catch {
+    if (stop.signal.aborted) throw new ApiError(0, 'The server is taking too long. Please try again.', 'SLOW');
+    online.set(false); throw new ApiError(0, 'No internet connection. Please check and try again.', 'OFFLINE'); } finally { clearTimeout(timer); }
   if (!online.get()) online.set(true);
   const data = await res.json().catch(() => undefined);
   if (!res.ok) {

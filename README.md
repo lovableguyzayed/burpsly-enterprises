@@ -126,6 +126,7 @@ location / {
 
 https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterprises/tree/claude/gracious-keller-33dj4h
 
+- The running trial server is https://burpsly-demo.onrender.com, and the supplied APK files have this address built in.
 - Login codes are fixed: `123456` for customers and riders, `1234` for restaurants. **Anyone who knows the address can log in, so never enter real customer data.**
 - The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
 - The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.

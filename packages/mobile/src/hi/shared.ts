@@ -8,6 +8,7 @@ Sample opening points | सैंपल पॉइंट
 FLAT | फ़्लैट
 Reorder items | क्रम बदलें
 What would you\\nlike to eat today? | आज आप\\nक्या खाना चाहेंगे?
+The server is taking too long. Please try again. | सर्वर बहुत समय ले रहा है। कृपया फिर कोशिश करें।
 No internet connection. Please check and try again. | इंटरनेट नहीं है। जाँचकर फिर कोशिश करें।
 Something went wrong. Please try again. | कुछ गड़बड़ हुई। फिर कोशिश करें।
 The server sent an unexpected answer. | सर्वर से गलत जवाब आया।
