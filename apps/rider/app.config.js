@@ -5,7 +5,7 @@ module.exports = {
     name: 'Burpsly Rider',
     slug: 'burpsly-rider',
     scheme: 'burpsly-rider',
-    version: '1.0.2',
+    version: '1.0.3',
     // Updates over the air come from the API server. Raise this number whenever a package with Android/iOS code
     // is added, removed or upgraded: phones then need a new APK and ignore updates made for another number.
     runtimeVersion: '1',
@@ -16,7 +16,7 @@ module.exports = {
     platforms: ['android', 'ios', 'web'],
     android: {
       package: 'com.burpsly.rider',
-      versionCode: 3,
+      versionCode: 4,
       adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#177940' },
       blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW'],
     },
