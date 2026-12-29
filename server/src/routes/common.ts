@@ -121,6 +121,15 @@ common.post('/chats/:id', need('owner', 'rider'), async (req, res) => {
 
 // ---------- road route for maps ----------
 const routes = new Map<string, { at: number; points: [number, number][] }>();
+/** Public routing servers allow about one request a second, so requests wait for their turn. False: too many are waiting. */
+let nextTurn = 0;
+async function routingTurn() {
+  const now = Date.now(), at = Math.max(now, nextTurn);
+  if (at - now > 3000) return false;
+  nextTurn = at + 1100;
+  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  return true;
+}
 common.get('/route', async (req, res) => {
   const pts = String(req.query.points || '').split(';').map((p) => p.split(',').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite)) as [number, number][];
   if (pts.length < 2 || pts.length > 6) throw new AppError(400, 'Route is not possible');
@@ -130,7 +139,8 @@ common.get('/route', async (req, res) => {
   const hit = routes.get(key);
   if (hit && Date.now() - hit.at < 600_000) return void res.json({ points: hit.points, road: true });
   try {
-    const r = await fetch(`${config.routingUrl}/route/v1/driving/${pts.map(([a, b]) => `${b},${a}`).join(';')}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(5000) });
+    if (!(await routingTurn())) return void res.json(straight);
+    const r = await fetch(`${config.routingUrl}/route/v1/driving/${pts.map(([a, b]) => `${b},${a}`).join(';')}?overview=full&geometries=geojson`, { headers: { 'user-agent': 'BurpslyServer/1.0' }, signal: AbortSignal.timeout(5000) });
     const points = ((await r.json()) as any).routes[0].geometry.coordinates.map(([x, y]: number[]) => [y, x]);
     if (routes.size > 500) routes.clear();
     routes.set(key, { at: Date.now(), points });

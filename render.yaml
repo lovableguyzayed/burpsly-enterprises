@@ -23,6 +23,9 @@ services:
         value: "true"
       - key: TRUST_PROXY
         value: "1"
+      # Free public demo server of the OSRM project: only for a small trial, not for a live business
+      - key: ROUTING_URL
+        value: https://router.project-osrm.org
       - key: ADMIN_EMAIL
         value: admin@example.com
       - key: ADMIN_PASSWORD
