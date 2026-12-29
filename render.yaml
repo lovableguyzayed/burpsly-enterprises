@@ -1,0 +1,33 @@
+# Free TRIAL server on render.com: sample data, fixed login codes. Not for real customers.
+databases:
+  - name: burpsly-demo-db
+    plan: free
+    region: singapore
+services:
+  - type: web
+    name: burpsly-demo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: claude/gracious-keller-33dj4h
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run build:web
+    startCommand: npm run start:demo -w server
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: burpsly-demo-db
+          property: connectionString

@@ -36,7 +36,7 @@ auth.post('/otp', async (req, res) => {
   const recent = await many(`select extract(epoch from now() - created_at)::int age from otps where phone = $1 and role = $2 and created_at > now() - interval '1 hour' order by created_at desc`, [phone, role]);
   if (recent[0]?.age < RESEND_SECONDS) throw new AppError(429, 'Please wait before asking for a new OTP');
   if (recent.length >= 6) throw new AppError(429, 'Too many OTP requests. Please try again after one hour.');
-  const code = digits(role === 'owner' ? 4 : 6);
+  const size = role === 'owner' ? 4 : 6, code = config.demo ? '123456'.slice(0, size) : digits(size);
   await (channel === 'whatsapp' ? sendWhatsAppCode(phone, code) : sendCode(phone, code, 'login'));
   await pool.query(`insert into otps (phone, role, code_hash, expires_at) values ($1,$2,$3, now() + interval '5 minutes')`, [phone, role, sha(`${phone}:${role}:${code}`)]);
   res.json({ resendIn: RESEND_SECONDS });

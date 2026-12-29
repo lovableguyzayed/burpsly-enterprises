@@ -56,6 +56,7 @@ async function post(url: string, init: RequestInit, service: string) {
 
 /** Sends a short code by SMS. "log" prints it in this terminal and is for development only. */
 export async function sendCode(phone: string, code: string, purpose: 'login' | 'delivery') {
+  if (config.demo) return;
   const s = config.sms;
   if (s.provider === 'msg91') {
     if (!s.msg91Key || !s.msg91Template) throw new AppError(503, 'SMS is not set up yet');

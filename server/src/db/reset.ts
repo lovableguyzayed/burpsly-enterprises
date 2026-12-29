@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { pool } from './pool.ts';
 import { config } from '../config.ts';
 
+export const createTables = () => pool.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
 export async function createSchema() {
   await pool.query('drop schema public cascade; create schema public;');
-  await pool.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  await createTables();
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {

@@ -44,6 +44,8 @@ rider.post('/rider/online', async (req, res) => {
 });
 rider.post('/rider/location', async (req, res) => {
   const { lat, lng } = parse(schemas.location, req.body);
+  // On a trial server the sample rider stays near the sample restaurants, wherever the tester is.
+  if (config.demo) return void res.json({ ok: true });
   await pool.query('update riders set lat = $2, lng = $3, located_at = now() where user_id = $1', [req.user.id, lat, lng]);
   const o = await one(`select o.id, o.user_id, o.share_token, array(select r.owner_id from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id and p.status not in ('rejected','cancelled')) owners from orders o where rider_id = $1 and status not in ('delivered','cancelled')`, [req.user.id]);
   if (o) emit([`user:${o.user_id}`, `track:${o.share_token}`, ...o.owners.map((x: number) => `user:${x}`)], 'rider-location', { orderId: o.id, lat, lng });

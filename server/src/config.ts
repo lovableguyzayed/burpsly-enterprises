@@ -3,9 +3,11 @@ const list = (v: string | undefined) => (v || '').split(',').map((s) => s.trim()
 
 export const config = {
   production: e.NODE_ENV === 'production',
+  /** Trial server with sample data and fixed login codes. Never use it with real customers. */
+  demo: e.DEMO_MODE === 'true',
   port: Number(e.PORT || 4000),
   databaseUrl: e.DATABASE_URL || 'postgres://burpsly:burpsly@localhost:5432/burpsly',
-  publicUrl: (e.PUBLIC_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
+  publicUrl: (e.PUBLIC_URL || e.RENDER_EXTERNAL_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
   webOrigins: list(e.WEB_ORIGINS),
   trustProxy: Number(e.TRUST_PROXY || 0),
   uploadDir: e.UPLOAD_DIR || new URL('../uploads', import.meta.url).pathname,
@@ -20,6 +22,7 @@ export const config = {
   supportPhone: e.SUPPORT_PHONE || '',
 };
 
-if (config.production && config.sms.provider === 'log') {
+if (config.demo) console.warn('WARNING: DEMO_MODE is on. Everyone can log in with the fixed codes. Use it only with sample data.');
+else if (config.production && config.sms.provider === 'log') {
   console.warn('WARNING: SMS_PROVIDER is "log". Nobody will receive login codes.');
 }

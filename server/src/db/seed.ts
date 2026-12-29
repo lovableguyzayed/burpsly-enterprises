@@ -60,11 +60,15 @@ let state = 20240526;
 const rnd = () => ((state = (state * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 const choose = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
 
-export async function seedSample() {
-  if (await one('select 1 from users')) throw new Error('The database already has data. Run "npm run db:reset" first (it deletes everything).');
+export function copySamplePictures() {
   mkdirSync(config.uploadDir, { recursive: true });
   const from = path.join(import.meta.dirname, '../../seed-images');
   for (const f of readdirSync(from)) copyFileSync(path.join(from, f), path.join(config.uploadDir, `sample-${f}`));
+}
+
+export async function seedSample() {
+  if (await one('select 1 from users')) throw new Error('The database already has data. Run "npm run db:reset" first (it deletes everything).');
+  copySamplePictures();
 
   // ---------- restaurants and menus ----------
   const R: any[] = [];
@@ -227,7 +231,7 @@ if (process.argv[1] === import.meta.filename) {
   try {
     if (!ADMIN_EMAIL || !ADMIN_PASSWORD) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in server/.env first');
     if (!process.argv.includes('--admin-only')) {
-      if (config.production) throw new Error('Sample data is not for production. Use: npm run db:admin');
+      if (config.production && !config.demo) throw new Error('Sample data is not for production. Use: npm run db:admin');
       await seedSample();
       console.log('Sample data created. Login codes appear in the server window.\n  Customer app:   98765 43210\n  Restaurant app: 98765 00010 (Foodies Restaurant), 98765 00011 (Spice Hub Restaurant)\n  Rider app:      98765 00001 (Bengaluru), 98765 00002 (Noida)');
     }

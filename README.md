@@ -119,7 +119,18 @@ location / {
 
 6. Back up the database and the folder `server/uploads` every day. Run one server process only (see ASSUMPTIONS.md).
 
-## 6. Outside services
+## 6. Free trial server, without a computer
+
+`render.yaml` creates a trial server with sample data on render.com. Open this address, sign in, and approve:
+
+https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterprises/tree/claude/gracious-keller-33dj4h
+
+- Login codes are fixed: `123456` for customers and riders, `1234` for restaurants. **Anyone who knows the address can log in, so never enter real customer data.**
+- The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
+- The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.
+- The sample rider stays near the sample restaurants; the real position of the phone is ignored.
+
+## 7. Outside services
 
 All keys go in `server/.env`. The code is complete, but **none of these was tested with a real account**, because no keys were available.
 

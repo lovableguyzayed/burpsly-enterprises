@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.ts",
     "dev": "node --watch --env-file-if-exists=.env src/index.ts",
+    "start:demo": "node --env-file-if-exists=.env src/db/demo.ts && node --env-file-if-exists=.env src/index.ts",
     "db:reset": "node --env-file-if-exists=.env src/db/reset.ts",
     "db:seed": "node --env-file-if-exists=.env src/db/seed.ts",
     "db:admin": "node --env-file-if-exists=.env src/db/seed.ts --admin-only",
