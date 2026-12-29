@@ -1,0 +1,97 @@
+import { config } from '../config.ts';
+import { many, one, type Tx } from '../db/pool.ts';
+import { AppError } from '../lib.ts';
+import { emit } from '../live.ts';
+
+/** Notification texts in both languages. {x} is replaced by a value. */
+const texts = {
+  order_confirmed: { en: ['Order confirmed', 'Your order #{no} has been sent to the restaurant.'], hi: ['ऑर्डर कन्फर्म हो गया', 'आपका ऑर्डर #{no} रेस्टोरेंट को भेज दिया गया है।'] },
+  order_preparing: { en: ['Your food is being prepared', '{name} is preparing your order #{no}.'], hi: ['आपका खाना बन रहा है', '{name} आपका ऑर्डर #{no} तैयार कर रहा है।'] },
+  rider_assigned: { en: ['Delivery partner assigned', '{name} will deliver your order #{no}.'], hi: ['डिलीवरी पार्टनर मिल गया', '{name} आपका ऑर्डर #{no} पहुँचाएँगे।'] },
+  order_out: { en: ['Out for delivery', 'Order #{no} is on its way. Keep the delivery code ready.'], hi: ['डिलीवरी के लिए निकल गया', 'ऑर्डर #{no} रास्ते में है। डिलीवरी कोड तैयार रखें।'] },
+  rider_reached: { en: ['Your delivery partner has arrived', 'Share the code {code} to receive order #{no}.'], hi: ['डिलीवरी पार्टनर पहुँच गया है', 'ऑर्डर #{no} लेने के लिए कोड {code} बताएँ।'] },
+  order_delivered: { en: ['Order delivered', 'Enjoy your meal! Rate order #{no} and earn GreenPoints.'], hi: ['ऑर्डर डिलीवर हो गया', 'खाने का आनंद लें! ऑर्डर #{no} को रेटिंग दें और GreenPoints पाएँ।'] },
+  order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled. {reason}'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया। {reason}'] },
+  part_rejected: { en: ['A restaurant could not accept', '{name} could not accept its part of order #{no}. The amount was removed from your bill.'], hi: ['एक रेस्टोरेंट ऑर्डर नहीं ले सका', '{name} ऑर्डर #{no} का अपना हिस्सा नहीं ले सका। वह रकम बिल से हटा दी गई है।'] },
+  refund_done: { en: ['Refund sent', '{amount} for order #{no} has been refunded.'], hi: ['रिफंड भेज दिया गया', 'ऑर्डर #{no} के {amount} वापस कर दिए गए हैं।'] },
+  new_order: { en: ['New order received!', 'Order #{no} for {amount}. Please accept it in time.'], hi: ['नया ऑर्डर मिला!', 'ऑर्डर #{no}, {amount}। कृपया समय पर स्वीकार करें।'] },
+  part_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
+  part_expired: { en: ['Order missed', 'Order #{no} was not accepted in time and was rejected.'], hi: ['ऑर्डर छूट गया', 'ऑर्डर #{no} समय पर स्वीकार नहीं हुआ, इसलिए रिजेक्ट हो गया।'] },
+  partner_rider: { en: ['Rider assigned', '{name} will collect order #{no}.'], hi: ['राइडर मिल गया', '{name} ऑर्डर #{no} लेने आएँगे।'] },
+  partner_arrived: { en: ['Rider has arrived', '{name} is here for order #{no}.'], hi: ['राइडर पहुँच गया', '{name} ऑर्डर #{no} लेने आ गए हैं।'] },
+  settlement: { en: ['Settlement created', '{amount} will be sent to your account.'], hi: ['सेटलमेंट बन गया', '{amount} आपके खाते में भेजे जाएँगे।'] },
+  payout_paid: { en: ['Payout sent', '{amount} was sent. Reference: {ref}'], hi: ['पैसे भेज दिए गए', '{amount} भेज दिए गए। रेफरेंस: {ref}'] },
+  payout_rejected: { en: ['Payout rejected', '{amount} was returned to your balance. {reason}'], hi: ['पेआउट रिजेक्ट हुआ', '{amount} आपके बैलेंस में वापस आ गए। {reason}'] },
+  rider_order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
+  order_ready: { en: ['Order is ready', '{name} has order #{no} ready.'], hi: ['ऑर्डर तैयार है', '{name} पर ऑर्डर #{no} तैयार है।'] },
+  points: { en: ['You earned GreenPoints', '{points} GreenPoints were added.'], hi: ['आपको GreenPoints मिले', '{points} GreenPoints जोड़े गए।'] },
+  chat: { en: ['Message from {name}', '{body}'], hi: ['{name} का संदेश', '{body}'] },
+  ticket_reply: { en: ['Support replied', '{body}'], hi: ['सपोर्ट का जवाब आया', '{body}'] },
+} as const;
+
+const fill = (s: string, v: Record<string, any>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+
+export async function notify(tx: Tx, userId: number | null, key: keyof typeof texts, vars: Record<string, any> = {}, link: object | null = null) {
+  if (!userId) return;
+  const lang = (await one('select language from users where id = $1', [userId], tx))?.language === 'hi' ? 'hi' : 'en';
+  const [title, body] = texts[key][lang];
+  const n = { title: fill(title, vars), body: fill(body, vars).trim(), link };
+  await tx.query('insert into notifications (user_id, title, body, link) values ($1,$2,$3,$4)', [userId, n.title, n.body, link]);
+  tx.after(() => emit(`user:${userId}`, 'notification', n));
+}
+export async function notifyAdmin(tx: Tx, title: string, body: string, link: object | null = null) {
+  await tx.query('insert into notifications (user_id, title, body, link) values (null,$1,$2,$3)', [title, body, link]);
+  tx.after(() => emit('admin', 'notification', { title, body }));
+}
+export async function logActivity(tx: { query: Tx['query'] }, kind: string, text: string, adminId: number | null = null) {
+  await tx.query('insert into activity (kind, text, admin_id) values ($1,$2,$3)', [kind, text, adminId]);
+  emit('admin', 'activity');
+}
+
+async function post(url: string, init: RequestInit, service: string) {
+  let res: Response;
+  try { res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }); } catch { throw new AppError(502, `${service} is not reachable. Please try again.`); }
+  if (!res.ok) { console.error(service, res.status, (await res.text()).slice(0, 300)); throw new AppError(502, `${service} could not send the message. Please try again.`); }
+}
+
+/** Sends a short code by SMS. "log" prints it in this terminal and is for development only. */
+export async function sendCode(phone: string, code: string, purpose: 'login' | 'delivery') {
+  const s = config.sms;
+  if (s.provider === 'msg91') {
+    if (!s.msg91Key || !s.msg91Template) throw new AppError(503, 'SMS is not set up yet');
+    return post('https://control.msg91.com/api/v5/flow/', {
+      method: 'POST', headers: { authkey: s.msg91Key, 'content-type': 'application/json' },
+      body: JSON.stringify({ template_id: s.msg91Template, recipients: [{ mobiles: `91${phone}`, otp: code, purpose }] }),
+    }, 'SMS service');
+  }
+  if (s.provider === 'twilio') {
+    if (!s.twilioSid || !s.twilioToken || !s.twilioFrom) throw new AppError(503, 'SMS is not set up yet');
+    return post(`https://api.twilio.com/2010-04-01/Accounts/${s.twilioSid}/Messages.json`, {
+      method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(`${s.twilioSid}:${s.twilioToken}`).toString('base64') },
+      body: new URLSearchParams({ To: `+91${phone}`, From: s.twilioFrom, Body: `${code} is your Burpsly ${purpose} code. Do not share it.` }),
+    }, 'SMS service');
+  }
+  if (config.production) throw new AppError(503, 'SMS is not set up yet');
+  console.log(`[development SMS] +91${phone} ${purpose} code: ${code}`);
+}
+
+export async function sendWhatsAppCode(phone: string, code: string) {
+  const w = config.whatsapp;
+  if (!w.token || !w.phoneId) throw new AppError(503, 'WhatsApp login is not set up yet. Please use Send OTP.');
+  await post(`https://graph.facebook.com/v21.0/${w.phoneId}/messages`, {
+    method: 'POST', headers: { authorization: `Bearer ${w.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp', to: `91${phone}`, type: 'template',
+      template: { name: w.template, language: { code: 'en' }, components: [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }] },
+    }),
+  }, 'WhatsApp');
+}
+
+export async function broadcast(tx: Tx, role: string, title: string, body: string): Promise<number> {
+  const rows = await many(`insert into notifications (user_id, title, body, link)
+    select id, $2, $3, '{"screen":"offers"}' from users where role = $1 and not blocked and coalesce((notify->>'offers')::boolean, true) returning user_id`, [role, title, body], tx);
+  tx.after(() => { for (const r of rows) emit(`user:${r.user_id}`, 'notification', { title, body }); });
+  return rows.length;
+}

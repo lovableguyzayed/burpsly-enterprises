@@ -1,0 +1,355 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import http from 'node:http';
+import { after, before, test } from 'node:test';
+import { createApp } from '../src/app.ts';
+import { config } from '../src/config.ts';
+import { many, one, pool } from '../src/db/pool.ts';
+import { createSchema } from '../src/db/reset.ts';
+import { hashPassword } from '../src/lib.ts';
+import { settle, tick } from '../src/services/orders.ts';
+
+if (!config.databaseUrl.endsWith('_test')) throw new Error('Tests erase the database, so its name must end with _test');
+const base = 'http://localhost:4999';
+const { server, io } = createApp();
+const refunds: any[] = [];
+let refundFails = false;
+const razorpay = http.createServer((req, res) => {
+  let b = ''; req.on('data', (d) => (b += d)).on('end', () => {
+    const body = JSON.parse(b);
+    if (req.url!.includes('refund')) { if (refundFails) { res.statusCode = 500; return res.end('{}'); } refunds.push({ url: req.url, ...body }); return res.end(JSON.stringify({ id: 'rfnd_' + refunds.length })); }
+    res.end(JSON.stringify({ id: 'order_' + body.receipt }));
+  });
+});
+
+type Api = (method: string, path: string, body?: any) => Promise<{ status: number; body: any }>;
+const client = (token?: string): Api => async (method, path, body) => {
+  const r = await fetch(base + '/api' + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json() };
+};
+const guest = client();
+const logs: string[] = [];
+const print = console.log;
+console.log = (...a) => { const s = a.join(' '); if (s.startsWith('[development')) logs.push(s); else print(...a); };
+const lastCode = () => logs.at(-1)!.match(/code: (\d+)/)![1];
+async function login(phone: string, role: string) {
+  assert.equal((await guest('POST', '/auth/otp', { phone, role })).status, 200);
+  const r = await guest('POST', '/auth/otp/verify', { phone, role, code: lastCode() });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return { api: client(r.body.token), token: r.body.token, user: r.body.user, isNew: r.body.isNew };
+}
+const ok = async (p: ReturnType<Api>) => { const r = await p; assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+const fails = async (p: ReturnType<Api>, status: number, text?: RegExp) => { const r = await p; assert.equal(r.status, status, JSON.stringify(r.body)); if (text) assert.match(r.body.error, text); return r.body; };
+
+let boss: Api, support: Api, finance: Api, cust: Api, custId: number, ownerA: Api, ownerB: Api, rider: Api, rider2: Api, riderId: number, rider2Id: number;
+let A: number, B: number, itemA: number, itemB: number, needChoice: number, optionId: number, address: number, cod: number, upi: number;
+
+before(async () => {
+  await createSchema();
+  for (const [n, r] of [['boss', 'super_admin'], ['help', 'support'], ['money', 'finance']]) await pool.query(`insert into admins (name, email, username, password_hash, role) values ($1,$1||'@example.com',$1,$2,$3)`, [n, await hashPassword('correct-horse-1'), r]);
+  await new Promise<void>((r) => server.listen(4999, r));
+  await new Promise<void>((r) => razorpay.listen(4998, r));
+  const adm = async (login: string) => client((await ok(guest('POST', '/auth/admin/login', { login, password: 'correct-horse-1' }))).token);
+  boss = await adm('boss'); support = await adm('help'); finance = await adm('money');
+  const rest = (n: string, phone: string, lat: number) => ({ owner_name: n, owner_phone: phone, name: n, phone, address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat, lng: 77.62, cuisines: ['Pizza'], approved: true });
+  A = (await ok(boss('POST', '/admin/restaurants', rest('Alpha', '9000000001', 12.93)))).id;
+  B = (await ok(boss('POST', '/admin/restaurants', rest('Beta', '9000000002', 12.94)))).id;
+  await pool.query(`update opening_hours set opens = '00:00', closes = '00:00'`);
+  ownerA = (await login('9000000001', 'owner')).api; ownerB = (await login('9000000002', 'owner')).api;
+  for (const [o, r] of [[ownerA, A], [ownerB, B]] as const) await ok(o('POST', `/partner/${r}/open`, { open: true }));
+  const mk = async (o: Api, r: number, name: string, price: number, groups: any[] = []) => {
+    let c = (await ok(o('GET', `/partner/${r}/menu`))).categories[0];
+    c ??= await ok(o('POST', `/partner/${r}/categories`, { name: 'Main' }));
+    return (await ok(o('POST', `/partner/${r}/items`, { category_id: c.id, name, price, prep_minutes: 15, is_veg: true, groups }))).id;
+  };
+  itemA = await mk(ownerA, A, 'Dosa', 20000); itemB = await mk(ownerB, B, 'Pasta', 30000);
+  needChoice = await mk(ownerA, A, 'Burger', 15000, [{ name: 'Choose Patty', required: true, multiple: false, options: [{ name: 'Veg', price: 0 }, { name: 'Aloo', price: 1000 }] }]);
+  for (const [p, n] of [['9000000003', 'Rider One'], ['9000000004', 'Rider Two']]) await ok(boss('POST', '/admin/riders', { name: n, phone: p, vehicle: 'Bike', plate: 'KA01AB1234', city: 'Bengaluru', verified: true }));
+  const r1 = await login('9000000003', 'rider'), r2 = await login('9000000004', 'rider');
+  rider = r1.api; riderId = r1.user.id; rider2 = r2.api; rider2Id = r2.user.id;
+  const c = await login('9000000005', 'customer');
+  assert.equal(c.isNew, true);
+  cust = c.api; custId = c.user.id;
+  await ok(cust('PUT', '/me', { name: 'Test Customer' }));
+  address = (await ok(cust('POST', '/addresses', { label: 'Home', line: 'Line 1', city: 'Bengaluru', pincode: '560034', lat: 12.935, lng: 77.625 }))).id;
+  cod = (await ok(cust('GET', '/payment-methods'))).methods[0].id;
+  upi = (await ok(cust('POST', '/payment-methods', { type: 'upi', label: 'Google Pay' }))).id;
+});
+after(async () => { io.close(); server.close(); razorpay.close(); await pool.end(); });
+
+const fill = async (items: [number, number][] = [[itemA, 1], [itemB, 1]]) => { await ok(cust('DELETE', '/cart')); let c: any; for (const [itemId, qty] of items) c = await ok(cust('POST', '/cart/items', { itemId, qty })); return c; };
+const place = async (method = cod, items?: [number, number][]) => { const c = await fill(items); return (await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: method, expectedTotal: c.bill.total }))).id as number; };
+const partOf = async (id: number, r: number) => (await one('select * from order_parts where order_id = $1 and restaurant_id = $2', [id, r]));
+const pay = (id: number) => one('select * from payments where order_id = $1', [id]);
+
+test('login: wrong code, used code, unknown partner', async () => {
+  await fails(guest('POST', '/auth/otp', { phone: '12345', role: 'customer' }), 400, /valid 10-digit/);
+  await fails(guest('POST', '/auth/otp', { phone: '9111111111', role: 'owner' }), 404, /not registered/);
+  await ok(guest('POST', '/auth/otp', { phone: '9111111112', role: 'customer' }));
+  const code = lastCode(), wrong = code === '000000' ? '111111' : '000000';
+  await fails(guest('POST', '/auth/otp', { phone: '9111111112', role: 'customer' }), 429);
+  await fails(guest('POST', '/auth/otp/verify', { phone: '9111111112', role: 'customer', code: wrong }), 400, /Wrong OTP/);
+  await ok(guest('POST', '/auth/otp/verify', { phone: '9111111112', role: 'customer', code }));
+  await fails(guest('POST', '/auth/otp/verify', { phone: '9111111112', role: 'customer', code }), 400);
+});
+test('login: a code is locked after five wrong attempts, also when they arrive together', async () => {
+  await ok(guest('POST', '/auth/otp', { phone: '9111111113', role: 'customer' }));
+  const code = lastCode(), wrong = code === '000000' ? '111111' : '000000';
+  await Promise.all(Array.from({ length: 12 }, () => guest('POST', '/auth/otp/verify', { phone: '9111111113', role: 'customer', code: wrong })));
+  await fails(guest('POST', '/auth/otp/verify', { phone: '9111111113', role: 'customer', code }), 429);
+});
+test('admin login is refused with a wrong password and nothing is stored in plain text', async () => {
+  await fails(guest('POST', '/auth/admin/login', { login: 'boss', password: 'nope' }), 401);
+  assert.doesNotMatch((await one(`select password_hash h from admins where username = 'boss'`)).h, /correct/);
+});
+test('permissions: every role sees only its own area', async () => {
+  await fails(guest('GET', '/cart'), 401);
+  await fails(cust('GET', '/rider/home'), 403);
+  await fails(cust('GET', '/partner/outlets'), 403);
+  await fails(cust('GET', '/admin/orders'), 401);
+  await fails(ownerA('GET', '/cart'), 403);
+  await fails(ownerA('GET', `/partner/${B}/menu`), 404);
+  await fails(ownerA('PATCH', `/partner/${A}/items/${itemB}`, { active: false }), 404);
+  await fails(support('POST', '/admin/riders', {}), 403);
+  await fails(support('GET', '/admin/payouts'), 403);
+  await fails(finance('GET', '/admin/customers'), 403);
+  await fails(finance('PUT', '/admin/settings', { commission_pct: 1 }), 403);
+  await fails(client('invalid')('GET', '/auth/me'), 401);
+});
+test('SQL text in a search is only text', async () => {
+  const r = await ok(guest('GET', `/restaurants?q=${encodeURIComponent("'; drop table users; --")}`));
+  assert.equal(r.restaurants.length, 0);
+  assert.ok((await one('select count(*)::int n from users')).n > 0);
+});
+test('cart: required option, closed item, quantity and price change', async () => {
+  await fails(cust('POST', '/cart/items', { itemId: needChoice, qty: 1 }), 400, /Choose Patty/);
+  optionId = (await one(`select id from options where name = 'Aloo'`)).id;
+  await ok(cust('DELETE', '/cart'));
+  const c = await ok(cust('POST', '/cart/items', { itemId: needChoice, qty: 2, optionIds: [optionId] }));
+  assert.equal(c.bill.itemTotal, 32000);
+  await fails(cust('PATCH', `/cart/items/${c.groups[0].lines[0].id}`, { qty: 21 }), 400);
+  await fails(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: 1 }), 409, /Prices/);
+  await ok(ownerA('PATCH', `/partner/${A}/items/${needChoice}`, { active: false }));
+  await fails(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }), 400, /not available/);
+  await fails(cust('POST', '/orders', { addressId: 999999, paymentMethodId: cod, expectedTotal: c.bill.total }), 400);
+});
+test('a closed restaurant and an address too far away stop the order', async () => {
+  const c = await fill([[itemA, 1]]);
+  await ok(ownerA('POST', `/partner/${A}/open`, { open: false }));
+  await fails(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }), 400, /closed/);
+  await ok(ownerA('POST', `/partner/${A}/open`, { open: true }));
+  const far = (await ok(cust('POST', '/addresses', { label: 'Far', line: 'Far', city: 'Mysuru', pincode: '570001', lat: 12.3, lng: 76.6 }))).id;
+  await fails(cust('POST', '/orders', { addressId: far, paymentMethodId: cod, expectedTotal: c.bill.total }), 400, /does not deliver/);
+  await ok(cust('DELETE', `/addresses/${far}`));
+});
+
+test('full order with two restaurants, cash payment, codes, money and rating', async () => {
+  await ok(rider('POST', '/rider/location', { lat: 12.931, lng: 77.621 }));
+  await ok(rider('POST', '/rider/online', { online: true }));
+  const id = await place();
+  const a = await partOf(id, A), b = await partOf(id, B);
+  await fails(ownerB('POST', `/partner/${B}/orders/${a.id}/accept`), 404);
+  await ok(ownerA('POST', `/partner/${A}/orders/${a.id}/accept`, { minutes: 20 }));
+  assert.equal((await ok(rider('GET', '/rider/home'))).offer, null, 'no rider before every restaurant has answered');
+  await ok(ownerB('POST', `/partner/${B}/orders/${b.id}/accept`));
+  const { offer } = await ok(rider('GET', '/rider/home'));
+  assert.equal(offer.pickups.length, 2);
+  await fails(rider2('POST', `/rider/offers/${offer.id}/accept`), 404);
+  let job = await ok(rider('POST', `/rider/offers/${offer.id}/accept`));
+  assert.equal(job.step, 'to_restaurant');
+  for (const [o, r, p] of [[ownerA, A, a], [ownerB, B, b]] as const) { await ok(o('POST', `/partner/${r}/orders/${p.id}/preparing`)); await ok(o('POST', `/partner/${r}/orders/${p.id}/ready`)); }
+  for (let i = 0; i < 2; i++) {
+    const p = job.part, [o, r] = p.restaurant.id === A ? [ownerA, A] : [ownerB, B];
+    await fails(o('POST', `/partner/${r}/orders/${p.id}/verify-pickup`, { code: p.pickupCode }), 400, /not arrived/);
+    job = await ok(rider('POST', `/rider/orders/${id}/arrived`, { partId: p.id }));
+    await fails(rider('POST', `/rider/orders/${id}/picked`, { partId: p.id }), 400, /pickup code/);
+    await fails(o('POST', `/partner/${r}/orders/${p.id}/verify-pickup`, { code: p.pickupCode === '0000' ? '1111' : '0000' }), 400, /Wrong/);
+    assert.equal((await ok(o('GET', `/partner/${r}/orders/${p.id}`))).part.pickupCode, undefined, 'the restaurant never receives the code');
+    await ok(o('POST', `/partner/${r}/orders/${p.id}/verify-pickup`, { code: p.pickupCode }));
+    if (i === 0) await fails(rider('POST', `/rider/orders/${id}/reached`), 400);
+    job = await ok(rider('POST', `/rider/orders/${id}/picked`, { partId: p.id }));
+  }
+  assert.equal(job.step, 'to_customer');
+  await fails(cust('POST', `/orders/${id}/cancel`, { reason: 'late' }), 400, /collected/);
+  const view = await ok(cust('GET', `/orders/${id}`));
+  assert.equal(view.status, 'out_for_delivery');
+  assert.equal((await ok(rider('GET', `/rider/orders/${id}`))).deliveryCode, undefined, 'the rider never receives the delivery code');
+  const pub = await (await fetch(`${base}/api/track/${view.shareToken}`)).json();
+  assert.equal(JSON.stringify(pub).includes(view.deliveryCode), false);
+  assert.equal(pub.rider.phone, undefined);
+  await fails(rider('POST', `/rider/orders/${id}/deliver`, { code: view.deliveryCode }), 400, /reached/);
+  await ok(rider('POST', `/rider/orders/${id}/reached`));
+  await fails(rider('POST', `/rider/orders/${id}/deliver`, { code: view.deliveryCode === '0000' ? '1111' : '0000' }), 400, /Wrong/);
+  job = await ok(rider('POST', `/rider/orders/${id}/deliver`, { code: view.deliveryCode }));
+  assert.equal(job.step, 'complete');
+  assert.equal(await ok(rider('POST', `/rider/orders/${id}/done`)), null);
+
+  const led = await many('select kind, restaurant_id, rider_id, amount from ledger where order_id = $1', [id]);
+  const get = (k: string, r?: number) => led.find((l) => l.kind === k && (!r || l.restaurant_id === r))?.amount;
+  assert.deepEqual([get('order_earning', A), get('delivery_fee', A), get('commission', A)], [21000, 4000, -2000]);
+  assert.equal(get('cash_collected'), 60000);
+  assert.equal((await pay(id)).status, 'cod_collected');
+  assert.equal(get('delivery_earning'), view.riderFee ?? (await one('select rider_fee from orders where id = $1', [id])).rider_fee);
+
+  const rate = { overall: 5, rider: 5, comment: 'Nice', restaurants: [{ restaurantId: A, food: 5, packaging: 4 }, { restaurantId: B, food: 4, packaging: 4 }] };
+  assert.deepEqual(await ok(cust('POST', `/orders/${id}/rating`, rate)), { rating: 10, bonus: 20 });
+  await fails(cust('POST', `/orders/${id}/rating`, rate), 400, /already/);
+  const inv = await ok(cust('POST', `/orders/${id}/invoice`));
+  const pdf = await fetch(inv.url);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  await fails(rider('POST', '/rider/withdraw', { amount: 10000, bank_account_id: 1 }), 400, /bank account/);
+});
+
+test('online payment: unpaid orders stay hidden, a fake signature is refused, reports arriving twice count once', async () => {
+  const id = await place(upi);
+  assert.equal((await one('select status from orders where id = $1', [id])).status, 'payment_pending');
+  assert.equal((await ok(ownerA('GET', `/partner/${A}/orders?tab=new`))).orders.length, 0);
+  const { url } = await ok(cust('POST', `/orders/${id}/pay`));
+  const page = await (await fetch(url)).text();
+  assert.match(page, /Razorpay/); assert.doesNotMatch(page, /test_secret/);
+  const oid = (await pay(id)).provider_order_id;
+  const sign = (s: string, k: string) => crypto.createHmac('sha256', k).update(s).digest('hex');
+  await fails(guest('POST', '/payments/verify', { razorpay_order_id: oid, razorpay_payment_id: 'pay_1', razorpay_signature: 'x'.repeat(64) }), 400);
+  assert.equal((await pay(id)).status, 'created');
+  const good = { razorpay_order_id: oid, razorpay_payment_id: 'pay_1', razorpay_signature: sign(`${oid}|pay_1`, 'test_secret') };
+  const hook = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1', order_id: oid } } } });
+  const send = (s: string) => fetch(base + '/api/payments/webhook', { method: 'POST', headers: { 'x-razorpay-signature': s, 'content-type': 'application/json' }, body: hook });
+  assert.equal((await send('bad')).status, 400);
+  await Promise.all([ok(guest('POST', '/payments/verify', good)), send(sign(hook, 'test_hook'))]);
+  assert.equal((await one('select status from orders where id = $1', [id])).status, 'confirmed');
+  assert.equal((await one(`select count(*)::int n from notifications where user_id = $1 and link->>'id' = $2`, [custId, String(id)])).n, 1);
+
+  // One restaurant rejects: only its share comes back. The customer then cancels: the rest comes back.
+  await fails(ownerA('POST', `/partner/${A}/orders/${(await partOf(id, A)).id}/reject`, {}), 400);
+  await ok(ownerA('POST', `/partner/${A}/orders/${(await partOf(id, A)).id}/reject`, { reason: 'Out of stock' }));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(refunds.at(-1).amount, 25000);
+  refundFails = true;
+  await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'Changed my mind' }));
+  await new Promise((r) => setTimeout(r, 200));
+  let f = await one(`select * from refunds where order_id = $1 order by id desc limit 1`, [id]);
+  assert.deepEqual([f.status, f.amount], ['failed', 35000]);
+  refundFails = false;
+  await ok(finance('POST', `/admin/refunds/${f.id}/retry`));
+  f = await one('select * from refunds where id = $1', [f.id]);
+  assert.equal(f.status, 'done');
+  assert.equal(refunds.reduce((n, r) => n + r.amount, 0), (await pay(id)).amount);
+  await fails(cust('POST', `/orders/${id}/cancel`, { reason: 'again' }), 400);
+});
+
+test('an unanswered order is rejected in time, and an unanswered rider offer goes to the next rider', async () => {
+  let id = await place(cod, [[itemA, 1]]);
+  await pool.query(`update order_parts set expires_at = now() - interval '1 second' where order_id = $1`, [id]);
+  await tick();
+  assert.equal((await one('select status from orders where id = $1', [id])).status, 'cancelled');
+  await ok(rider2('POST', '/rider/location', { lat: 12.96, lng: 77.62 }));
+  await ok(rider2('POST', '/rider/online', { online: true }));
+  id = await place(cod, [[itemA, 1]]);
+  await ok(ownerA('POST', `/partner/${A}/orders/${(await partOf(id, A)).id}/accept`));
+  const first = (await ok(rider('GET', '/rider/home'))).offer;
+  assert.ok(first, 'the nearest rider is asked first');
+  await pool.query(`update rider_offers set expires_at = now() - interval '1 second' where id = $1`, [first.id]);
+  await fails(rider('POST', `/rider/offers/${first.id}/accept`), 400, /no longer/);
+  await tick();
+  const second = (await ok(rider2('GET', '/rider/home'))).offer;
+  assert.ok(second);
+  await ok(rider2('POST', `/rider/offers/${second.id}/accept`));
+  await fails(rider2('POST', '/rider/online', { online: false }), 400, /active order/);
+  await fails(boss('POST', `/admin/orders/${id}/rider`, { riderId: 999 }), 400);
+  await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId }));
+  assert.equal((await ok(rider2('GET', '/rider/home'))).active, null);
+  assert.equal((await ok(rider('GET', '/rider/home'))).active.order.id, id);
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  void rider2Id;
+});
+
+test('coupons: first order only, limits, own offers', async () => {
+  await ok(boss('POST', '/admin/offers', { code: 'first', title: 'First', type: 'PERCENT', value: 50, first_order: true }));
+  await ok(boss('POST', '/admin/offers', { code: 'ONCE', title: 'Once', type: 'FLAT', value: 5000 }));
+  await fails(boss('POST', '/admin/offers', { code: 'once', title: 'Again', type: 'FLAT', value: 5000 }), 400, /already/);
+  await fails(boss('POST', '/admin/offers', { code: 'BIG', title: 'Big', type: 'PERCENT', value: 150 }), 400, /1 to 100/);
+  await fill([[itemA, 2]]);
+  await fails(cust('POST', '/cart/coupon', { code: 'FIRST' }), 400, /first order/);
+  const c = await ok(cust('POST', '/cart/coupon', { code: 'once' }));
+  assert.equal(c.bill.discount, 5000);
+  const { id } = await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }));
+  await fill([[itemA, 1]]);
+  await fails(cust('POST', '/cart/coupon', { code: 'ONCE' }), 400, /already used/);
+  await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'x' }));
+  await ok(cust('POST', '/cart/coupon', { code: 'ONCE' }));
+  const mine = await ok(ownerA('POST', `/partner/${A}/offers`, { code: 'ALPHA', title: 'A', type: 'FLAT', value: 1000 }));
+  await fails(ownerB('PUT', `/partner/${B}/offers/${mine.id}`, { code: 'ALPHA', title: 'A', type: 'FLAT', value: 1 }), 404);
+});
+
+test('withdrawals never exceed the balance, also when two arrive together; settlement empties it', async () => {
+  await ok(ownerA('POST', '/bank-accounts', { type: 'bank', holder: 'Alpha', account_no: '123456789012', ifsc: 'HDFC0001234' }));
+  await fails(ownerA('POST', '/bank-accounts', { type: 'bank', holder: 'Alpha', account_no: '12', ifsc: 'HDFC0001234' }), 400);
+  const acc = (await ok(ownerA('GET', '/bank-accounts')))[0];
+  assert.equal(acc.account_no, undefined);
+  const { balance } = await ok(ownerA('GET', `/partner/${A}/payouts`));
+  assert.equal(balance, 23000);
+  const both = await Promise.all([1, 2].map(() => ownerA('POST', `/partner/${A}/withdraw`, { amount: 15000, bank_account_id: acc.id })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+  await fails(ownerB('POST', `/partner/${B}/withdraw`, { amount: 10000, bank_account_id: acc.id }), 400, /bank account/);
+  const p = (await ok(finance('GET', '/admin/payouts?status=pending'))).rows[0];
+  await fails(finance('POST', `/admin/payouts/${p.id}`, { status: 'paid', reference: '' }), 400);
+  await ok(finance('POST', `/admin/payouts/${p.id}`, { status: 'rejected', reference: 'Wrong IFSC' }));
+  await fails(finance('POST', `/admin/payouts/${p.id}`, { status: 'paid', reference: 'UTR123' }), 400, /closed/);
+  assert.equal((await ok(ownerA('GET', `/partner/${A}/payouts`))).balance, 23000);
+  assert.equal(await settle(true), 1, 'only the restaurant with a bank account is settled');
+  assert.equal((await ok(ownerA('GET', `/partner/${A}/payouts`))).balance, 0);
+});
+
+test('referral, reward points and profile rules', async () => {
+  const friend = await login('9000000009', 'customer');
+  const code = (await ok(cust('GET', '/referral'))).code;
+  await fails(friend.api('PUT', '/me', { name: 'F', referral: 'NOPE' }), 400);
+  await ok(friend.api('PUT', '/me', { name: 'Friend', email: 'f@example.com', referral: code }));
+  await fails(cust('PUT', '/me', { name: 'T', email: 'F@example.com' }), 400, /already used/);
+  await fails(cust('POST', '/points/redeem'), 400, /100/);
+  await pool.query(`insert into points_ledger (user_id, points, reason) values ($1,100,'test')`, [custId]);
+  const both = await Promise.all([cust('POST', '/points/redeem'), cust('POST', '/points/redeem')]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+});
+
+test('uploads accept only real JPG and PNG files; rider documents are private', async () => {
+  const send = async (path: string, api: string, bytes: Buffer, name = 'a.png') => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(bytes)]), name); return fetch(base + '/api' + path, { method: 'POST', body: f, headers: { authorization: `Bearer ${api}` } }); };
+  const r = await login('9000000010', 'customer');
+  assert.equal((await send('/uploads', r.token, Buffer.from('<svg onload=alert(1)>'))).status, 400);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const up = await send('/uploads', r.token, png);
+  assert.equal(up.status, 200);
+  assert.equal((await fetch(base + (await up.json()).url)).status, 200);
+  assert.equal((await fetch(base + '/uploads/private/x.png')).status, 404);
+  assert.equal((await fetch(base + '/uploads/..%2f.env')).status, 404);
+  assert.equal((await send('/uploads', r.token, Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)]))).status, 400);
+});
+
+test('support: messages stay with their owner', async () => {
+  const t = await ok(cust('POST', '/tickets', { subject: 'Help', body: 'Hello' }));
+  await fails(ownerA('GET', `/tickets/${t.id}`), 404);
+  await ok(support('POST', `/admin/tickets/${t.id}/reply`, { body: 'We are looking into it' }));
+  assert.equal((await ok(cust('GET', `/tickets/${t.id}`))).messages.length, 2);
+  await ok(support('POST', `/admin/tickets/${t.id}/status`, { status: 'resolved' }));
+  await fails(cust('POST', `/tickets/${t.id}/messages`, { body: 'x' }), 400, /closed/);
+});
+
+test('blocking a customer ends the session at once', async () => {
+  const x = await login('9000000011', 'customer');
+  await ok(support('POST', `/admin/customers/${x.user.id}/block`, { blocked: true }));
+  await fails(x.api('GET', '/auth/me'), 401);
+  await fails(guest('POST', '/auth/otp', { phone: '9000000011', role: 'customer' }), 403, /blocked/);
+});
+
+test('every read page answers', async () => {
+  for (const p of ['/home', '/restaurants?category=Pizza&sort=rating&rating=1', `/restaurants/${A}`, `/restaurants/${A}/reviews`, `/items/${itemA}`, '/offers', '/orders?tab=completed&q=dosa&days=30', '/orders/counts', '/favorites', '/searches', '/points', '/notifications', '/tickets', '/config', '/route?points=12.9,77.6;12.95,77.61']) await ok(cust('GET', p));
+  for (const p of ['dashboard', 'insights', 'orders', 'report', 'menu', 'offers', 'earnings', 'earnings/analysis?by=daily', 'earnings/analysis?by=weekly', 'earnings/analysis?by=monthly', 'earnings/analysis?by=yearly', 'transactions?kind=orders', 'payouts', 'settings', `items/${itemA}`]) await ok(ownerA('GET', `/partner/${A}/${p}`));
+  for (const p of ['/rider/earnings?by=day', '/rider/earnings?by=week', '/rider/earnings?by=month', '/rider/orders', '/rider/wallet', '/rider/profile']) await ok(rider('GET', p));
+  for (const p of ['me', 'dashboard', 'badges', 'activity', 'orders?q=ORD1&status=active&city=Bengaluru', 'orders/1', 'riders?status=free&q=one', `riders/${riderId}`, 'restaurants?q=al&status=open', 'customers?q=test', `customers/${custId}`, 'menu?status=veg&q=do', 'payments', 'payouts', 'refunds?status=done', 'cash', 'offers', 'inbox', 'campaigns', 'tickets?status=open', 'reports', 'settings', 'users']) await ok(boss('GET', `/admin/${p}`));
+  assert.equal((await ok(boss('GET', '/admin/dashboard'))).now.orders > 0, true);
+});
+test('settings: wrong values are refused, right ones are used', async () => {
+  await fails(boss('PUT', '/admin/settings', { commission_pct: 90 }), 400);
+  assert.equal((await ok(boss('PUT', '/admin/settings', { commission_pct: 12.5, unknown: 1 }))).commission_pct, 12.5);
+});
