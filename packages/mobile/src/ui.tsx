@@ -111,6 +111,8 @@ export const Stepper = ({ value, onChange, min = 0, max = 20, big, busy }: { val
 
 // ---------- form fields ----------
 type FieldProps = TextInputProps & { label?: string; error?: string | null; icon?: IconName; hint?: string; required?: boolean; left?: ReactNode; right?: ReactNode; count?: number; box?: StyleProp<ViewStyle> };
+/** No line height here, not even undefined: Android turns that into 0 and the typed text becomes invisible. */
+const { lineHeight: _unused, ...inputText } = StyleSheet.flatten(type.body)!;
 export const Field = React.forwardRef<any, FieldProps>(({ label, error, icon, hint, required, left, right, count, box, multiline, style, placeholder, ...p }, ref) => {
   language.use();
   const [focus, setFocus] = useState(false);
@@ -120,7 +122,7 @@ export const Field = React.forwardRef<any, FieldProps>(({ label, error, icon, hi
       <View style={[multiline ? x.top : x.row, { borderWidth: 1, borderColor: error ? color.error : focus ? color.primary : color.border, borderRadius: 10, backgroundColor: color.white, paddingHorizontal: 12, gap: 10, minHeight: multiline ? 84 : 48 }]}>
         {left}{icon ? <Icon name={icon} size={20} c="text2" style={multiline ? x.mt12 : undefined} /> : null}
         <TextInput ref={ref} placeholder={placeholder ? t(placeholder) : undefined} placeholderTextColor={color.text3} multiline={multiline} maxLength={count ?? p.maxLength} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={label ? t(label) : placeholder ? t(placeholder) : undefined} maxFontSizeMultiplier={1.3}
-          style={[type.body, { flex: 1, minWidth: 0, color: color.text, paddingVertical: multiline ? 12 : 8, lineHeight: undefined, textAlignVertical: multiline ? 'top' : 'center' }, multiline && { minHeight: 82 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), style]} {...p} />
+          style={[inputText, { flex: 1, minWidth: 0, color: color.text, paddingVertical: multiline ? 12 : 8, textAlignVertical: multiline ? 'top' : 'center' }, multiline && { minHeight: 82 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), style]} {...p} />
         {count ? <Txt v="small" c="text3" style={multiline ? { alignSelf: 'flex-end', paddingBottom: 8 } : undefined}>{`${(p.value ?? '').length}/${count}`}</Txt> : null}{right}
       </View>
       {error ? <Txt v="small" c="error">{error}</Txt> : hint ? <Txt v="small" c="text2">{hint}</Txt> : null}
