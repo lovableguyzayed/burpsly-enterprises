@@ -19,7 +19,7 @@ for app in "${apps[@]}"; do
   echo "== $app =="
   cd "$root/apps/$app"
   CI=1 npx expo prebuild --platform android --clean --no-install
-  (cd android && ./gradlew assembleRelease "-PreactNativeArchitectures=${ABIS:-armeabi-v7a,arm64-v8a}" ${sign[@]+"${sign[@]}"})
+  (cd android && ./gradlew assembleRelease "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g" "-PreactNativeArchitectures=${ABIS:-armeabi-v7a,arm64-v8a}" ${sign[@]+"${sign[@]}"})
   cp android/app/build/outputs/apk/release/app-release.apk "$root/release/burpsly-$app.apk"
 done
 ls -la "$root/release"

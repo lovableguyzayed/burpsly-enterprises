@@ -18,7 +18,7 @@ const shell = (title: string, body: string, head = '', attrs = '') => `<!doctype
 
 const mapPage = (track = '') => shell('Burpsly', `<div id="map"></div><div class="centre"></div><div class="offline">Map is not available right now</div>${track ? '<div id="info">Loading…</div>' : ''}<script src="/leaflet/leaflet.js"></script><script src="/public/map.js"></script>`,
   `<link rel="stylesheet" href="/leaflet/leaflet.css"><style>
-  html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#EEF1EF}#map{position:absolute;inset:0;background:#EEF1EF}
+  html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#EEF1EF}#map{position:absolute;top:0;right:0;bottom:0;left:0;background:#EEF1EF}
   .grey{filter:grayscale(.75) brightness(1.06) contrast(.92)}
   .halo{width:92px;height:92px;border-radius:50%;background:rgba(59,140,245,.14);display:flex;align-items:center;justify-content:center}.halo>div{width:52px;height:52px;border-radius:50%;background:rgba(59,140,245,.16);display:flex;align-items:center;justify-content:center}.halo svg{margin-top:-38px}
   .dot{width:34px;height:34px;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}.dot.rider{border-color:#076C3C}
