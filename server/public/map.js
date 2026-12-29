@@ -30,6 +30,8 @@ function fit() {
 /** Receives {markers:[{id,kind,lat,lng,label}], route:[[lat,lng]], dashed, pick:{lat,lng}, recentre} */
 window.setMap = (next) => {
   state = next;
+  // On the rider's screens a card covers the lower edge of the map. The map credit must stay visible.
+  document.body.classList.toggle('covered', (next.markers || []).some((m) => m.kind === 'me'));
   const seen = {};
   for (const m of next.markers || []) {
     seen[m.id] = true;
