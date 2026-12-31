@@ -387,6 +387,7 @@ test('support: messages stay with their owner', async () => {
   await ok(support('POST', `/admin/tickets/${t.id}/reply`, { body: 'We are looking into it' }));
   assert.equal((await ok(cust('GET', `/tickets/${t.id}`))).messages.length, 2);
   await ok(support('POST', `/admin/tickets/${t.id}/status`, { status: 'resolved' }));
+  await fails(support('POST', '/admin/tickets/999999/status', { status: 'resolved' }), 404);
   await fails(cust('POST', `/tickets/${t.id}/messages`, { body: 'x' }), 400, /closed/);
 });
 
@@ -1119,6 +1120,8 @@ test('a restaurant compares a running day, week, month and year with the time be
     // A period that is over is compared with all of the one before it
     await book(`${prev} - interval '1 second'`, 425);
     const over = await get(`earnings/analysis?by=${by}&date=${day}`);
+  const first = (rows: any[]) => rows.slice(0, 3).map((o) => o.id); // the home page shows the same three
+  assert.deepEqual(first((await ok(ownerA('GET', `/partner/${A}/dashboard`))).latest), first((await ok(ownerA('GET', `/partner/${A}/orders?tab=new`))).orders));
     assert.deepEqual([over.total, over.change], [850, 100], by); assert.ok(over.next);
   }
   // Views are counted per day: seven full days against the seven before

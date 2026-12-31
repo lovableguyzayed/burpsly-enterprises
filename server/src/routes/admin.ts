@@ -174,7 +174,7 @@ const saveRestaurant = async (req: any, rid: number | null) => {
       tx.after(() => emit(`user:${owner.id}`, 'account'));
       return rid;
     }
-    const r = await one(`insert into restaurants (owner_id,name,phone,address,city,state,pincode,lat,lng,cuisines,approved,commission_pct,code) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'REST' || (123456 + (select count(*) from restaurants) + floor(random()*800000))::int) returning id`, v, tx);
+    const r = await one(`insert into restaurants (owner_id,name,phone,address,city,state,pincode,lat,lng,cuisines,approved,commission_pct,code) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,(select 'REST' || n from (select 100000 + floor(random() * 900000)::int n from generate_series(1, 40)) x where not exists (select 1 from restaurants where code = 'REST' || n) limit 1)) returning id`, v, tx);
     await tx.query('insert into opening_hours (restaurant_id, day) select $1, d from generate_series(0,6) d', [r.id]);
     return r.id;
   });
@@ -303,7 +303,8 @@ admin.post('/admin/tickets/:id/reply', needAdmin('support'), async (req, res) =>
 admin.post('/admin/tickets/:id/status', needAdmin('support'), async (req, res) => {
   if (!['open', 'resolved'].includes(req.body?.status)) throw bad('Please choose a status');
   const t = await one('update tickets set status = $2, updated_at = now() where id = $1 returning user_id', [pid(req.params.id), req.body.status]);
-  if (t?.user_id) emit(`user:${t.user_id}`, 'ticket', { id: Number(req.params.id) });
+  if (!t) throw notFound('Request not found');
+  if (t.user_id) emit(`user:${t.user_id}`, 'ticket', { id: Number(req.params.id) });
   res.json({ ok: true });
 });
 

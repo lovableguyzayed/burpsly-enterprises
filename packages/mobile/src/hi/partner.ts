@@ -62,6 +62,8 @@ Insights | जानकारी
 Keep it up! 🎉 | ऐसे ही बढ़ते रहें! 🎉
 You can do more | आप और कर सकते हैं
 There is no earlier period to compare with. | तुलना के लिए पहले का समय नहीं है।
+You earned as much as in the period before. | आपने पिछली अवधि जितना ही कमाया।
+Up to this time you earned as much as in the period before. | इस समय तक आपने पिछली अवधि जितना ही कमाया।
 You earned {n}% more than the period before. | आपने पिछली अवधि से {n}% ज़्यादा कमाया।
 You earned {n}% less than the period before. An offer can help. | आपने पिछली अवधि से {n}% कम कमाया। एक ऑफ़र मदद कर सकता है।
 There were no earnings up to this time in the period before. | पिछली अवधि में इस समय तक कोई कमाई नहीं थी।

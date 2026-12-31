@@ -27,7 +27,8 @@ at.get('/dashboard', async (req, res) => {
     one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < now() - interval '1 day'),0)::float yesterday from ledger where restaurant_id = $1 and kind in ${EARN}`, [id]),
     one('select round(avg(food),1) rating, count(*)::int n from restaurant_ratings where restaurant_id = $1', [id]),
     many(`select p.id, p.no, p.status, p.created_at, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, (select sum(qty)::int from order_items i where i.part_id = p.id) items
-      from order_parts p join orders o on o.id = p.order_id where p.restaurant_id = $1 and p.status in ('new','accepted','preparing','ready') and o.status <> 'payment_pending' order by p.id desc limit 3`, [id]),
+      from order_parts p join orders o on o.id = p.order_id where p.restaurant_id = $1 and p.status in ('new','accepted','preparing','ready') and o.status <> 'payment_pending'
+      order by p.status = 'new' desc, case when p.status = 'new' then p.expires_at end, p.id desc limit 3`, [id]), // first the new order with the least time left, like in Orders
     many(`select extract(hour from created_at)::int h, count(*)::int n from order_parts where restaurant_id = $1 and created_at > now() - interval '30 days' and status not in ('rejected','cancelled') group by 1`, [id]),
     one(`select i.name, i.photo, sum(i.qty)::int n from order_items i join order_parts p on p.id = i.part_id where p.restaurant_id = $1 and p.created_at > now() - interval '30 days' and p.status not in ('rejected','cancelled') group by 1,2 order by 3 desc limit 1`, [id]),
     many(`select d::date as day, coalesce(v.views,0)::int n from generate_series(current_date - 14, current_date, interval '1 day') d left join restaurant_views v on v.day = d::date and v.restaurant_id = $1 order by 1`, [id]),
