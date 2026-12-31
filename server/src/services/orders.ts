@@ -445,7 +445,7 @@ export async function orderView(id: number, role: 'customer' | 'owner' | 'rider'
     shareToken: role === 'customer' ? o.share_token : undefined,
     canCancel: role === 'customer' && active && !parts.some((p) => p.status === 'picked_up'),
     riderFee: role === 'rider' || role === 'admin' ? (o.status === 'cancelled' ? 0 : o.rider_fee) : undefined,
-    rider: rider ? { id: rider.id, name: rider.name, photo: rider.photo, phone: active && role !== 'public' ? rider.phone : null, vehicle: rider.vehicle, plate: rider.plate, rating: rider.rating, ratingCount: rider.rating_count, lat: active ? rider.lat : null, lng: active ? rider.lng : null, locatedAt: rider.located_at } : null,
+    rider: rider ? { id: rider.id, name: rider.name, photo: rider.photo, phone: role === 'admin' || (active && role !== 'public') ? rider.phone : null, vehicle: rider.vehicle, plate: rider.plate, rating: rider.rating, ratingCount: rider.rating_count, lat: active ? rider.lat : null, lng: active ? rider.lng : null, locatedAt: rider.located_at } : null,
     rating, refunds,
     parts: parts.map((p) => ({
       id: p.id, no: p.no, status: p.status, itemTotal: p.item_total, deliveryFee: p.delivery_fee, packagingFee: p.packaging_fee, discount: p.discount, distanceKm: p.distance_km,

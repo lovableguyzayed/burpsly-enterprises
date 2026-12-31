@@ -881,3 +881,10 @@ test('an owner with two restaurants reads for which one a message is, and the li
   const last = await ok(api('GET', '/notifications'));
   assert.deepEqual(last.slice(0, 2).map((x: any) => [x.title, x.link.outlet]), [['Order cancelled (Gamma West)', west.id], ['Order cancelled (Gamma East)', east.id]]);
 });
+
+test('after the delivery the office can still call the rider, the customer and the restaurant can not', async () => {
+  const o = await one(`select o.id, u.phone, p.id part from orders o join users u on u.id = o.rider_id join order_parts p on p.order_id = o.id where o.status = 'delivered' and o.user_id = $1 and p.restaurant_id = $2 limit 1`, [custId, A]);
+  assert.equal((await ok(boss('GET', `/admin/orders/${o.id}`))).rider.phone, o.phone);
+  assert.equal((await ok(cust('GET', `/orders/${o.id}`))).rider.phone, null);
+  assert.equal((await ok(ownerA('GET', `/partner/${A}/orders/${o.part}`))).rider?.phone ?? null, null);
+});
