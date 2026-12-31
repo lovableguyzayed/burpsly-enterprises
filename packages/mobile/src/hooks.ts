@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import { ApiError, cache, get, online, session } from './api';
 import { createStore } from './store';
@@ -17,9 +17,13 @@ export function useLiveConnection() {
     socket = s;
     s.onAny((event, data) => listeners.get(event)?.forEach((f) => f(data)));
     s.on('connect', () => { online.set(true); listeners.get('connect')?.forEach((f) => f(null)); });
-    s.on('disconnect', (why) => { if (why === 'io server disconnect') get('/auth/me').catch(() => {}); });
+    // Without the live connection no order arrives. A small request finds out whether the internet is gone too. Then the bar at the top says so, also on pages that load nothing by themselves.
+    const look = () => { if (online.get()) get('/config').catch(() => {}); };
+    s.on('connect_error', look);
+    s.on('disconnect', (why) => { if (why === 'io server disconnect') get('/auth/me').catch(() => {}); else if (why !== 'io client disconnect') look(); });
+    if (Platform.OS === 'web') window.addEventListener('offline', look);
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && !s.connected) s.connect(); });
-    return () => { sub.remove(); s.close(); socket = null; };
+    return () => { if (Platform.OS === 'web') window.removeEventListener('offline', look); sub.remove(); s.close(); socket = null; };
   }, [token, server]);
 }
 export const isLive = () => Boolean(socket?.connected);

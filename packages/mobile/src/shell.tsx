@@ -11,7 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Animated, Image, Platform, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
 import { finishGoogleOnWeb } from './device';
 import { firstPage, followBrowserBack, goal } from './webBack';
@@ -19,7 +19,7 @@ import { useAppUpdates } from './updates';
 import { toast, toastStore, unread, useLive, useLiveConnection } from './hooks';
 import { language, t } from './i18n';
 import { ServerAddress, sharedScreens } from './shared';
-import { color, x, type Color } from './theme';
+import { color, type, x, type Color } from './theme';
 import { Icon, Overlays, Tap, Txt } from './ui';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -57,7 +57,7 @@ export let openLink: (link: any) => void = () => {};
 
 function Root({ c }: { c: Config }) {
   const s = session.use(), connected = online.use();
-  const { top } = useSafeAreaInsets();
+  const inset = useSafeAreaInsets(), offline = type.small.lineHeight + 10; // height of the bar without internet: the page moves down by it, so the bar covers no title
   language.use();
   useLiveConnection();
   useAppUpdates();
@@ -74,13 +74,13 @@ function Root({ c }: { c: Config }) {
   useEffect(() => { clearInterval(retry.current); if (!connected) retry.current = setInterval(() => api('GET', '/config').catch(() => {}), 5000); return () => clearInterval(retry.current); }, [connected]);
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <NavigationContainer ref={nav} initialState={open} onReady={() => { stopBack.current?.(); stopBack.current = followBrowserBack(nav as any); }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
+      <SafeAreaInsetsContext.Provider value={connected ? inset : { ...inset, top: inset.top + offline }}><NavigationContainer ref={nav} initialState={open} onReady={() => { stopBack.current?.(); stopBack.current = followBrowserBack(nav as any); }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
         <Stack.Navigator initialRouteName={home} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           {Object.entries({ ...sharedScreens, ...c.screens }).map(([name, comp]) => <Stack.Screen key={name} name={name} component={comp} />)}
         </Stack.Navigator>
-      </NavigationContainer>
+      </NavigationContainer></SafeAreaInsetsContext.Provider>
       {c.Watch && s.token ? <c.Watch /> : null}
-      {!connected ? <View pointerEvents="none" style={[x.abs, x.row, x.center, x.g8, { top: 0, left: 0, right: 0, paddingTop: top + 4, paddingBottom: 6, backgroundColor: color.dark }]} accessibilityLiveRegion="polite"><Icon name="wifi-off" size={14} c="white" /><Txt v="small" c="white">No internet connection. Trying again…</Txt></View> : null}
+      {!connected ? <View pointerEvents="none" style={[x.abs, x.row, x.center, x.g8, { top: 0, left: 0, right: 0, height: inset.top + offline, paddingTop: inset.top, backgroundColor: color.dark }]} accessibilityLiveRegion="polite"><Icon name="wifi-off" size={14} c="white" /><Txt v="small" c="white">No internet connection. Trying again…</Txt></View> : null}
       <Overlays />
     </View>
   );
