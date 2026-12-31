@@ -22,6 +22,7 @@ const texts = {
   settlement: { en: ['Settlement created', '{amount} will be sent to your account.'], hi: ['सेटलमेंट बन गया', '{amount} आपके खाते में भेजे जाएँगे।'] },
   payout_paid: { en: ['Payout sent', '{amount} was sent. Reference: {ref}'], hi: ['पैसे भेज दिए गए', '{amount} भेज दिए गए। रेफरेंस: {ref}'] },
   payout_rejected: { en: ['Payout rejected', '{amount} was returned to your balance. {reason}'], hi: ['पेआउट रिजेक्ट हुआ', '{amount} आपके बैलेंस में वापस आ गए। {reason}'] },
+  rider_order: { en: ['New order for you', 'Burpsly has given you order #{no}. First stop: {name}.'], hi: ['आपके लिए नया ऑर्डर', 'Burpsly ने आपको ऑर्डर #{no} दिया है। सबसे पहले {name} जाएँ।'] },
   rider_order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
   order_ready: { en: ['Order is ready', '{name} has order #{no} ready.'], hi: ['ऑर्डर तैयार है', '{name} पर ऑर्डर #{no} तैयार है।'] },
   restaurant_approved: { en: ['Your restaurant is approved', '{name} can take orders now. Open it with the switch on the home page.'], hi: ['आपका रेस्टोरेंट मंज़ूर हो गया', '{name} अब ऑर्डर ले सकता है। होम पेज के स्विच से इसे खोलें।'] },

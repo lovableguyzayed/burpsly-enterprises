@@ -454,6 +454,7 @@ Total Deliveries | कुल डिलीवरी
 Your account is being checked | आपके अकाउंट की जाँच हो रही है
 Upload your documents. You can go online after Burpsly approves them. | दस्तावेज़ अपलोड करें। Burpsly की मंज़ूरी के बाद आप ऑनलाइन हो सकते हैं।
 Active Order | चालू ऑर्डर
+You have an active order. | आपके पास एक चालू ऑर्डर है।
 View new order | नया ऑर्डर देखें
 Offer | ऑफ़र
 Waiting for orders | ऑर्डर का इंतज़ार

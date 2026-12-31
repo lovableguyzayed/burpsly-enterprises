@@ -292,17 +292,19 @@ export const assignRider = (orderId: number, riderId: number) => transaction(asy
   if (['delivered', 'cancelled', 'payment_pending'].includes(o.status)) throw bad('This order is not active');
   if (parts.some((p) => p.status === 'new')) throw bad('Wait until every restaurant has answered');
   if (parts.some((p) => p.status === 'picked_up' || p.arrived_at)) throw bad('The current rider is already at the restaurant');
+  if (o.rider_id === riderId) return;
   const free = await freeRider(tx, riderId, orderId);
   const r = await one(`select r.* from riders r join users u on u.id = r.user_id where r.user_id = $1 and r.verified and not u.blocked`, [riderId], tx);
   if (!r) throw bad('This rider is not verified');
   if (!free) throw bad('This rider is busy with another order');
   // What this rider was just asked about ends too. The search below offers that order to the next rider within a second.
   await tx.query(`update rider_offers set status = 'expired' where (order_id = $1 or rider_id = $2) and status = 'offered'`, [orderId, riderId]);
-  if (o.rider_id && o.rider_id !== riderId) await notify(tx, o.rider_id, 'rider_order_cancelled', { no: o.no });
+  await notify(tx, o.rider_id, 'rider_order_cancelled', { no: o.no });
   const stops = route(r.lat == null ? here(parts[0]) : here(r), parts);
   const km = stops.reduce((n, p) => n + p.km, 0) + roadKm(stops.at(-1), o.address);
   const old = o.rider_id;
   await assign(tx, o, riderId, riderFee(km, s.rider_base, s.rider_per_km));
+  await notify(tx, riderId, 'rider_order', { no: o.no, name: stops[0].name }, { screen: 'home' }); // nobody asked this rider, so the order comes as a surprise
   if (old) tx.after(() => emit(`user:${old}`, 'order', { id: orderId }));
 });
 

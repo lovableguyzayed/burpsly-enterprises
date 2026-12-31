@@ -732,6 +732,21 @@ test('a rider has one order at a time, also when the admin gives one while an of
   await onDuty();
 });
 
+test('a rider who gets an order from the admin is told about it, once', async () => {
+  await onDuty();
+  for (const r of [rider, rider2]) await ok(r('POST', '/rider/online', { online: false }));
+  const id = await place(cod, [[itemA, 1]]), { no } = await one('select no from orders where id = $1', [id]);
+  const told = async (who: number) => (await many(`select title from notifications where user_id = $1 and body like '%' || $2 || '%' order by id`, [who, no])).map((n) => n.title);
+  await ok(act(ownerA, A, (await partOf(id, A)).id, 'accept'));
+  for (let i = 0; i < 2; i++) await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId: rider2Id }));
+  assert.deepEqual(await told(rider2Id), ['New order for you'], 'choosing the same rider again changes nothing');
+  await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId }));
+  assert.deepEqual(await told(riderId), ['New order for you']);
+  assert.deepEqual(await told(rider2Id), ['New order for you', 'Order cancelled'], 'the rider before knows that the order is gone');
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  await onDuty();
+});
+
 test('two customers who order from the same two restaurants at the same moment do not block each other', async () => {
   // Made by hand: the test before this one has used up the logins of this address.
   const friend = (await one(`insert into users (role, phone) values ('customer','9000000031') returning id`)).id, api = client('friend');

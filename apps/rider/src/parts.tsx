@@ -1,6 +1,6 @@
-import { Bar, color, createStore, get, Icon, nav, openTab, post, resetTo, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
+import { Bar, color, createStore, get, Icon, nav, openTab, post, resetTo, ring, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import React, { useEffect, useState, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 export const TABS = [
@@ -17,6 +17,10 @@ export function Watch() {
   const on = onDuty.use(), check = () => { get('/rider/home').then((h) => { onDuty.set(h.online); if (h.active?.step !== undefined) return; showOffer(h.offer); }).catch(() => {}); };
   useEffect(check, []);
   useLive(['offer', 'connect'], check);
+  // An order that the admin gives to this rider rings three times. An offer rings on its own page.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useLive('notification', (n) => { if (n.kind !== 'rider_order') return; timers.current.forEach(clearTimeout); timers.current = [0, 3000, 6000].map((ms) => setTimeout(ring, ms)); });
   useEffect(() => {
     if (!on) return;
     const send = () => { sendPlace().catch(() => {}); };
