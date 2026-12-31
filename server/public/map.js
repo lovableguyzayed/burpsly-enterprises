@@ -31,10 +31,11 @@ function icon(m) {
 let markers = {}, line = null, state = {}, moved = false;
 map.on('dragstart zoomstart', (e) => { if (e.type === 'dragstart') moved = true; });
 function fit() {
-  const pts = (state.markers || []).map((m) => [m.lat, m.lng]);
+  const pts = (state.markers || []).map((m) => [m.lat, m.lng]), names = (state.markers || []).some((m) => m.label), side = names ? 64 : 34;
   if (state.pick) return;
   if (pts.length === 1) map.setView(pts[0], 15);
-  else if (pts.length) map.fitBounds([...pts, ...(state.route || [])], { padding: [34, 34], maxZoom: 17 });
+  // Room for the names under the pins, and for the card at the bottom of the tracking page.
+  else if (pts.length) map.fitBounds([...pts, ...(state.route || [])], { paddingTopLeft: [side, 34], paddingBottomRight: [side, cfg.track ? 190 : names ? 48 : 34], maxZoom: 17 });
 }
 /** Receives {markers:[{id,kind,lat,lng,label}], route:[[lat,lng]], dashed, pick:{lat,lng}, recentre} */
 window.setMap = (next) => {
