@@ -10,21 +10,16 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 ## Abhi ki sthiti (yahan se aage shuru karein)
 
 - **Faisla:** trial ke liye taiyar. Asli grahakon ke liye tab, jab SMS ki key lag jaye aur asli Android phone par ek baar jaanch ho jaye. Online payment ke liye Razorpay ki key bhi chahiye; tab tak cash order chalte hain.
-- User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha. Samples 1 se 10, 12 aur 13 app me ban gaye, har ek me "Meri salah" wala design (neeche "Round 3"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
-- Issues 1 se 103: **Critical ek bhi baaki nahi. High ek bhi baaki nahi.** Sirf 49 (Medium) aur 103 (Low) khule hain, dono par user ka jawab chahiye.
-- User ke jawab ke bina ye mat banao:
-  - **Sample 11** (restaurant ka login code 6 ank ka): "11 haan". Login ka tarika badalta hai. App ka hissa taiyar hai, server ka hissa likhna baaki hai: purani app ko 4 ank ka code hi mile, warna login ruk jayega.
-  - **Sample 14** (issue 103, internet band hone wali patti title dhakti hai): "14 haan". Screen thodi neeche khisakti hai, isliye pehle sample.
-  - **Issue 49** (Google login sirf pakke email par).
-- Samples 11 aur 14 ka code `docs/ui-samples/proposal.patch` me hai. Ek hi lagana ho to: 14 ke liye `git apply --include=packages/mobile/src/shell.tsx docs/ui-samples/proposal.patch`, 11 ke liye `--include=apps/restaurant/src/auth.tsx`.
-- Automatic tests: 80 me se 80 pass (32 purane, 48 naye). Type check saaf. Charon web apps bane.
-- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026) par ye saare badlav usme mila diye. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
+- User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha, phir 11, 14 aur issue 49 par "haan, teeno bana do". **Saare 14 samples app me ban gaye**, har ek me "Meri salah" wala design (neeche "Round 3" aur "Round 4"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
+- Issues 1 se 107: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) aur 95 (asli phone) yahan test nahi ho paye. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
+- Automatic tests: 82 me se 82 pass (32 purane, 50 naye). Type check saaf. Charon web apps bane.
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026) par issue 102 tak ke badlav usme hain. **Round 4 ke badlav (11, 14, issue 49, 104 se 107) abhi sirf `claude/festive-bohr-47fa1b` me hain**, trial branch me daalne ke liye user ki haan chahiye. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
 
 ### Feature table (abhi, saare fix ke baad)
 
 | Feature | Status | Saboot |
 |---|---|---|
-| Customer login (OTP), galat aur purana code, code ki had | Kaam karta hai | Browser + test |
+| Login ka code (customer, restaurant, rider: 6 ank), galat aur purana code, code ki had | Kaam karta hai | Browser + test. Purani restaurant app ko 4 ank ka code milta hai, jab tak wo update na ho |
 | Restaurant dhundhna, category, menu, cart, 2 restaurants ka ek order, coupon | Kaam karta hai | Browser + test |
 | Cash order shuru se ant tak | Kaam karta hai | Charon apps ek saath khol kar: order ₹440, dono restaurants ne accept kiya, rider ne dono jagah code dikhaya, galat delivery code ruka, delivery, rating. Hisaab database se mila |
 | 4 restaurants ka ek order | Kaam karta hai | Browser: ₹1,485; ek ne mana kiya to ₹840; teen jagah pickup code, delivery, commission 10%, rider ki kamai database se mili |
@@ -42,11 +37,11 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Admin panel (14 pages), 4 roles, reports, CSV | Kaam karta hai | Browser; 411 orders, ₹1,00,715 database se barabar |
 | Invoice PDF | Kaam karta hai | PDF khuli |
 | Hindi | Kaam karta hai | Teeno apps ke andar wale pages, payment aur tracking page |
-| Bina internet, browser ka Back aur Reload | Kaam karta hai | Browser |
+| Bina internet, browser ka Back aur Reload | Kaam karta hai | Browser: patti har page par turant aati hai aur kuch nahi dhakti |
 | Zyada data par speed | Kaam karta hai | 2 lakh orders par naapa (neeche table) |
 | Online payment aur refund | Test nahi ho paya (asli Razorpay) | Nakli Razorpay ke saath poora chala: payment, cancel, refund |
 | OTP ka SMS | Test nahi ho paya (asli SMS) | Nakli MSG91 ke saath chala. Key chahiye |
-| Google login | Test nahi ho paya (asli Google) | Nakli Google ke saath chala. Key aur issue 49 ka faisla chahiye |
+| Google login | Test nahi ho paya (asli Google) | Nakli Google ke saath chala: naya account, purane account se jodna, galat email. Key chahiye |
 | Map ki tasveer | Test nahi ho paya | Is computer se map server band hai. Nishaan aur naam sahi jagah dikhe |
 | Android phone, Safari, Firefox | Test nahi ho paya | Yahan sirf Chromium browser hai |
 | App band ho tab notification | Missing | Firebase account chahiye |
@@ -73,21 +68,19 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 1. Keys: SMS (MSG91 ya Twilio), Razorpay, Google login. Server ki settings me daalni hain, chat me nahi. Inke bina asli OTP aur online payment nahi chalenge.
 2. Firebase account: app band hone par order ki khabar ke liye. Iske baad naya APK banega.
 3. Asli Android phone par ek baar jaanch: map, vibration, location, camera aur uski ijazat, photo kaatna. Camera khula ho aur Android app band kar de to photo dobara leni pad sakti hai; tab gallery se chunein.
-4. Faisla: "11 haan" aur "14 haan" (upar likha hai).
-5. Faisla (issue 49): Google login se purana account sirf tab khule jab us account ka email pakka kiya hua ho. Meri salah: haan. Login ka tarika badalta hai, isliye pooche bina nahi kiya.
-6. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
-7. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
-8. Faisla: account delete karke usi number se naya account banane par pehle order ka offer, coupon aur invite ke points dobara mil sakte hain. Rokna ho to delete ke baad bhi number ki ek pehchaan rakhni padegi. Abhi nahi rakhte.
-9. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
-10. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
-11. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-12. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Code trial branch me pahunch chuka hai.
+4. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
+5. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
+6. Faisla: account delete karke usi number se naya account banane par pehle order ka offer, coupon aur invite ke points dobara mil sakte hain. Rokna ho to delete ke baad bhi number ki ek pehchaan rakhni padegi. Abhi nahi rakhte.
+7. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
+8. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
+9. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
+10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Issue 102 tak ka code trial branch me pahunch chuka hai; round 4 ke liye pehle user ki haan.
 
 ### Zaroori nahi, sirf sujhav
 
 - Database badalne ka vyavasthit tarika (migrations), live hone se pehle kaam aayega.
 - App ka version number abhi haath se likha hai.
-- Restaurant ka login code 4 ank ka hai. Ab ek din me 20 galat koshish ke baad ruk jata hai; 6 ank aur majboot hoga (sample 11). Banate waqt purani app ko 4 ank ka code hi bhejna, warna login ruk jayega.
+- Google se bana customer account bina mobile number ke hota hai: rider call nahi kar sakta aur delivery code ka SMS nahi jata (code app me dikhta hai). Google ki key lagane se pehle, pehle order par number maangna accha rahega. Nayi screen hai, isliye pehle sample.
 - Web app computer par beech ki 680 px ki patti me khulta hai. Computer ke liye chauda layout baad me ban sakta hai.
 - Admin list me bahut door ka page (jaise 8000) kholne me abhi bhi lagbhag 4 second lagte hain. Kam hi kaam aata hai.
 - Cash on Delivery ki koi upri had nahi hai: ₹20 lakh ka cash order bhi ban sakta hai. Had lagana accha rahega.
@@ -97,6 +90,8 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 - Search aur restaurant ki list ke card bhi Home jaise ho jayein. Sample 4 sirf Home ka tha, isliye wahan purana card hi hai.
 - Jiska phone number kho gaya ho, uske kehne par admin account delete kar sake. Abhi sirf user khud, apne number ke code se.
 - 4 restaurants bahut paas-paas hon to map par unke naam ek doosre par chadhte hain.
+- Admin ke menu me "Support & Disputes" ki ginti 10 ya usse upar ho to uska gol nishaan 9 px bahar nikalta hai. Padha jata hai. Thik karne me menu ka look thoda badlega.
+- Kisi ne aapka email apne account me pehle se likh diya ho to aap Google se login nahi kar paate, mobile number se kar lete hain. Tab support us account se email hata sake, ye button admin me ban sakta hai.
 
 ## Faisla (audit ke waqt)
 
@@ -229,7 +224,7 @@ Round 1 me jo nahi dekha tha wahi is baar dekha, phir code ko dobara shuru se pa
 | 46 | Low | UI | Kai screens | "₹0 for one" (restaurant ne daam nahi bhara), Hindi me "Order #1184" aur "25 Dec", document ka jawab bina refresh nahi dikhta | Chhoti galtiyan | **Theek.** Browser |
 | 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | **Theek** (sample 8). Sab rang 4.5 se upar; teeno app ke saare page 320, 360 aur 390 px par naape, kuch nahi kata |
 | 48 | Medium | Design | Admin ki tables, tablet (Orders, Customers, Restaurants, Riders, Support) | Table screen se chaudi: 1024 px par 62 px, 900 px par 186 px, 820 px par 26 px, 768 px par 78 px. "Status" aur "Amount" bahar chale jate hain | Rakam aur status dekhne ko khiskana padta hai | **Theek** (sample 9). Browser: 600 se 1366 px tak sab tables poori |
-| 49 | Medium | Backend (security) | `routes/auth.ts` Google | Google login usi account me le jata hai jisme kisi ne wahi email sirf likh diya ho | Abhi asar nahi, Google login band hai. Login ka tarika badalna hai, isliye faisla chahiye | User ka faisla |
+| 49 | Medium | Backend (security) | `routes/auth.ts` Google | Google login usi account me le jata tha jisme kisi ne wahi email sirf likh diya ho | Google ki key lagte hi koi doosre ke account me ja sakta tha | **Theek** (user ki haan, round 4). Test + browser, nakli Google ke saath: sirf juda hua Google account kholta hai, pehli baar mobile number ka code maanga jata hai |
 | 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | **Theek** (sample 10). Browser: camera ya gallery, reject, internet band, camera mana. Asli phone par Test nahi ho paya |
 | 51 | Low | Backend (security) | `routes/admin.ts` | Admin apna password badle to uske doosre login chalte rehte hain | Password chori hone par badalna kaafi nahi | **Theek.** Test |
 | 52 | Medium | Functionality | "Share live location" ka page (`server/public/map.js`) | Internet ek baar toota to "Trying again…" likha aata tha, par dobara koshish hoti hi nahi thi. Page sirf English me tha | Dost ya parivaar ko purani khabar dikhti rehti | **Theek.** Browser: connection aur server lautne par page khud chala; Hindi bhi |
@@ -326,4 +321,34 @@ Aakhir me: naye apps se poora order (galat code, double tap, rating, admin tak) 
 | 100 | Low | Functionality | Restaurant: Orders | Purane order load hote waqt "Accept" aur "Reject" dabane par kuch nahi hota tha | Naya order lene me der | **Theek.** Browser |
 | 101 | Low | UI | Restaurant: Earnings | "Nothing is sent when the balance is below the smallest amount" likha tha. Asal me har rakam jati hai | Galat jaankari | **Theek.** Galat vaakya hat gaya |
 | 102 | Low | Functionality | Restaurant: Orders | Ek kadam ke baad agla button usi jagah aata hai, isliye do baar jaldi dabane par order ek kadam aage nikal sakta tha | "Accept" ke saath "Preparing" bhi | **Theek.** Browser: 0.8 second tak doosra tap nahi ginta |
-| 103 | Low | Design | Teeno app, internet band | "No internet connection" wali patti page ka title aur upar ke button aadhe dhak deti hai | Title padha nahi jata | Sample 14 taiyar, "14 haan" chahiye. Tap ab patti ke paar button tak pahunchta hai (browser) |
+| 103 | Low | Design | Teeno app, internet band | "No internet connection" wali patti page ka title aur upar ke button aadhe dhak deti thi | Title padha nahi jata tha | **Theek** (sample 14, round 4). Browser: teeno app ke andar ke pages, login, chalu order ke har kadam; 390, 360 aur 320 px, Hindi bhi |
+
+---
+
+# Round 4: sample 11, sample 14 aur issue 49 (31 Dec 2026)
+
+User ne likha: "haan, teeno bana do". Teeno bane, asli app sample se milayi, phir naya code dobara padha. Isi me 104 se 107 mile aur thik hue.
+
+## Kya bana
+
+| Kaam | Ab kya hota hai | Kaise jaancha |
+|---|---|---|
+| Sample 11 | Restaurant ka login code bhi 6 ank ka, jaise customer aur rider ka | Browser 390 px English aur 320 px Hindi: sahi code, galat code, 4 ank likhne par kuch nahi jata. Tasveer sample jaisi |
+| Purani restaurant app | Trial server use 4 ank ka code (`1234`) deta hai jab tak wo update na ho | Purane version (`492c159`) ki teeno apps, naye server ke saath: login chala. Nayi app purane server ke saath: 4 dabbe dikhte hain aur login chalta hai (agar kabhi Render par purane version par lautna pade) |
+| Sample 14 | Internet band hone par poora page patti ke neeche khisak jata hai | Browser, internet band karke: teeno app ke andar ke page (390 px English, 320 px Hindi), login aur code page, aur chalu order ke har kadam (360 × 640: rider, tracking, chat). Patti ke neeche ek bhi likhai ya button nahi. Jaanch khud bhi parkhi: page jaan kar upar kiya to usne pakda |
+| Issue 49 | Google sirf usi account ko kholta hai jisse wo juda ho. Email pehle se kisi account me likha ho to app ek baar us account ke mobile number se login karwati hai, phir Google jud jata hai | Test, customer aur restaurant dono ke liye: galat saboot, doosre number ka account, wahi saboot do baar, email baad me badalna, block account, admin. Browser me nakli Google ke saath, English aur Hindi: jodna, agli baar sirf Google se login, doosre number se login (nahi judta, saaf message) |
+
+## Ek faisla jo maine khud liya
+
+4 ank ka code sirf trial aur test server bhejta hai. Purani apps me sirf trial server ka pata likha hai, isliye asli (live) server par koi purani app hai hi nahi. Live server bhi 4 ank ka code deta to koi bhi use maang kar andaza laga sakta tha, aur 6 ank ka fayda khatam ho jata.
+
+## Issues (round 4)
+
+| # | Priority | Type | File / screen | Kya dikkat aur vajah | User par asar | Status |
+|---|---|---|---|---|---|---|
+| 104 | Low | Functionality | `packages/mobile/src/api.ts` `saveSession` | Login se pehle chuni hui Hindi server tak nahi pahunchti thi: app use naye login se pehle bhej deti thi, server mana kar deta tha | App Hindi me, par khabrein English me | **Theek.** Browser + database: teeno app me login ke baad server par Hindi |
+| 105 | Medium | Functionality | `packages/mobile/src/hooks.ts` | Bina internet wali patti tabhi aati thi jab koi button dabane par request fail ho. Live connection tootne par kuch nahi hota tha | "Menu" ya "More" par khade restaurant ko pata nahi chalta ki naye order nahi aa rahe | **Theek.** Browser: internet band aur server band, dono me teeno app par 0.1 second me patti. Pehle restaurant aur customer me 20 second tak nahi aayi |
+| 106 | Low | Logic | Restaurant: Home, "New Orders" (`routes/partner.ts`) | Sabse naye 3 order dikhte the. Sabse kam samay wala neeche chhoot jata tha | Zaroori order Home par nahi dikhta | **Theek.** Test (purane code par fail) + browser: sabse kam samay wala upar, jaise Orders me |
+| 107 | Low | Backend, UI | Kai jagah | Naye restaurant ka code kisi purane se mil jaye to error; na milne wale support request par bhi "ok"; barabar kamai par "You earned 0% more"; rating ke sitaron ka naam screen reader me dono restaurants ke liye ek jaisa; Hindi me restaurant ke menu ka "Reorder" (kram badlein) "phir order karein" likha aata tha | Chhoti galtiyan | **Theek.** Test, database aur browser |
+
+Aakhir me, isi code par: 82 me se 82 test pass; type check saaf; naye apps se poora order (galat code, double tap, rating, admin tak) pass; teeno app ke 81 page English 360 px aur 81 page Hindi 320 px, admin ke 14 page: kuch kata ya toota nahi.
