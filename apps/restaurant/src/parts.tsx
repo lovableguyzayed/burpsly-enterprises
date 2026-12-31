@@ -30,7 +30,7 @@ export function GreenPage({ header, children, refresh, footer, style, cover = 38
     <View style={[x.abs, { top: 0, left: 0, right: 0, height: cover, backgroundColor: color.header }]} /><View style={[x.limit, { paddingHorizontal: 10, paddingBottom: PAD, gap: 12 }, style]}>{children}</View></ScrollView>{footer}</View>;
 }
 /** Large page title in the green top. */
-export const TopTitle = ({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) => <Header green back={false} title={title} sub={sub} right={right} />;
+export const TopTitle = ({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) => <Header green back={false} v="t23" title={title} sub={sub} right={right} />;
 /** White sheet with round corners under a green header, for forms. */
 export const GreenForm = ({ title, children, footer, right }: { title: string; children: ReactNode; footer?: ReactNode; right?: ReactNode }) => {
   const { bottom } = useSafeAreaInsets();
@@ -65,10 +65,10 @@ export function openOwnerLink(l: any) {
   else if (l.screen === 'ticket') nav.navigate('Ticket', { id: l.id });
 }
 
-/** Bottom bar. The order page shows it too, as in the design. */
+/** Bottom bar. */
 export const TABS = [
   { name: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' }, { name: 'Orders', label: 'Orders', icon: 'clipboard-text-outline', activeIcon: 'clipboard-text' }, { name: 'Menu', label: 'Menu', icon: 'map-outline', activeIcon: 'map' },
-  { name: 'Earnings', label: 'Earnings', icon: 'sack', activeIcon: 'sack' }, { name: 'More', label: 'More', icon: 'dots-horizontal', activeIcon: 'dots-horizontal' },
+  { name: 'Earnings', label: 'Earnings', icon: 'wallet-outline', activeIcon: 'wallet' }, { name: 'More', label: 'More', icon: 'dots-horizontal', activeIcon: 'dots-horizontal' },
 ];
 /** Straight distance times a road factor, for "2.1 km away". */
 export function roadKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {

@@ -2,7 +2,7 @@ import { api, Bar, Bell, Btn, Card, Check, Chip, choosePhoto, color, confirm, de
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { GreenForm, GreenPage, NoOutlet, useOutlets } from './parts';
+import { GreenForm, GreenPage, NoOutlet, TopTitle, useOutlets } from './parts';
 
 const useMenu = () => { const o = useOutlets(); return { ...o, d: useData(o.base ? `${o.base}/menu` : null), outlets: o.d }; };
 const count = (n: number) => t(n === 1 ? '{n} Item' : '{n} Items', { n });
@@ -34,7 +34,7 @@ export function MenuTab() {
   const all = (m?.items ?? []).filter((i: any) => !value || i.category_id === value), list = q.trim() ? m!.items.filter((i: any) => i.name.toLowerCase().includes(q.trim().toLowerCase())) : all;
   const active = (m?.items ?? []).filter((i: any) => i.active).length, add = () => nav.navigate('ItemForm', { category: value || undefined });
   const move = (i: number, by: number) => { const l = [...order!], [y] = l.splice(i, 1); l.splice(i + by, 0, y); setOrder(l); };
-  return <GreenPage cover={30} refresh={d} header={<Header green back={false} title="Menu" sub="Manage your restaurant menu" right={<View style={[x.row, x.g20]}><Tap label="Search" onPress={() => { setSearch(!search); setQ(''); }}><Icon name={search ? 'close' : 'magnify'} size={26} c="white" /></Tap><Bell c="white" /></View>} />}><Bar light /><Load from={d}>{() => <>
+  return <GreenPage cover={30} refresh={d} header={<TopTitle title="Menu" sub="Manage your restaurant menu" right={<View style={[x.row, x.g20]}><Tap label="Search" onPress={() => { setSearch(!search); setQ(''); }}><Icon name={search ? 'close' : 'magnify'} size={26} c="white" /></Tap><Bell c="white" /></View>} />}><Bar light /><Load from={d}>{() => <>
     <Card pad={10} style={[x.row, x.g6]}>{narrow ? null : <Round icon="silverware-fork-knife" size={36} />}{([[m.items.length, 'Total Items', ''], [active, 'Active Items', color.success], [m.items.length - active, 'Inactive Items', color.orange]] as const).map(([n, l, dot], k) => <View key={l} style={[{ flex: 1 }, k > 0 && { borderLeftWidth: 1, borderColor: color.line, paddingLeft: 5 }]}><View style={[x.row, x.g6]}>{dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} /> : null}<Txt raw v="sub">{String(n)}</Txt></View><Txt v="tiny" c="text2">{l}</Txt></View>)}<Tap label="Add Item" onPress={add} style={[x.row, x.g6]}><Round icon="plus" size={34} iconSize={22} /><Txt v="tiny" c="text2">Add Item</Txt></Tap></Card>
     {search ? <SearchBox value={q} onChange={setQ} placeholder="Search in your menu" autoFocus /> : <Card tone="tintSoft" pad={12} style={[x.row, x.g12]}><Icon name="clipboard-list-outline" size={28} c="primary" /><View style={x.flex}><Txt v="bodyB" c="primary">Keep your menu updated!</Txt><Txt v="small" c="text2">Updated menu attracts more orders and keeps customers happy.</Txt></View><Btn small title="Manage Categories" onPress={() => nav.navigate('Categories')} style={{ maxWidth: 140 }} /></Card>}
     <CategoryStrip cats={m.categories} total={m.items.length} value={value} onChange={(id) => { setCat(id); setQ(''); }} />

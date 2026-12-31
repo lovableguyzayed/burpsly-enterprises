@@ -145,7 +145,7 @@ export const acceptPart = (partId: number, ownerId: number, minutes?: number) =>
 export const rejectPart = (partId: number, ownerId: number | null, reason: string, expired = false) => transaction(async (tx) => {
   const { order, part } = await lockPart(tx, partId, ownerId);
   if (expired && part.status !== 'new') return;
-  if (!['new', 'accepted'].includes(part.status)) throw bad('This order can no longer be rejected');
+  if (!['new', 'accepted', 'preparing'].includes(part.status)) throw bad('This order can no longer be rejected');
   if (part.arrived_at) throw bad('The rider is already here, so the order cannot be rejected');
   await tx.query(`update order_parts set status = 'rejected', reject_reason = $2 where id = $1`, [partId, reason]);
   if (expired) await notifyOwner(tx, part.restaurant_id, 'part_expired', { no: part.no }, { screen: 'order', id: part.id });
@@ -227,6 +227,16 @@ export function route(from: { lat: number; lng: number }, parts: any[]) {
     at = here(next);
   }
   return out;
+}
+
+/** Minutes until the rider reaches this restaurant, over the restaurants that come before it. Null when the rider is here already, has been here, or nobody knows where the rider is. */
+export function minutesTo(rider: { lat: number | null; lng: number | null } | null | undefined, parts: any[], partId: number): number | null {
+  const part = parts.find((p) => p.id === partId);
+  if (rider?.lat == null || !part || part.arrived_at || !['accepted', 'preparing', 'ready'].includes(part.status)) return null;
+  const at = parts.find((p) => p.arrived_at && p.status !== 'picked_up' && LIVE_PART.includes(p.status)); // waiting for the food of another restaurant
+  let km = 0;
+  for (const p of route(at ? here(at) : { lat: rider.lat, lng: rider.lng! }, parts.filter((p) => !p.arrived_at && ['accepted', 'preparing', 'ready'].includes(p.status)))) { km += p.km; if (p.id === partId) break; }
+  return km > 60 ? null : Math.max(1, Math.round(km * 2.4)); // so far away is not a place on the way, but an old one
 }
 
 /** A rider who said no is asked again after this time, when nobody else took the order. */
@@ -452,6 +462,7 @@ export async function orderView(id: number, role: 'customer' | 'owner' | 'rider'
       id: p.id, no: p.no, status: p.status, itemTotal: p.item_total, deliveryFee: p.delivery_fee, packagingFee: p.packaging_fee, discount: p.discount, distanceKm: p.distance_km,
       prepMinutes: p.prep_minutes, expiresAt: p.expires_at, readyBy: p.ready_by, pickupVerified: Boolean(p.pickup_verified_at), rejectReason: p.reject_reason,
       pickupCode: role === 'rider' && active ? p.pickup_code : undefined,
+      window: p.expires_at ? Math.round((new Date(p.expires_at).getTime() - new Date(o.confirmed_at ?? o.created_at).getTime()) / 1000) : null, riderMinutes: active ? minutesTo(rider, parts, p.id) : null,
       arrivedAt: p.arrived_at, acceptedAt: p.accepted_at, preparingAt: p.preparing_at, readyAt: p.ready_at, pickedAt: p.picked_at,
       restaurant: { id: p.restaurant_id, name: p.name, logo: p.logo, phone: role === 'public' ? null : p.phone, address: `${p.address}, ${p.city}${p.state ? ', ' + p.state : ''} - ${p.pincode}`, lat: p.lat, lng: p.lng },
       items: items.filter((i) => i.part_id === p.id).map((i) => ({ id: i.id, itemId: i.item_id, name: i.name, subtitle: i.subtitle, photo: i.photo, isVeg: i.is_veg, unitPrice: i.unit_price, qty: i.qty, options: i.options, optionIds: i.option_ids, note: i.note })),

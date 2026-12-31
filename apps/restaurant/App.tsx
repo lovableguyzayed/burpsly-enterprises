@@ -8,7 +8,7 @@ import { Order, OrdersTab, Report } from './src/orders';
 import { openOwnerLink, TABS, Watch } from './src/parts';
 
 const pages = { Home: HomeTab, Orders: OrdersTab, Menu: MenuTab, Earnings: EarningsTab, More: MoreTab };
-const Tabs = createTabs(TABS.map((d) => ({ ...d, component: pages[d.name as keyof typeof pages] })), true);
+const Tabs = createTabs(TABS.map((d) => ({ ...d, component: pages[d.name as keyof typeof pages] })));
 
 export default createApp({
   id: 'restaurant', role: 'owner', logo: require('./assets/splash-logo.png'), splashBg: '#034A2F', home: 'Tabs', login: 'Login', onLink: openOwnerLink, Watch,

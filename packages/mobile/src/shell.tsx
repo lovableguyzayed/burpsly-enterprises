@@ -105,8 +105,8 @@ export function createTabs(tabs: TabDef[], rounded = false) {
 }
 export function TabBar({ tabs, active, onPress, rounded }: { tabs: Omit<TabDef, 'component'>[]; active: string; onPress: (name: string) => void; rounded?: boolean }) {
   const { bottom } = useSafeAreaInsets();
-  return <View style={[{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.line, paddingBottom: Math.max(bottom, 8), paddingTop: 8 }, rounded && { borderTopLeftRadius: 18, borderTopRightRadius: 18 }]} accessibilityRole="tablist"><View style={[x.row, x.limit]}>
-    {tabs.map((d) => { const on = d.name === active, c: Color = on ? 'bright' : 'text2'; return <Tap key={d.name} role="tab" selected={on} label={d.label} onPress={() => onPress(d.name)} style={[x.center, { flex: 1, gap: 3, minHeight: 46 }]}>{d.icon === 'rupee' ? <View style={[x.center, { width: 22, height: 22, margin: 1.5, borderRadius: 11, borderWidth: 1.8, borderColor: color[c] }]}><Icon name="currency-inr" size={13} c={c} /></View> : <Icon name={on ? d.activeIcon : d.icon} size={25} c={c} />}<Txt v={on ? 'smallB' : 'small'} c={c} n={1} style={{ fontSize: 11.5 }}>{d.label}</Txt></Tap>; })}
+  return <View style={[{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.edge, paddingBottom: Math.max(bottom, 10), paddingTop: 8 }, rounded && { borderTopLeftRadius: 18, borderTopRightRadius: 18 }]} accessibilityRole="tablist"><View style={[x.row, x.limit]}>
+    {tabs.map((d) => { const on = d.name === active, c: Color = on ? 'primary' : 'text2'; return <Tap key={d.name} role="tab" selected={on} label={d.label} onPress={() => onPress(d.name)} style={[x.center, { flex: 1, gap: 3, minHeight: 46 }]}>{d.icon === 'rupee' ? <View style={[x.center, { width: 22, height: 22, margin: 1.5, borderRadius: 11, borderWidth: 1.8, borderColor: color[c] }]}><Icon name="currency-inr" size={13} c={c} /></View> : <Icon name={on ? d.activeIcon : d.icon} size={24} c={c} />}<Txt v={on ? 't13S' : 't13'} c={c} n={1}>{d.label}</Txt></Tap>; })}
   </View></View>;
 }
 /** Bell with a dot when something is new. */

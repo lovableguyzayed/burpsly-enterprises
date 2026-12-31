@@ -137,7 +137,11 @@ Less | कम
 Loading | लोड हो रहा है
 No internet connection | इंटरनेट नहीं है
 This could not be loaded | यह लोड नहीं हो सका
-Please check your internet and try again. | इंटरनेट जाँचें और फिर कोशिश करें।
+Please check the connection and try again. | इंटरनेट जाँचें और फिर कोशिश करें।
+Items | आइटम
+Call {name} | {name} को कॉल करें
+{km} km | {km} किमी
+{n} min | {n} मिनट
 Try again | फिर कोशिश करें
 Close | बंद करें
 Write the reason | कारण लिखें

@@ -63,17 +63,28 @@ at.get('/insights', async (req, res) => {
 
 // ---------- orders ----------
 const PART_TABS: Record<string, string> = { new: `p.status = 'new'`, preparing: `p.status in ('accepted','preparing')`, ready: `p.status = 'ready'`, completed: `p.status in ('picked_up','delivered','rejected','cancelled')` };
+/** Open orders come in one list, the one with the least time left first: the last minute of an order must not pass on a second page. */
+const URGENT: Record<string, string> = { new: 'p.expires_at', preparing: 'p.ready_by', ready: 'p.ready_at' };
 at.get('/orders', async (req, res) => {
-  const tab = choose(PART_TABS, req.query.tab) ?? 'true', before = whole(req.query.before);
+  const tab = choose(PART_TABS, req.query.tab) ?? 'true', before = whole(req.query.before), open = Object.hasOwn(URGENT, String(req.query.tab)) ? String(req.query.tab) : null;
   const q = '%' + String(req.query.q || '').trim().replace(/[\\%_#]/g, '') + '%';
   const rows = await many(`select p.id, p.no, p.status, p.created_at, p.expires_at, p.ready_by, p.distance_km, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, coalesce(nullif(u.name,''),'Customer') customer,
-      case when p.status in ('new','accepted','preparing','ready') then u.phone end phone, o.address->>'line' line, o.address->>'city' city, (select sum(qty)::int from order_items i where i.part_id = p.id) items, o.rider_id is not null has_rider
+      case when p.status in ('new','accepted','preparing','ready') then u.phone end phone, o.address->>'line' line, o.address->>'city' city, (select sum(qty)::int from order_items i where i.part_id = p.id) items, o.rider_id is not null has_rider,
+      p.order_id, round(extract(epoch from p.expires_at - coalesce(o.confirmed_at, o.created_at)))::int "window", p.arrived_at, p.pickup_verified_at is not null verified,
+      (select json_agg(json_build_object('name', i.name, 'qty', i.qty, 'options', i.options, 'note', i.note) order by i.id) from order_items i where i.part_id = p.id) lines
     from order_parts p join orders o on o.id = p.order_id join users u on u.id = o.user_id where p.restaurant_id = $1 and o.status <> 'payment_pending' and ${tab} and ($2::bigint is null or p.id < $2) and ($3 = '%%' or p.no::text ilike $3 or u.name ilike $3)
-    order by p.id desc limit 30`, [req.outlet.id, before, q]);
+    order by ${open ? URGENT[open] + ', ' : ''}p.id desc limit ${open ? 200 : 30}`, [req.outlet.id, before, q]);
   const c = await one(`select count(*) filter (where p.status = 'new')::int as new, count(*) filter (where p.status in ('accepted','preparing'))::int preparing, count(*) filter (where p.status = 'ready')::int ready,
       count(*) filter (where p.status in ('picked_up','delivered') and p.created_at >= current_date)::int completed, count(*) filter (where p.created_at >= current_date)::int today
     from order_parts p join orders o on o.id = p.order_id where p.restaurant_id = $1 and o.status <> 'payment_pending'`, [req.outlet.id]);
-  res.json({ orders: rows, counts: c, next: rows.length === 30 ? rows[29].id : null });
+  // Who collects the food, and when: only while the restaurant still waits for it.
+  const waiting = [...new Set(rows.filter((r) => r.has_rider && ['accepted', 'preparing', 'ready'].includes(r.status)).map((r) => r.order_id))];
+  const [riders, stops] = waiting.length ? await Promise.all([
+    many('select o.id, u.name, r.lat, r.lng from orders o join users u on u.id = o.rider_id join riders r on r.user_id = u.id where o.id = any($1)', [waiting]),
+    many('select p.id, p.order_id, p.status, p.arrived_at, r.lat, r.lng from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = any($1)', [waiting]),
+  ]) : [[], []];
+  const list = rows.map(({ order_id, ...r }) => { const rider = riders.find((x) => x.id === order_id); return { ...r, rider: rider ? { name: rider.name, minutes: orders.minutesTo(rider, stops.filter((s) => s.order_id === order_id), r.id) } : null }; });
+  res.json({ orders: list, counts: c, next: !open && rows.length === 30 ? rows[29].id : null });
 });
 at.get('/report', async (req, res) => {
   const rows = await many(`select to_char(d,'DD Mon') as day, d::date as date, count(p.id)::int orders, count(p.id) filter (where p.status = 'delivered')::int delivered, count(p.id) filter (where p.status in ('rejected','cancelled'))::int lost, coalesce(sum(p.item_total) filter (where p.status = 'delivered'),0)::int sales
@@ -89,6 +100,9 @@ async function partView(partId: number, rid: number) {
   const part = o.parts.find((p: any) => p.id === partId);
   const total = part.itemTotal + part.packagingFee + part.deliveryFee - part.discount;
   const { parts, bill, payment, ...rest } = o;
+  // The order may go on at another restaurant. A phone number is there only while this restaurant cooks, the rider only while the food of this one is or was theirs.
+  if (!['new', 'accepted', 'preparing', 'ready'].includes(part.status)) rest.customer = { ...rest.customer, phone: null };
+  if (['rejected', 'cancelled'].includes(part.status)) Object.assign(rest, { rider: null, riderAssignedAt: null });
   return { ...rest, part, total, shared: parts.length > 1, payment: { type: payment.type } };
 }
 at.get('/orders/:id', async (req, res) => { res.json(await partView(pid(req.params.id), req.outlet.id)); });

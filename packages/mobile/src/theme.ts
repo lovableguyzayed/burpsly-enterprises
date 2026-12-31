@@ -6,6 +6,7 @@ export const color = {
   orange: '#FE8609', orangeDeep: '#C2410C', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
   blue: '#2563EB', blueSoft: '#E7F0FE', pinkSoft: '#FDE8E8', yellowSoft: '#FEF6DD', grey: '#F4F6F6',
   text: '#12181D', text2: '#5B6472', text3: '#626C78', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
+  amber: '#B4450C', brown: '#9A3D08', cook: '#FFEBD6', fresh: '#DDF1E5', edge: '#E3E9E6', ticket: '#F5F8F6', faint: '#9FB8AA',
   success: '#087F42', warning: '#A84B08', error: '#C4261A', white: '#FFFFFF', black: '#000000',
   dark: '#111A21', darkCard: '#1B2730', darkLine: '#2C3A44', darkText: '#AEB9C2', overlay: 'rgba(10,20,16,0.5)',
 } as const;
@@ -21,6 +22,8 @@ export const type = StyleSheet.create({
   hero: f(28, '700', -0.6), h1: f(24, '700', -0.4), h2: f(20, '700', -0.3), title: f(17.5, '600', -0.2), sub: f(14.5, '600', -0.1),
   body: f(14, '400'), bodyM: f(14, '500'), bodyB: f(14, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),
   small: f(12.5, '400'), smallM: f(12.5, '500'), smallB: f(12.5, '600'), tiny: f(12, '500'),
+  // Sizes of the approved designs in docs/ui-samples. S is semibold, B is bold.
+  t13: f(13, '400'), t13S: f(13, '600'), t14B: f(14, '700'), t15: f(15, '400'), t15B: f(15, '700'), t16: f(16, '400'), t16S: f(16, '600'), t16B: f(16, '700'), t17: f(17, '700'), t18: f(18, '700'), t19: f(19, '700'), t22: f(22, '700', -0.3), t23: f(23, '700', -0.3),
 });
 export type Variant = keyof typeof type;
 

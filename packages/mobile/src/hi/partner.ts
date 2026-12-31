@@ -319,35 +319,60 @@ Uses in total | कुल कितनी बार
 No limit | कोई सीमा नहीं
 Only for the first order | सिर्फ़ पहले ऑर्डर के लिए
 Order #{no} accepted | ऑर्डर #{no} स्वीकार हुआ
-NEW | नया
 {km} km away | {km} किमी दूर
 Ready by {time} | {time} तक तैयार
 Reject | रिजेक्ट
 Accept | स्वीकार करें
 Order number or customer | ऑर्डर नंबर या ग्राहक
 Ready | तैयार
-New order received! | नया ऑर्डर आया!
-Tap on an order to view details and update status. | जानकारी देखने और स्थिति बदलने के लिए ऑर्डर दबाएँ।
-New orders appear here by themselves. Keep your restaurant open. | नए ऑर्डर यहाँ अपने आप दिखते हैं। रेस्टोरेंट खुला रखें।
-View report | रिपोर्ट देखें
+{n} min late | {n} मिनट देर
+{n} h late | {n} घंटे देर
+{n} min left | {n} मिनट बचे
+{n} more items | {n} और आइटम
+Verify pickup code | पिकअप कोड जाँचें
+Verify | जाँचें
+Ask the rider for the 4-digit code and enter it here. | राइडर से 4 अंकों का कोड पूछें और यहाँ डालें।
+The rider gets the 4-digit code after arriving here. Ask for it then. | राइडर को 4 अंकों का कोड यहाँ पहुँचने पर मिलता है। तब पूछें।
+No new orders right now | अभी कोई नया ऑर्डर नहीं
+Keep the app open. Your phone rings when an order comes. | ऐप खुला रखें। ऑर्डर आने पर फ़ोन बजता है।
+No order is being prepared | अभी कोई ऑर्डर नहीं बन रहा
+Orders that you accept appear here. | जो ऑर्डर आप स्वीकार करते हैं, वे यहाँ दिखते हैं।
+No order is ready | अभी कोई ऑर्डर तैयार नहीं
+Orders that wait for the rider appear here. | जो ऑर्डर राइडर का इंतज़ार करते हैं, वे यहाँ दिखते हैं।
+No completed orders today | आज कोई ऑर्डर पूरा नहीं हुआ
+Delivered orders appear here. | पहुँचाए गए ऑर्डर यहाँ दिखते हैं।
+Try another word. | दूसरा शब्द डालें।
+Open it on the Home page to receive orders. | ऑर्डर पाने के लिए इसे होम पेज पर खोलें।
+Your orders are safe. Please check the connection and try again. | आपके ऑर्डर सुरक्षित हैं। इंटरनेट जाँचें और फिर कोशिश करें।
+Report of the last 7 days | पिछले 7 दिनों की रिपोर्ट
+Rider: {name} | राइडर: {name}
+is here | यहाँ हैं
+on the way | रास्ते में
+arrives in {n} min | {n} मिनट में पहुँचेंगे
+Rider, on the way to you | राइडर, आपके रास्ते में
+Rider, arrives in {n} min | राइडर, {n} मिनट में पहुँचेंगे
+Rider, at your restaurant | राइडर, आपके रेस्टोरेंट पर
+Rider, on the way to the customer | राइडर, ग्राहक के रास्ते में
+Ready by | इस समय तक तैयार
+Ready since | तैयार हुआ
+Picked up at | राइडर ने लिया
+Delivered at | ग्राहक को मिला
+Change time | समय बदलें
+Delivery fee | डिलीवरी शुल्क
+Address and order status | पता और ऑर्डर की स्थिति
 Report | रिपोर्ट
 Order report | ऑर्डर रिपोर्ट
 Day | दिन
 Sales | बिक्री
-Total Amount | कुल रकम
 Order Note | ऑर्डर नोट
 Delivery Address | डिलीवरी का पता
-Order Items | ऑर्डर के आइटम
-Packaging Charges | पैकिंग शुल्क
 Your offer | आपका ऑफ़र
 The customer also ordered from another restaurant. One rider brings everything together. | ग्राहक ने दूसरे रेस्टोरेंट से भी मँगाया है। एक राइडर सब कुछ साथ ले जाएगा।
-Order will be ready by | ऑर्डर तैयार होगा
 Time left to accept | स्वीकार करने का समय बचा
 Reject Order | ऑर्डर रिजेक्ट करें
 Accept Order | ऑर्डर स्वीकार करें
 Order received | ऑर्डर मिला
 Rider assigned | राइडर तय हुआ
-Rider on the way to restaurant | राइडर रेस्टोरेंट के रास्ते में
 Rider arrived at restaurant | राइडर रेस्टोरेंट पहुँचा
 Order picked up | ऑर्डर ले लिया
 Arrived | पहुँच गया
@@ -355,21 +380,11 @@ Picked up | ले लिया
 Your Restaurant | आपका रेस्टोरेंट
 You rejected this order | आपने यह ऑर्डर रिजेक्ट किया
 This order was cancelled | यह ऑर्डर कैंसल हो गया
-Rider Assigned | राइडर तय हुआ
-Call Rider | राइडर को कॉल
 Chat | चैट
-On the way to the customer | ग्राहक के रास्ते में
-At your restaurant | आपके रेस्टोरेंट पर
-On the way to restaurant | रेस्टोरेंट के रास्ते में
-Arriving in {n} min ({km} km away) | {n} मिनट में पहुँचेंगे ({km} किमी दूर)
 Looking for a rider near you… | पास के राइडर की तलाश…
 Item Total | आइटम का कुल
-Pickup Verification | पिकअप की जाँच
 The rider is confirmed. Hand over the food. | राइडर सही है। खाना दे दें।
-Ask rider for OTP when they arrive at restaurant | राइडर के पहुँचने पर उनसे OTP पूछें
-Enter 4 digit OTP | 4 अंकों का OTP डालें
 Order Status | ऑर्डर की स्थिति
-Show less | कम दिखाएँ
 Mark as Preparing | बनाना शुरू करें
 Marked as preparing | ऑर्डर बन रहा है
 Mark as Ready | तैयार है

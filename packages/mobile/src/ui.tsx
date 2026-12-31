@@ -2,7 +2,7 @@ import Icons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  AccessibilityInfo, ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type ImageSourcePropType, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,17 +45,17 @@ export const Tap = ({ onPress, children, style, label, disabled, role = 'button'
   <Pressable onPress={onPress} disabled={disabled || !onPress} hitSlop={8} accessibilityRole={role} accessibilityLabel={label ? t(label) : undefined} accessibilityState={{ disabled, selected, checked }} style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}>{children}</Pressable>
 );
 
-type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'bright' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
-export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled, small, big, style, children }: BtnProps) {
+type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'bright' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; /** 48 high with 16 px text, as in the approved designs. */ tall?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
+export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled, small, big, tall, style, children }: BtnProps) {
   const look: Record<string, [string, Color, string]> = {
     fill: [color.cta, 'white', color.cta], bright: [color.action, 'white', color.action], line: [color.white, 'primary', '#9CC7B0'], soft: [color.tint, 'primary', color.tint], danger: [color.error, 'white', color.error], dangerLine: [color.white, 'error', '#F2B8B5'],
-    orangeLine: [color.white, 'orangeDeep', color.orangeDeep], white: [color.white, 'primary', color.border], grey: [color.white, 'text', color.border], plain: ['transparent', 'primary', 'transparent'],
+    orangeLine: [color.white, 'orangeDeep', '#F0641E'], white: [color.white, 'primary', color.border], grey: [color.white, 'text', color.border], plain: ['transparent', 'primary', 'transparent'],
   };
   const [bg, fg, line] = look[kind];
   return (
-    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 52 : 46, paddingHorizontal: small ? 12 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
+    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 52 : tall ? 48 : 46, paddingHorizontal: small ? 12 : tall ? 18 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
       {busy ? <ActivityIndicator size="small" color={color[fg]} /> : icon ? <Icon name={icon} size={small ? 16 : 20} c={fg} /> : null}
-      <Txt v={small ? 'smallB' : big ? 'bigB' : 'sub'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
+      <Txt v={small ? 'smallB' : big ? 'bigB' : tall ? 't16S' : 'sub'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
       {children}
       {right ? <Icon name={right} size={small ? 16 : 20} c={fg} /> : null}
     </Tap>
@@ -69,6 +69,23 @@ export const Card = ({ children, style, onPress, tone = 'surface', pad = 14 }: {
   const s = [{ backgroundColor: color[tone], borderRadius: radius.md, padding: pad }, tone === 'surface' && { borderWidth: 1, borderColor: color.line }, tone === 'surface' && shadow, style] as StyleProp<ViewStyle>;
   return onPress ? <Tap onPress={onPress} style={s}>{children}</Tap> : <View style={s}>{children}</View>;
 };
+/** Card of the approved designs. */
+export const Box = ({ children, style, tone = 'white' }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: Color }) => <View style={[{ backgroundColor: color[tone], borderRadius: 14, borderWidth: 1, borderColor: tone === 'tint' ? '#CFE5D7' : color.edge, padding: 14 }, style]}>{children}</View>;
+/** Square label with a coloured background, for a status. */
+export const Tag = ({ text, c = 'primary', bg = 'fresh', style }: { text: string; c?: Color; bg?: Color; style?: StyleProp<ViewStyle> }) => <View style={[{ alignSelf: 'flex-start', backgroundColor: color[bg], borderRadius: 6, paddingHorizontal: 9, paddingVertical: 4 }, style]}><Txt v="t13S" c={c}>{text}</Txt></View>;
+/** Grey bar in place of something that is still loading. It breathes, unless the phone is set to less movement. */
+export function Skel({ w = '100%', h = 16, r = 7, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
+  const a = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([0.45, 1].map((toValue) => Animated.timing(a, { toValue, duration: 700, useNativeDriver: Platform.OS !== 'web' }))));
+    let on = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((less) => { if (on && !less) loop.start(); }).catch(() => {});
+    return () => { on = false; loop.stop(); };
+  }, []);
+  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: '#E6ECE9', opacity: a }, style]} />;
+}
+/** Buttons that stay at the bottom of the page. */
+export const Stick = ({ children }: { children: ReactNode }) => { const { bottom } = useSafeAreaInsets(); return <View style={{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.edge, paddingTop: 12, paddingBottom: Math.max(bottom, 12) }}><View style={[x.limit, x.row, x.g10, { paddingHorizontal: 14 }]}>{children}</View></View>; };
 export const Line = ({ dashed, style }: { dashed?: boolean; style?: StyleProp<ViewStyle> }) => <View style={[{ height: 0, borderTopWidth: 1, borderColor: dashed ? '#D5DBD8' : color.line, borderStyle: dashed ? 'dashed' : 'solid' }, style]} />;
 export const Chip = ({ text, c = 'primary', bg = 'tint', dot, icon, style }: { text: string; c?: Color; bg?: Color; dot?: boolean; icon?: IconName; style?: StyleProp<ViewStyle> }) => (
   <View style={[x.row, { gap: 4, alignSelf: 'flex-start', backgroundColor: color[bg], borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }, style]}>
@@ -156,10 +173,10 @@ export function Otp({ length, value, onChange, error, dark, small }: { length: n
 
 // ---------- page parts ----------
 export const BackBtn = ({ c = 'text', onPress }: { c?: Color; onPress?: () => void }) => { const nav = useNavigation<any>(); return <Tap label="Back" onPress={onPress ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Tabs' }] })))} style={{ paddingVertical: 6, paddingRight: 6 }}><Icon name="arrow-left" size={25} c={c} /></Tap>; };
-export const Header = ({ title, right, back = true, onBack, sub, green }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean }) => {
+export const Header = ({ title, right, back = true, onBack, sub, green, v }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant }) => {
   const { top } = useSafeAreaInsets();
   return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
-    {back ? <BackBtn c={green ? 'white' : 'text'} onPress={onBack} /> : null}<View style={x.flex}><Txt v={back ? 'title' : 'h2'} c={green ? 'white' : 'text'} n={2}>{title}</Txt>{sub ? <Txt v="small" c={green ? 'white' : 'text2'}>{sub}</Txt> : null}</View>{right}
+    {back ? <BackBtn c={green ? 'white' : 'text'} onPress={onBack} /> : null}<View style={x.flex}><Txt v={v ?? (back ? 'title' : 'h2')} c={green ? 'white' : 'text'} n={2}>{title}</Txt>{sub ? <Txt v="small" c={green ? 'white' : 'text2'}>{sub}</Txt> : null}</View>{right}
   </View></View>;
 };
 type ScreenProps = { children: ReactNode; header?: ReactNode; footer?: ReactNode; refresh?: { refreshing: boolean; onRefresh: () => void }; style?: StyleProp<ViewStyle>; bg?: Color; fixed?: boolean; safeBottom?: boolean; under?: ReactNode; onEnd?: () => void };
@@ -179,13 +196,14 @@ export function Screen({ children, header, footer, refresh, style, bg = 'bg', fi
   );
 }
 export const Loader = ({ c = 'primary', style }: { c?: Color; style?: StyleProp<ViewStyle> }) => <View style={[x.center, { padding: 40, flexGrow: 1 }, style]} accessibilityLabel={t('Loading')}><ActivityIndicator size="large" color={color[c]} /></View>;
-export const Empty = ({ icon = 'tray', title, body, action, onAction }: { icon?: IconName; title: string; body?: string; action?: string; onAction?: () => void }) => (
-  <View style={[x.center, { padding: 28, gap: 8, flexGrow: 1 }]}><Round icon={icon} size={72} /><Txt v="sub" style={[x.textC, x.mt8]}>{title}</Txt>{body ? <Txt c="text2" style={x.textC}>{body}</Txt> : null}{action ? <Btn title={action} onPress={onAction} small style={x.mt8} /> : null}</View>
+export const Empty = ({ icon = 'tray', title, body, action, actionIcon, onAction, page }: { icon?: IconName; title: string; body?: string; action?: string; actionIcon?: IconName; onAction?: () => void; /** The only thing on the page: it stands lower. */ page?: boolean }) => (
+  <View style={[{ alignItems: 'center', justifyContent: page ? 'flex-start' : 'center', paddingHorizontal: 24, paddingTop: page ? 84 : 28, paddingBottom: 20, gap: 10, flexGrow: 1 }]}><Icon name={icon} size={56} c="faint" /><Txt v="t19" style={x.textC}>{title}</Txt>{body ? <Txt v="t15" c="text2" style={x.textC}>{body}</Txt> : null}{action ? <Btn title={action} icon={actionIcon} onPress={onAction} tall style={x.mt8} /> : null}</View>
 );
-export const Failed = ({ error, retry }: { error: ApiError; retry: () => void }) => <Empty icon={error.code === 'OFFLINE' ? 'wifi-off' : 'alert-circle-outline'} title={error.code === 'OFFLINE' ? 'No internet connection' : 'This could not be loaded'} body={error.code === 'OFFLINE' ? 'Please check your internet and try again.' : error.message} action="Try again" onAction={retry} />;
+/** offline: what this page says without internet, for example that nothing is lost. */
+export const Failed = ({ error, retry, offline = 'Please check the connection and try again.', page }: { error: ApiError; retry: () => void; offline?: string; page?: boolean }) => <Empty page={page} icon={error.code === 'OFFLINE' ? 'wifi-off' : 'alert-circle-outline'} title={error.code === 'OFFLINE' ? 'No internet connection' : 'This could not be loaded'} body={error.code === 'OFFLINE' ? offline : error.message} action="Try again" actionIcon="refresh" onAction={retry} />;
 type Loaded = { data?: any; error?: ApiError; reload: () => void };
 /** Shows a loader, an error with a retry button, or the content. */
-export const Load = ({ from, children }: { from: Loaded; children: () => ReactNode }) => from.data !== undefined ? <>{children()}</> : from.error ? <Failed error={from.error} retry={from.reload} /> : <Loader />;
+export const Load = ({ from, children, wait, offline, page }: { from: Loaded; children: () => ReactNode; /** Shown in place of the round loader. */ wait?: ReactNode; offline?: string; page?: boolean }) => from.data !== undefined ? <>{children()}</> : from.error ? <Failed page={page} error={from.error} retry={from.reload} offline={offline} /> : wait !== undefined ? <>{wait}</> : <Loader />;
 
 export const SectionHead = ({ title, action, onAction, v = 'sub' }: { title: string; action?: string; onAction?: () => void; v?: Variant }) => <View style={x.between}><Txt v={v} style={{ flexShrink: 1 }}>{title}</Txt>{action ? <LinkText title={action} onPress={onAction!} /> : null}</View>;
 export const Tabs = ({ tabs, value, onChange, style }: { tabs: [string, string][]; value: string; onChange: (v: string) => void; style?: StyleProp<ViewStyle> }) => (

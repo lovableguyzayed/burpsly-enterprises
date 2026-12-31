@@ -14,7 +14,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** All times are shown in India time, whatever the phone is set to. */
 const india = (d: string | number | Date) => new Date(new Date(d).getTime() + 330 * 60_000);
 const two = (n: number) => String(n).padStart(2, '0');
-export const time = (d: any) => { const x = india(d), h = x.getUTCHours(); return `${two(h % 12 || 12)}:${two(x.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'}`; };
+export const time = (d: any) => { const x = india(d), h = x.getUTCHours(); return `${h % 12 || 12}:${two(x.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'}`; };
 export const month = (n: number) => (language.get() === 'hi' ? HI : EN)[n];
 export const day = (d: any, year = false) => { const x = india(d); return `${x.getUTCDate()} ${month(x.getUTCMonth())}${year ? ` ${x.getUTCFullYear()}` : ''}`; };
 export const dateTime = (d: any, year = true) => `${day(d, year)}, ${time(d)}`;

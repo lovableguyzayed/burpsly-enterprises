@@ -926,3 +926,71 @@ test('an order that is too big gets a clear answer, not a server error', async (
     await fails(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }), 400, /too big/);
   } finally { await ok(cust('DELETE', '/cart')); await pool.query('delete from items where id = $1', [id]); }
 });
+test('the order list of a restaurant says what to cook, how long is left and when the rider comes', async () => {
+  await pool.query(`update riders set online = false`);
+  const id = await place(cod, [[itemA, 2], [itemB, 1]]), a = (await partOf(id, A)).id, b = (await partOf(id, B)).id;
+  const mine = async (o: Api, r: number, tab: string, part: number) => (await ok(o('GET', `/partner/${r}/orders?tab=${tab}`))).orders.find((x: any) => x.id === part);
+  let row = await mine(ownerA, A, 'new', a);
+  assert.deepEqual(row.lines, [{ name: 'Dosa', qty: 2, options: [], note: '' }]);
+  assert.equal(row.window, 360);
+  assert.equal(row.items, 2, 'apps of before read the number of items here');
+  assert.equal(row.rider, null);
+  assert.equal(row.order_id, undefined);
+  await ok(ownerA('POST', `/partner/${A}/orders/${a}/accept`, { minutes: 20 })); await ok(ownerB('POST', `/partner/${B}/orders/${b}/accept`, { minutes: 20 }));
+  await ok(rider('POST', '/rider/location', { lat: 12.92, lng: 77.62 })); // south of Alpha (12.93), Beta comes after it (12.94)
+  await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId }));
+  row = await mine(ownerA, A, 'preparing', a);
+  assert.deepEqual(row.rider, { name: 'Rider One', minutes: 3 }); // 1.4 km
+  const far = await mine(ownerB, B, 'preparing', b);
+  assert.deepEqual(far.rider, { name: 'Rider One', minutes: 7 }, 'the way leads over the other restaurant: 2.8 km');
+  assert.equal((await ok(ownerB('GET', `/partner/${B}/orders/${b}`))).part.riderMinutes, 7);
+  assert.doesNotMatch(JSON.stringify(far), /lat|lng|9000000003/, 'no place and no number of the rider in the list');
+  await ok(rider('POST', `/rider/orders/${id}/arrived`, { partId: a }));
+  row = await mine(ownerA, A, 'preparing', a);
+  assert.ok(row.arrived_at); assert.equal(row.rider.minutes, null);
+  assert.equal((await mine(ownerB, B, 'preparing', b)).rider.minutes, 3);
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+});
+
+test('a restaurant can still reject while it prepares the food, until the rider is there', async () => {
+  const start = async () => { const id = await place(cod, [[itemA, 1]]), p = (await partOf(id, A)).id; for (const k of ['accept', 'preparing']) await ok(ownerA('POST', `/partner/${A}/orders/${p}/${k}`)); return { id, p }; };
+  let o = await start();
+  await ok(ownerA('POST', `/partner/${A}/orders/${o.p}/reject`, { reason: 'An item is not available' }));
+  assert.equal(await orderStatus(o.id), 'cancelled');
+  assert.equal((await pay(o.id)).status, 'void');
+  o = await start();
+  await ok(boss('POST', `/admin/orders/${o.id}/rider`, { riderId }));
+  await ok(rider('POST', `/rider/orders/${o.id}/arrived`, { partId: o.p }));
+  await fails(ownerA('POST', `/partner/${A}/orders/${o.p}/reject`, { reason: 'An item is not available' }), 400, /rider is already here/);
+  await ok(ownerA('POST', `/partner/${A}/orders/${o.p}/ready`));
+  await fails(ownerA('POST', `/partner/${A}/orders/${o.p}/reject`, { reason: 'An item is not available' }), 400, /no longer/);
+  await ok(boss('POST', `/admin/orders/${o.id}/cancel`, { reason: 'Test' }));
+});
+
+test('the open orders of a restaurant are in one list, the one with the least time left first', async () => {
+  const ids: number[] = []; for (let i = 0; i < 3; i++) ids.push((await partOf(await place(cod, [[itemA, 1]]), A)).id);
+  const list = async (tab: string) => (await ok(ownerA('GET', `/partner/${A}/orders?tab=${tab}`))).orders.map((o: any) => o.id).filter((x: number) => ids.includes(x));
+  for (const [i, m] of [[0, 3], [1, 1], [2, 5]]) await pool.query(`update order_parts set expires_at = now() + $2 * interval '1 minute' where id = $1`, [ids[i], m]);
+  assert.deepEqual(await list('new'), [ids[1], ids[0], ids[2]]);
+  for (const [i, m] of [[0, 30], [1, 20], [2, 10]]) await ok(ownerA('POST', `/partner/${A}/orders/${ids[i]}/accept`, { minutes: m }));
+  assert.deepEqual(await list('preparing'), [ids[2], ids[1], ids[0]]);
+  // 31 open orders: all of them are there, not only the newest 30
+  const parts = await many(`insert into orders (customer_no, user_id, status, address, item_total, delivery_fee, packaging_fee, total, payment_type, payment_label, delivery_code, share_token)
+    select 'MANY' || n, $1, 'confirmed', '{"line":"Line 1","city":"Bengaluru"}', 100, 0, 0, 100, 'cod', 'Cash', '0000', 'many' || n from generate_series(1, 31) n returning id`, [custId]);
+  await pool.query(`insert into order_parts (order_id, restaurant_id, no, status, item_total, delivery_fee, packaging_fee, pickup_code, ready_at) select id, $2, 900000 + id, 'ready', 100, 0, 0, '0000', now() from unnest($1::bigint[]) id`, [parts.map((p) => p.id), A]);
+  const all = await ok(ownerA('GET', `/partner/${A}/orders?tab=ready`));
+  assert.equal(all.orders.length, 31); assert.equal(all.next, null); assert.deepEqual(all.orders[0].lines ?? [], []);
+  await pool.query(`delete from orders where customer_no like 'MANY%'`);
+  for (const id of ids) await ok(ownerA('POST', `/partner/${A}/orders/${id}/reject`, { reason: 'Test' }));
+});
+
+test('a restaurant that is out of an order sees neither the phone of the customer nor the rider', async () => {
+  const id = await place(cod, [[itemA, 1], [itemB, 1]]), a = await partOf(id, A), b = await partOf(id, B);
+  await ok(ownerA('POST', `/partner/${A}/orders/${a.id}/accept`, { minutes: 20 })); await ok(ownerB('POST', `/partner/${B}/orders/${b.id}/accept`, { minutes: 20 }));
+  await pool.query('update orders set rider_id = $2, rider_assigned_at = now() where id = $1', [id, riderId]);
+  const seen = await ok(ownerA('GET', `/partner/${A}/orders/${a.id}`)); assert.ok(seen.customer.phone); assert.ok(seen.rider.phone);
+  const gone = await ok(ownerA('POST', `/partner/${A}/orders/${a.id}/reject`, { reason: 'Too busy' }));
+  for (const o of [gone, await ok(ownerA('GET', `/partner/${A}/orders/${a.id}`))]) { assert.equal(o.part.status, 'rejected'); assert.equal(o.customer.phone, null); assert.equal(o.rider, null); assert.equal(o.riderAssignedAt, null); }
+  const other = await ok(ownerB('GET', `/partner/${B}/orders/${b.id}`)); assert.ok(other.customer.phone, 'the other restaurant still cooks'); assert.ok(other.rider.phone);
+  await ok(ownerB('POST', `/partner/${B}/orders/${b.id}/reject`, { reason: 'Too busy' }));
+});
