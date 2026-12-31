@@ -11,37 +11,27 @@ Enter the 4 digit code sent to | इस नंबर पर भेजा 4 अ�
 Checking… | जाँच हो रही है…
 No transactions yet | अभी कोई लेन-देन नहीं
 Today | आज
-Tomorrow | कल
+You can withdraw | आप निकाल सकते हैं
+Or wait: {when} | या रुकें: {when}
+it goes to your bank today at {at} | आज {at} पर आपके बैंक में जाएगा
+it goes to your bank tomorrow at {at} | कल {at} पर आपके बैंक में जाएगा
+Withdraw from {min}. Or wait: {when} | {min} से निकाल सकते हैं। या रुकें: {when}
+Money from new orders goes to your bank every day at {at} | नए ऑर्डर का पैसा हर दिन {at} पर आपके बैंक में जाता है
+Add a bank account. Then your money comes by itself every day at {at}. | बैंक खाता जोड़ें। फिर पैसा हर दिन {at} पर अपने आप आएगा।
+Your money is safe. Please check the connection and try again. | आपका पैसा सुरक्षित है। इंटरनेट जाँचें और फिर कोशिश करें।
+{n} more than the 7 days before | उससे पहले के 7 दिनों से {n} ज़्यादा
+{n} less than the 7 days before | उससे पहले के 7 दिनों से {n} कम
+Where the money went | पैसा कहाँ गया
 Earnings | कमाई
-Track your earnings and withdraw easily | कमाई देखें और आसानी से पैसे निकालें
 This Week | इस हफ़्ते
 Analysis | विश्लेषण
 Today’s Earnings | आज की कमाई
 vs yesterday | कल के मुकाबले
-Item sales and delivery fees of today, after commission. | आज की बिक्री और डिलीवरी शुल्क, कमीशन के बाद।
 vs last week | पिछले हफ़्ते से
-From Monday until now, after commission. | सोमवार से अब तक, कमीशन के बाद।
-Pending Settlement | बाकी सेटलमेंट
-Will be settled today, {at} | आज {at} पर सेटल होगा
-Will be settled tomorrow, {at} | कल {at} पर सेटल होगा
-Money that Burpsly has not sent to you yet. | वह रकम जो Burpsly ने अभी नहीं भेजी है।
 Available Balance | उपलब्ध बैलेंस
-This amount can be sent to your bank account or UPI now. | यह रकम अभी आपके बैंक खाते या UPI में भेजी जा सकती है।
-You can withdraw this amount now | आप यह रकम अभी निकाल सकते हैं
-100% Secure Payments | 100% सुरक्षित पेमेंट
-Your money is safe with us | आपका पैसा हमारे पास सुरक्षित है
 Withdraw Now | पैसे निकालें
-Settlement Information | सेटलमेंट की जानकारी
-Last Settlement | पिछला सेटलमेंट
 Payouts | पेआउट
-Settled to {place} | {place} में भेजा गया
 In progress | प्रोसेस में
-Nothing settled yet | अभी कुछ सेटल नहीं हुआ
-Next Settlement | अगला सेटलमेंट
-Auto settlement | अपने आप सेटलमेंट
-Daily Settlement | रोज़ का सेटलमेंट
-Every day at {at} your balance is sent to your default bank account or UPI. Nothing is sent when the balance is below the smallest amount. | हर दिन {at} पर आपका बैलेंस मुख्य बैंक खाते या UPI में भेजा जाता है। बैलेंस न्यूनतम रकम से कम हो तो कुछ नहीं भेजा जाता।
-Earnings are settled every day at {at} | कमाई हर दिन {at} पर सेटल होती है
 Recent Transactions | हाल के लेन-देन
 Transactions | लेन-देन
 Need Help? | मदद चाहिए?

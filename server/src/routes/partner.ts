@@ -235,7 +235,13 @@ at.get('/earnings', async (req, res) => {
   const { balance } = await one('select coalesce(sum(amount),0)::float balance from ledger where restaurant_id = $1', [id]);
   const last = await one(`select p.amount, p.status, p.created_at, p.done_at, b.type from payouts p join bank_accounts b on b.id = p.bank_account_id where p.restaurant_id = $1 and p.status <> 'rejected' order by p.id desc limit 1`, [id]);
   const next = await one(`select case when extract(hour from now()) < $1 then current_date else current_date + 1 end as day`, [s.settlement_hour]);
-  res.json({ today: e.today, todayChange: change(e.today, e.yesterday), week: e.week, weekChange: change(e.week, e.last_week), balance, last: last ?? null, nextDay: next.day, nextIsToday: next.day === (await one('select current_date d')).d, settlementHour: s.settlement_hour, minWithdrawal: s.min_withdrawal, transactions: await many(`${TX} order by id desc limit 5`, [id]) });
+  const days = await many(`select to_char(d, 'YYYY-MM-DD') as day, coalesce((select sum(amount) from ledger l where l.restaurant_id = $1 and l.kind in ${EARN} and l.created_at >= d and l.created_at < d + interval '1 day'), 0)::float amount
+    from generate_series(current_date::timestamp - interval '13 days', current_date::timestamp, interval '1 day') d order by d`, [id]);
+  const sum = (l: any[]) => l.reduce((n, d) => n + d.amount, 0), total = sum(days.slice(7));
+  // One line per order: item sales and delivery fee less commission. The page of all transactions shows them one by one.
+  const recent = await many(`select max(l.id) id, case when l.part_id is null then max(l.kind) else 'order' end as kind, sum(l.amount)::float amount, max(l.note) note, max(l.created_at) created_at, l.part_id, max(p.no) no
+    from (select * from ledger where restaurant_id = $1 order by created_at desc, id desc limit 60) l left join order_parts p on p.id = l.part_id group by l.part_id, case when l.part_id is null then l.id end order by max(l.created_at) desc, 1 desc limit 5`, [id]);
+  res.json({ today: e.today, todayChange: change(e.today, e.yesterday), week: e.week, weekChange: change(e.week, e.last_week), balance, last: last ?? null, nextDay: next.day, nextIsToday: next.day === (await one('select current_date d')).d, settlementHour: s.settlement_hour, minWithdrawal: s.min_withdrawal, transactions: await many(`${TX} order by l.created_at desc, l.id desc limit 5`, [id]), week7: { total, change: change(total, sum(days.slice(0, 7))), days: days.slice(7) }, recent });
 });
 at.get('/earnings/analysis', async (req, res) => {
   const id = req.outlet.id, by = ['daily', 'weekly', 'monthly', 'yearly'].includes(String(req.query.by)) ? String(req.query.by) : 'weekly';
@@ -248,12 +254,12 @@ at.get('/earnings/analysis', async (req, res) => {
     from ledger where restaurant_id = $1 and created_at >= date_trunc($2, $3::timestamp) + $4::interval and created_at < date_trunc($2, $3::timestamp) + $4::interval + ('1 ' || $2)::interval`, [id, unit, day, shift]);
   const now = await sums('0 days'), before = await sums(`-1 ${unit}`);
   const span = await one(`select to_char(date_trunc($1, $2::timestamp),'YYYY-MM-DD') a, to_char(date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval - interval '1 day','YYYY-MM-DD') b, to_char(date_trunc($1, $2::timestamp) - ('1 ' || $1)::interval,'YYYY-MM-DD') prev, to_char(date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval,'YYYY-MM-DD') next, date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval <= now()::timestamp has_next`, [unit, day]);
-  res.json({ by, from: span.a, to: span.b, prev: span.prev, next: span.has_next ? span.next : null, bars, ...now, change: change(now.total, before.total), transactions: await many(`${TX} and l.kind <> 'commission' order by id desc limit 5`, [id]) });
+  res.json({ by, from: span.a, to: span.b, prev: span.prev, next: span.has_next ? span.next : null, bars, ...now, change: change(now.total, before.total), transactions: await many(`${TX} and l.kind <> 'commission' order by l.created_at desc, l.id desc limit 5`, [id]) });
 });
 at.get('/transactions', async (req, res) => {
   const before = whole(req.query.before), kinds: Record<string, string> = { orders: `('order_earning')`, delivery: `('delivery_fee')`, charges: `('commission')`, payouts: `('payout','payout_reversal')`, other: `('bonus')` };
   const k = choose(kinds, req.query.kind);
-  const rows = await many(`${TX} and ($2::bigint is null or l.id < $2) ${k ? `and l.kind in ${k}` : ''} order by l.id desc limit 40`, [req.outlet.id, before]);
+  const rows = await many(`${TX} and ($2::bigint is null or (l.created_at, l.id) < (select created_at, id from ledger where id = $2)) ${k ? `and l.kind in ${k}` : ''} order by l.created_at desc, l.id desc limit 40`, [req.outlet.id, before]);
   res.json({ rows, next: rows.length === 40 ? rows[39].id : null });
 });
 at.get('/payouts', async (req, res) => {

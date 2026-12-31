@@ -1,4 +1,4 @@
-import { askReason, cache, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, openTab, PAD, post, remember, ring, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
+import { askReason, cache, Chip, color, createStore, dateTime, Empty, Header, Icon, Loader, logout, nav, openTab, PAD, post, remember, ring, rs, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
 import React, { useEffect, useRef, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,11 +50,16 @@ export async function rejectOrder(base: string, id: number): Promise<any> {
 }
 export const Square = ({ icon, c = 'primary', bg = 'tint', size = 36 }: { icon: string; c?: Color; bg?: Color; size?: number }) => <View style={[x.center, { width: size, height: size, borderRadius: 8, backgroundColor: color[bg] }]}><Icon name={icon} size={size * 0.54} c={c} /></View>;
 export const Change = ({ v, than }: { v: number | null; than: string }) => v == null ? <Txt v="tiny" c="text2">{t('No data {than}', { than: t(than) })}</Txt> : <View style={[x.row, x.g4, x.wrap]}><Icon name={v < 0 ? 'arrow-down' : 'arrow-up'} size={12} c={v < 0 ? 'error' : 'success'} /><Txt raw v="tiny" c={v < 0 ? 'error' : 'primary'}>{`${Math.abs(v)}%`}</Txt><Txt v="tiny" c="text2">{than}</Txt></View>;
-export const What = ({ title, body }: { title: string; body: string }) => <Tap label="More information" onPress={() => info(title, body)}><Icon name="information-outline" size={14} c="text2" /></Tap>;
 
-const TX: Record<string, [string, string, string, Color, Color]> = { order_earning: ['Order', 'Order Earning', 'clipboard-text-outline', 'primary', 'tint'], delivery_fee: ['Delivery Fee', 'Delivery Fee', 'moped', 'primary', 'tint'], commission: ['Platform Commission', 'Commission', 'file-percent', 'orangeDeep', 'creamSoft'], bonus: ['Bonus', 'Other Earning', 'star', 'warning', 'yellowSoft'], payout: ['Settlement', 'Paid to you', 'bank-outline', 'blue', 'blueSoft'], payout_reversal: ['Payout returned', 'Returned', 'bank-transfer-in', 'blue', 'blueSoft'] };
-export const TxRow = ({ r, last, money, when }: { r: any; last: boolean; money: string; when: string }) => { const [title, sub, icon, c, bg] = TX[r.kind] ?? [r.note, '', 'cash', 'primary', 'tint'];
-  return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Square icon={icon} c={c} bg={bg} /><View style={x.flex}><Txt raw v="bodyM">{r.kind === 'order_earning' && r.note ? t('Order #{no}', { no: r.note.replace(/\D/g, '') }) : t(title)}</Txt><Txt raw v="small" c="text2">{when}</Txt></View><View style={x.end}><Txt raw v="bodyB" c={r.amount < 0 ? 'error' : 'primary'}>{money}</Txt><Txt v="small" c="text2">{sub}</Txt></View></Tap>; };
+/** kind: title, what happened, icon, colours. "order" is one order with everything that belongs to it. */
+const TX: Record<string, [string, string, string, Color, Color]> = {
+  order: ['Order', 'Added', 'shopping-outline', 'primary', 'tint'], order_earning: ['Order', 'Order Earning', 'shopping-outline', 'primary', 'tint'], delivery_fee: ['Delivery Fee', 'Added', 'moped', 'primary', 'tint'], commission: ['Platform Commission', 'Commission', 'file-percent', 'orangeDeep', 'creamSoft'],
+  bonus: ['Bonus', 'Added', 'star', 'warning', 'yellowSoft'], payout: ['Settlement', 'Paid to you', 'bank-outline', 'primary', 'tint'], payout_reversal: ['Payout returned', 'Returned', 'bank-transfer-in', 'primary', 'tint'],
+};
+export const TxRow = ({ r, first }: { r: any; first: boolean }) => { const [name, sub, icon, c, bg] = TX[r.kind] ?? [r.note, '', 'cash', 'primary', 'tint'], no = r.no ?? (r.kind === 'order_earning' ? r.note.replace(/\D/g, '') : '');
+  const title = no ? t('Order #{no}', { no }) : t(r.kind === 'payout' && r.note === 'Withdrawal' ? 'Withdrawal' : name);
+  return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 11 }, !first && { borderTopWidth: 1, borderColor: '#EEF2F0' }]}><View style={[x.center, { width: 42, height: 42, borderRadius: 11, backgroundColor: color[bg] }]}><Icon name={icon} size={22} c={c} /></View>
+    <View style={x.flex}><Txt raw v="t15B">{title}</Txt><Txt raw v="t13" c="text2">{dateTime(r.created_at, false)}</Txt></View><View style={x.end}><Txt raw v="t15B">{`${r.amount < 0 ? '–' : '+'} ${rs(Math.abs(r.amount))}`}</Txt><Txt v="t13" c="text2">{sub}</Txt></View></Tap>; };
 export const LiveNow = () => <Chip text="LIVE" dot />;
 /** outlet: the restaurant that a message is about. Every page shows the restaurant that is open, so a change closes the pages of the one before. */
 export function openOwnerLink(l: any) {

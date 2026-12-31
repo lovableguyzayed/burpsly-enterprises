@@ -1,32 +1,43 @@
-import { accountName, Amount, Bar, Btn, Card, color, dateTime, Empty, Field, get, Header, Icon, info, LinkText, Load, nav, Pic, Pill, plainDay, plainWeekday, post, Round, rs, rsWhole, Screen, Sheet, t, Tap, toast, Txt, useAction, useData, x, Check, language, month } from '@burpsly/mobile';
+import { accountName, Amount, Bar, Box, Btn, Card, color, dateTime, Empty, Field, get, Header, Icon, LinkText, Load, nav, Pill, plainDay, plainWeekday, post, Round, rs, rsWhole, Screen, Sheet, Skel, t, Tag, Tap, toast, Txt, useAction, useData, x, Check, language, month } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Change, GreenPage, NoOutlet, TopTitle, TxRow, useOutlets, What } from './parts';
+import { Change, GreenPage, NoOutlet, TopTitle, TxRow, useOutlets } from './parts';
 import { paise } from './menu';
 
-const signed = (n: number, two = true) => `${n < 0 ? '-' : '+'} ${rs(Math.abs(n), two)}`;
-const TxCard = ({ list }: { list: any[] }) => <Card style={{ paddingVertical: 2 }}>{list.length ? list.map((r, i) => <TxRow key={r.id} r={r} last={i === list.length - 1} money={signed(r.amount)} when={dateTime(r.created_at, false)} />) : <Txt c="text2" style={[x.textC, x.py16]}>No transactions yet</Txt>}</Card>;
+const TxCard = ({ list }: { list: any[] }) => <Box style={{ paddingVertical: 3 }}>{list.length ? list.map((r, i) => <TxRow key={r.id} r={r} first={!i} />) : <Txt c="text2" style={[x.textC, x.py16]}>No transactions yet</Txt>}</Box>;
 const Period = ({ text, onPress }: { text: string; onPress: () => void }) => <Tap label={text} onPress={onPress} style={[x.row, x.g6]}><Icon name="calendar-blank-outline" size={18} c="white" /><Txt v="bodyM" c="white">{text}</Txt><Icon name="chevron-down" size={18} c="white" /></Tap>;
+const Head = ({ title, onPress }: { title: string; onPress: () => void }) => <View style={[x.between, x.g10, x.mt8]}><Txt v="t17" style={x.flex}>{title}</Txt><LinkText icon={null} v="bodyB" title="View all" onPress={onPress} /></View>;
+
+/** 850, 1.3k, 2.5L, 1.2Cr: short enough for the room above a bar. */
+const brief = (paise: number) => { const n = Math.round(paise / 100), [u, q] = n >= 9_995_000 ? [1e7, 'Cr'] : n >= 99_950 ? [1e5, 'L'] : n >= 1000 ? [1000, 'k'] : [1, '']; return u === 1 ? String(n) : `${(n / u).toFixed(1)}${q}`; };
+function Week({ w }: { w: { total: number; change: number | null; days: { day: string; amount: number }[] } }) {
+  const top = Math.max(...w.days.map((d) => d.amount), 0), up = (w.change ?? 0) >= 0, pct = w.change == null ? '' : `${Math.round(Math.abs(w.change))}%`;
+  const label = [t('Last 7 days'), rs(w.total), pct ? t(up ? '{n} more than the 7 days before' : '{n} less than the 7 days before', { n: pct }) : '', ...w.days.map((d) => `${plainWeekday(d.day)} ${rs(d.amount)}`)].filter(Boolean).join(', ');
+  return <Tap label={label} onPress={() => nav.navigate('Analysis')}><Box><View style={[x.between, x.g10]}><View style={x.flex}><View style={x.row}><Txt c="text2">Last 7 days</Txt><Icon name="chevron-right" size={18} c="text2" /></View><Amount v="t22">{rs(w.total)}</Amount></View>{pct ? <Tag text={`${up ? '↑' : '↓'} ${pct}`} c={up ? 'primary' : 'error'} bg={up ? 'fresh' : 'pinkSoft'} style={{ alignSelf: 'center' }} /> : null}</View>
+    <View style={[x.row, { alignItems: 'flex-end', gap: 7, height: 136, marginTop: 12 }]}>{w.days.map((d, i) => <View key={d.day} style={{ flex: 1, alignItems: 'center' }}><Txt raw v="t13" n={1} style={{ marginHorizontal: -6 }}>{brief(d.amount)}</Txt><View style={{ alignSelf: 'stretch', height: top > 0 ? Math.max(0, Math.round((d.amount / top) * 84)) : 0, marginVertical: 3, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: i === 6 ? '#0B7F3F' : '#A9D3BA' }} /><Txt raw v="t13" c="text2" n={1} style={{ marginHorizontal: -6 }}>{plainWeekday(d.day)}</Txt></View>)}</View></Box></Tap>;
+}
+const Waiting = () => <><Box style={x.g12}><Skel w="40%" /><Skel w="60%" h={42} /><Skel h={48} /></Box><Box style={x.g12}><Skel w="35%" /><Skel h={120} /></Box><Box style={x.g16}><Skel h={42} /><Skel h={42} /><Skel h={42} /></Box></>;
 
 export function EarningsTab() {
-  const { d: outlets, outlet, base } = useOutlets(), d = useData(base ? `${base}/earnings` : null, { live: ['order'] }), e = d.data;
+  const { d: outlets, outlet, base } = useOutlets(), d = useData(base ? `${base}/earnings` : null, { live: ['order'] }), banks = useData<any[]>(base ? '/bank-accounts' : null), e = d.data;
   const [out, setOut] = useState(false);
   if (!outlet) return <NoOutlet d={outlets} />;
-  const at = e ? `${e.settlementHour % 12 || 12} ${e.settlementHour < 12 ? 'AM' : 'PM'}` : '', next = e ? `${t(e.nextIsToday ? 'Today' : 'Tomorrow')}, ${at}` : '';
-  const stat = (k: string, v: string, c: any, sub: React.ReactNode, help: string, n: number) => <View key={k} style={[{ flex: 1, gap: 3 }, n > 0 && { borderLeftWidth: 1, borderColor: color.line, paddingLeft: 10 }]}><View style={[x.row, x.g4]}><Txt v="tiny" c="text2" style={{ flexShrink: 1 }}>{k}</Txt><What title={k} body={help} /></View><Amount v="sub" c={c}>{v}</Amount>{sub}</View>;
-  return <GreenPage refresh={d} cover={26} header={<TopTitle title="Earnings" sub="Track your earnings and withdraw easily" right={<Period text="This Week" onPress={() => nav.navigate('Analysis')} />} />}><Bar light /><Load from={d}>{() => <>
-    <Card pad={14} style={[x.top, x.g8]}>{stat('Today’s Earnings', rs(e.today), 'primary', <Change v={e.todayChange} than="vs yesterday" />, 'Item sales and delivery fees of today, after commission.', 0)}{stat('This Week', rs(e.week), 'text', <Change v={e.weekChange} than="vs last week" />, 'From Monday until now, after commission.', 1)}{stat('Pending Settlement', rs(e.balance), 'orangeDeep', <Txt v="tiny" c="text2">{t(e.nextIsToday ? 'Will be settled today, {at}' : 'Will be settled tomorrow, {at}', { at })}</Txt>, 'Money that Burpsly has not sent to you yet.', 2)}</Card>
-    <Card tone="tintSoft" pad={18} style={{ borderWidth: 1, borderColor: '#D5E8DC', gap: 10 }}><Pic name="walletCash" w={78} h={84} style={{ position: 'absolute', right: 44, top: 8 }} /><View style={x.g2}><View style={[x.row, x.g6]}><Txt v="bodyM">Available Balance</Txt><What title="Available Balance" body="This amount can be sent to your bank account or UPI now." /></View><Txt raw v="hero" c="primary">{rs(e.balance)}</Txt><Txt c="text2">You can withdraw this amount now</Txt></View><View style={[x.row, x.g10]}><Icon name="shield-check-outline" size={20} c="primary" /><View style={x.flex}><Txt v="smallM" c="primary">100% Secure Payments</Txt><Txt v="small" c="text2">Your money is safe with us</Txt></View><Btn small title="Withdraw Now" right="arrow-right" onPress={() => setOut(true)} /></View></Card>
-    <Card style={x.g12}><Txt v="sub">Settlement Information</Txt><View style={[x.top, x.g10]}><Tap label="Last Settlement" onPress={() => nav.navigate('Payouts')} style={[x.top, x.g10, x.flex]}><Round icon="bank" size={38} /><View style={[x.flex, x.g2]}><Txt v="small" c="text2">Last Settlement</Txt>{e.last ? <><Txt raw v="sub">{rs(e.last.amount)}</Txt><Txt raw v="tiny" c="text2">{dateTime(e.last.done_at ?? e.last.created_at)}</Txt><Tag c="primary" bg={color.tint} text={e.last.status === 'paid' ? t('Settled to {place}', { place: t(e.last.type === 'upi' ? 'UPI' : 'bank') }) : t('In progress')} /></> : <Txt v="small" c="text2">Nothing settled yet</Txt>}</View></Tap><View style={{ width: 1, alignSelf: 'stretch', backgroundColor: color.line }} /><View style={[x.top, x.g10, x.flex]}><Round icon="calendar-blank-outline" size={38} c="blue" bg="blueSoft" /><View style={[x.flex, x.g2]}><Txt v="small" c="text2">Next Settlement</Txt><Txt raw v="sub">{next}</Txt><Txt raw v="tiny" c="text2">{plainDay(e.nextDay, true)}</Txt><Tag c="blue" bg={color.blueSoft} text={t('Auto settlement')} /></View></View></View>
-      <Tap label="Daily Settlement" onPress={() => info('Daily Settlement', t('Every day at {at} your balance is sent to your default bank account or UPI. Nothing is sent when the balance is below the smallest amount.', { at }))} style={[x.row, x.g12, { backgroundColor: color.creamSoft, borderRadius: 8, padding: 10 }]}><Icon name="clock-outline" size={20} c="orangeDeep" /><View style={x.flex}><Txt v="smallM">Daily Settlement</Txt><Txt v="small" c="text2">{t('Earnings are settled every day at {at}', { at })}</Txt></View><Icon name="chevron-right" size={20} c="orangeDeep" /></Tap></Card>
-    <Head title="Recent Transactions" onPress={() => nav.navigate('Transactions')} /><TxCard list={e.transactions} />
-    <Card tone="tintSoft" pad={12} style={[x.row, x.g12]}><Round icon="headset" size={36} /><View style={x.flex}><Txt v="bodyM" c="primary">Need Help?</Txt><Txt v="small" c="text2">Contact our support team for any queries</Txt></View><Btn small kind="line" title="Contact Support" right="chevron-right" onPress={() => nav.navigate('Help')} /></Card>
+  /** When the money comes by itself: every day at the hour of the settlement, to the account of the owner. */
+  const later = () => { const at = `${e.settlementHour % 12 || 12} ${e.settlementHour < 12 ? 'AM' : 'PM'}`;
+    if (banks.data && !banks.data.length) return t('Add a bank account. Then your money comes by itself every day at {at}.', { at });
+    if (e.balance <= 0) return t('Money from new orders goes to your bank every day at {at}', { at });
+    const when = t(e.nextIsToday ? 'it goes to your bank today at {at}' : 'it goes to your bank tomorrow at {at}', { at });
+    return e.balance < e.minWithdrawal ? t('Withdraw from {min}. Or wait: {when}', { min: rs(e.minWithdrawal), when }) : t('Or wait: {when}', { when }); };
+  return <GreenPage refresh={d} cover={32} header={<TopTitle title="Earnings" />} style={{ paddingHorizontal: 14, paddingTop: 4 }}><Bar light /><Load from={d} page offline="Your money is safe. Please check the connection and try again." wait={<Waiting />}>{() => <>
+    <View style={{ backgroundColor: '#04693A', borderRadius: 18, borderWidth: 1, borderColor: '#2B8558', padding: 20 }}><Txt v="t15" c="white">You can withdraw</Txt><Amount v="t42" c="white">{e.balance < 0 ? `-${rs(-e.balance)}` : rs(e.balance)}</Amount>
+      <Btn tall kind="white" icon="bank-transfer-out" title="Withdraw Now" disabled={e.balance < e.minWithdrawal} style={{ marginTop: 10 }} onPress={() => setOut(true)} />
+      <View style={[x.top, x.g4, { marginTop: 10 }]}><Icon name="clock-outline" size={16} c="white" style={{ marginTop: 1 }} /><Txt raw v="t13" c="white" style={x.flex}>{later()}</Txt></View></View>
+    {e.week7 ? <Week w={e.week7} /> : null}
+    <Head title="Where the money went" onPress={() => nav.navigate('Transactions')} /><TxCard list={e.recent ?? e.transactions} />
     <Withdraw open={out} onClose={() => setOut(false)} base={base!} balance={e.balance} min={e.minWithdrawal} onDone={d.reload} /></>}</Load></GreenPage>;
 }
-const Tag = ({ c, bg, text }: { c: any; bg: string; text: string }) => <View style={{ backgroundColor: bg, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' }}><Txt raw v="tiny" c={c}>{text}</Txt></View>;
-const Head = ({ title, onPress }: { title: string; onPress: () => void }) => <View style={[x.between, { paddingHorizontal: 6 }]}><Txt v="sub">{title}</Txt><LinkText icon={null} title="View All" onPress={onPress} /></View>;
 function Withdraw({ open, onClose, base, balance, min, onDone }: { open: boolean; onClose: () => void; base: string; balance: number; min: number; onDone: () => void }) {
   const banks = useData<any[]>('/bank-accounts'), [amount, setAmount] = useState(''), [bank, setBank] = useState<number | null>(null), { busy, run } = useAction();
   const id = bank ?? banks.data?.[0]?.id, value = amount ? paise(amount) : balance;

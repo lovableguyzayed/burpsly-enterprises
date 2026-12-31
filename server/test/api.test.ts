@@ -994,3 +994,26 @@ test('a restaurant that is out of an order sees neither the phone of the custome
   const other = await ok(ownerB('GET', `/partner/${B}/orders/${b.id}`)); assert.ok(other.customer.phone, 'the other restaurant still cooks'); assert.ok(other.rider.phone);
   await ok(ownerB('POST', `/partner/${B}/orders/${b.id}/reject`, { reason: 'Too busy' }));
 });
+
+test('the earnings page of a restaurant: the last seven days and one line per order', async () => {
+  const before = await ok(ownerA('GET', `/partner/${A}/earnings`));
+  assert.equal(before.week7.days.length, 7); assert.equal(before.week7.total, before.week7.days.reduce((n: number, d: any) => n + d.amount, 0));
+  const { today } = await one(`select to_char(current_date, 'YYYY-MM-DD') today`); assert.equal(before.week7.days[6].day, today);
+  const id = await place(cod, [[itemA, 1]]), p = await partOf(id, A);
+  await ok(ownerA('POST', `/partner/${A}/orders/${p.id}/reject`, { reason: 'Test' }));
+  // Booked by hand: today, six days ago, seven days ago (the week before), and a day that is too old
+  const book = (days: number, kind: string, amount: number, part: number | null) => pool.query(`insert into ledger (restaurant_id, order_id, part_id, kind, amount, note, created_at) values ($1, $2, $3, $4, $5, $6, now() - $7::int * interval '1 day')`, [A, part ? id : null, part, kind, amount, part ? `Order #${p.no}` : 'Bonus', days]);
+  await book(20, 'bonus', 900, null); await book(7, 'bonus', 5000, null); await book(6, 'bonus', 300, null);
+  await book(0, 'order_earning', 20000, p.id); await book(0, 'delivery_fee', 1500, p.id); await book(0, 'commission', -2000, p.id);
+  const e = await ok(ownerA('GET', `/partner/${A}/earnings`));
+  assert.equal(e.week7.total - before.week7.total, 19800); assert.equal(e.week7.days[6].amount - before.week7.days[6].amount, 19500); assert.equal(e.week7.days[0].amount - before.week7.days[0].amount, 300);
+  assert.ok(e.week7.change != null);
+  assert.deepEqual([e.recent[0].kind, e.recent[0].amount, e.recent[0].no, e.recent[0].part_id], ['order', 19500, p.no, p.id]);
+  assert.equal(e.recent.filter((r: any) => r.part_id === p.id).length, 1, 'one line per order'); assert.deepEqual(e.recent.map((r: any) => +new Date(r.created_at)), e.recent.map((r: any) => +new Date(r.created_at)).sort((a: number, b: number) => b - a)); assert.equal(e.transactions.length, 5, 'the field of older apps stays');
+  // The list of all transactions goes by time, also over its pages
+  await pool.query(`insert into ledger (restaurant_id, kind, amount, note, created_at) select $1, 'bonus', 100, 'Bonus', now() - n * interval '1 day' from generate_series(1, 90) n`, [A]);
+  const seen: any[] = []; for (let next: any = ''; next !== null;) { const r = await ok(ownerA('GET', `/partner/${A}/transactions?before=${next}`)); seen.push(...r.rows); next = r.next; }
+  const { n } = await one('select count(*)::int n from ledger where restaurant_id = $1', [A]); assert.equal(seen.length, n); assert.equal(new Set(seen.map((r) => r.id)).size, n, 'nothing twice');
+  assert.deepEqual(seen.map((r) => +new Date(r.created_at)), seen.map((r) => +new Date(r.created_at)).sort((a, b) => b - a));
+  await pool.query(`delete from ledger where restaurant_id = $1 and (part_id = $2 or kind = 'bonus')`, [A, p.id]);
+});
