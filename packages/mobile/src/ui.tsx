@@ -45,17 +45,17 @@ export const Tap = ({ onPress, children, style, label, disabled, role = 'button'
   <Pressable onPress={onPress} disabled={disabled || !onPress} hitSlop={8} accessibilityRole={role} accessibilityLabel={label ? t(label) : undefined} accessibilityState={{ disabled, selected, checked }} style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}>{children}</Pressable>
 );
 
-type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'bright' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; /** 48 high with 16 px text, as in the approved designs. */ tall?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
-export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled, small, big, tall, style, children }: BtnProps) {
+type BtnProps = { title: string; onPress?: () => void; kind?: 'fill' | 'bright' | 'line' | 'soft' | 'danger' | 'dangerLine' | 'orangeLine' | 'white' | 'grey' | 'plain'; icon?: IconName; right?: IconName; busy?: boolean; disabled?: boolean; small?: boolean; big?: boolean; /** 48 high with 16 px text, as in the approved designs. */ tall?: boolean; /** 44 high with 15 px text, for a button inside a card. */ mid?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode };
+export function Btn({ title, onPress, kind = 'fill', icon, right, busy, disabled, small, big, tall, mid, style, children }: BtnProps) {
   const look: Record<string, [string, Color, string]> = {
     fill: [color.cta, 'white', color.cta], bright: [color.action, 'white', color.action], line: [color.white, 'primary', '#9CC7B0'], soft: [color.tint, 'primary', color.tint], danger: [color.error, 'white', color.error], dangerLine: [color.white, 'error', '#F2B8B5'],
     orangeLine: [color.white, 'orangeDeep', '#F0641E'], white: [color.white, 'primary', color.border], grey: [color.white, 'text', color.border], plain: ['transparent', 'primary', 'transparent'],
   };
   const [bg, fg, line] = look[kind];
   return (
-    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 52 : tall ? 48 : 46, paddingHorizontal: small ? 12 : tall ? 18 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
+    <Tap onPress={busy ? undefined : onPress} disabled={disabled || busy} label={title} style={[x.row, x.center, { gap: 8, minHeight: small ? 36 : big ? 52 : tall ? 48 : mid ? 44 : 46, paddingHorizontal: small ? 12 : tall ? 18 : mid ? 13 : 16, paddingVertical: 6, borderRadius: small ? radius.sm : 10, backgroundColor: bg, borderWidth: 1, borderColor: line, opacity: disabled ? 0.5 : 1 }, style]}>
       {busy ? <ActivityIndicator size="small" color={color[fg]} /> : icon ? <Icon name={icon} size={small ? 16 : 20} c={fg} /> : null}
-      <Txt v={small ? 'smallB' : big ? 'bigB' : tall ? 't16S' : 'sub'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
+      <Txt v={small ? 'smallB' : big ? 'bigB' : tall ? 't16S' : mid ? 't15S' : 'sub'} c={fg} style={[x.textC, { flexShrink: 1 }]}>{title}</Txt>
       {children}
       {right ? <Icon name={right} size={small ? 16 : 20} c={fg} /> : null}
     </Tap>

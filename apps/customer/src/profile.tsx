@@ -55,7 +55,7 @@ export function Favorites() {
   const d = useData('/favorites');
   return <Screen header={<Header title="Favorites" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Load from={d}>{() => !d.data.restaurants.length && !d.data.items.length ? <Empty icon="heart-outline" title="No favorites yet" body="Tap the heart on a restaurant or dish to save it here." /> : <>
     {d.data.items.length ? <><Txt v="sub">Dishes</Txt><Card style={{ paddingVertical: 2 }}>{d.data.items.map((i: any, n: number) => <Tap key={i.id} label={i.name} onPress={() => nav.navigate('Item', { id: i.id })} style={[x.row, x.g12, { paddingVertical: 10 }, n < d.data.items.length - 1 && x.bb]}><Photo src={i.photo} w={48} /><View style={x.flex}><View style={[x.row, x.g6]}><Veg veg={i.is_veg} size={12} /><Txt raw v="bodyM">{i.name}</Txt></View><Txt raw v="small" c="text2">{i.active ? i.restaurant_name : t('Not available')}</Txt></View><Txt raw v="bodyB" c="primary">{rs(i.price)}</Txt></Tap>)}</Card></> : null}
-    {d.data.restaurants.length ? <><Txt v="sub">Restaurants</Txt>{d.data.restaurants.map((r: any) => <RestaurantCard key={r.id} r={r} wide />)}</> : null}</>}</Load></Screen>;
+    {d.data.restaurants.length ? <><Txt v="sub">Restaurants</Txt>{d.data.restaurants.map((r: any) => <RestaurantCard key={r.id} r={r} />)}</> : null}</>}</Load></Screen>;
 }
 export function RecentSearches() {
   const d = useData<string[]>('/searches'), { run } = useAction();

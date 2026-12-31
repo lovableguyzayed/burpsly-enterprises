@@ -149,17 +149,17 @@ Points | पॉइंट
 Search | खोजें
 Search for “Pizza”, “Biryani”, “Burger”... | “पिज़्ज़ा”, “बिरयानी”, “बर्गर” खोजें...
 Filter | फ़िल्टर
-Offers for you | आपके लिए ऑफ़र
-View all offers | सभी ऑफ़र देखें
-Your recent orders | आपके पिछले ऑर्डर
-View all orders | सभी ऑर्डर देखें
+Order again | फिर से ऑर्डर करें
+Search food or restaurant | खाना या रेस्टोरेंट खोजें
 Orders | ऑर्डर
 Delivered on {date} | {date} को पहुँचा
 Reorder | फिर ऑर्डर करें
-Popular restaurants near you | आपके पास के लोकप्रिय रेस्टोरेंट
+Popular near you | आपके पास लोकप्रिय
+{amount} delivery | {amount} डिलीवरी
 View all | सभी देखें
-No restaurants here yet | यहाँ अभी कोई रेस्टोरेंट नहीं है
-No restaurant delivers to this address. Try another address. | इस पते पर कोई रेस्टोरेंट डिलीवरी नहीं करता। दूसरा पता चुनें।
+No restaurant delivers here yet | यहाँ अभी कोई रेस्टोरेंट डिलीवरी नहीं करता
+Try another address. New restaurants join every week. | दूसरा पता आज़माएँ। हर हफ़्ते नए रेस्टोरेंट जुड़ते हैं।
+GreenPoints: {n} | GreenPoints: {n}
 Addresses | पते
 Show restaurants | रेस्टोरेंट देखें
 Sort by | क्रम
@@ -267,7 +267,7 @@ Rate Your Order | ऑर्डर को रेटिंग दें
 You have already rated this order | आप इस ऑर्डर को रेटिंग दे चुके हैं
 You can rate an order after it is delivered | डिलीवरी के बाद रेटिंग दे सकते हैं
 Order Delivered! | ऑर्डर पहुँच गया!
-We hope you enjoyed your food. Please rate your experience. | उम्मीद है खाना पसंद आया। कृपया रेटिंग दें।
+We hope you enjoyed your food.\\nPlease rate your experience. | उम्मीद है खाना पसंद आया।\\nकृपया रेटिंग दें।
 Overall Experience | पूरा अनुभव
 How was your overall experience? | आपका अनुभव कैसा रहा?
 Rate your items | आइटम को रेटिंग दें
@@ -460,5 +460,4 @@ From {name} | {name} से
 Share | शेयर करें
 {item} from {name} on Burpsly: {price} | Burpsly पर {name} का {item}: {price}
 Recommended | हमारी सलाह
-Customizable | पसंद से बनाएँ
 `;
