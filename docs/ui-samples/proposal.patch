@@ -1,0 +1,353 @@
+diff --git a/apps/admin/src/style.css b/apps/admin/src/style.css
+index f076df0..1413942 100644
+--- a/apps/admin/src/style.css
++++ b/apps/admin/src/style.css
+@@ -58,7 +58,9 @@ main { padding: 18px 20px 14px; min-width: 0; display: flex; flex-direction: col
+ @media (max-width: 1440px), (max-height: 900px) { .login { zoom: .74; min-height: 135.200vh; } }
+ @media (max-width: 1100px) { .login { zoom: .8; display: block; min-height: 125vh; } .login section { background: none; min-height: 0; padding: 30px 24px 0; text-align: center; } .login section p { display: none; } .login-logo { margin: 0 auto; width: 150px; } .login h1 { font-size: 32px; margin-top: 18px; } .login form { margin: 24px auto; max-width: 600px; width: calc(100% - 32px); min-height: 0; padding: 36px 24px; } }
+ @media (max-width: 1250px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-a, .grid-b { grid-template-columns: minmax(0, 1fr); } .grid5 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } }
+-@media (max-width: 860px) { .shell { grid-template-columns: minmax(0, 1fr); } aside { position: fixed; z-index: 30; width: 250px; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; } aside.open { transform: none; visibility: visible; } .side-shade { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 25; } .burger { display: grid; place-items: center; position: absolute; left: 10px; top: 14px; width: 40px; height: 40px; z-index: 5; } main { padding: 14px 12px; } .top { padding-left: 44px; gap: 8px; } .top .title { min-width: 60%; } .top > .account, .fullscreen { display: none; } .top .bell { order: 1; } .pick { order: 2; flex: 1; min-width: 150px !important; margin-left: 0; } }
+-@media (max-width: 560px) { .two, .three { grid-template-columns: minmax(0, 1fr); } .grid4 { gap: 10px; } .kpi { flex-direction: column; gap: 8px; padding: 14px; } .kpi .spark { position: absolute; right: 10px; top: 14px; } .kpi strong { font-size: 19px; } .cities { flex-direction: column; } .cities ul { width: 100%; } .live button { grid-template-columns: 12px 1fr auto; padding: 8px 0; } .live button > span:nth-child(3), .live button > span:nth-child(4) { display: none; } .live button > span:last-child { grid-column: 2 / -1; } .card { padding: 14px; }
++@media (max-width: 1100px) { th, td { padding-left: 9px; padding-right: 9px; } }
++@media (max-width: 960px) { .shell { grid-template-columns: minmax(0, 1fr); } aside { position: fixed; z-index: 30; width: 250px; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; } aside.open { transform: none; visibility: visible; } .side-shade { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 25; } .burger { display: grid; place-items: center; position: absolute; left: 10px; top: 14px; width: 40px; height: 40px; z-index: 5; } main { padding: 14px 12px; } .top { padding-left: 44px; gap: 8px; } .top .title { min-width: 60%; } .top > .account, .fullscreen { display: none; } .top .bell { order: 1; } .pick { order: 2; flex: 1; min-width: 150px !important; margin-left: 0; } }
++@media (max-width: 560px) { .two, .three { grid-template-columns: minmax(0, 1fr); } .grid4 { gap: 10px; } .kpi { flex-direction: column; gap: 8px; padding: 14px; } .kpi .spark { position: absolute; right: 10px; top: 14px; } .kpi strong { font-size: 19px; } .cities { flex-direction: column; } .cities ul { width: 100%; } .live button { grid-template-columns: 12px 1fr auto; padding: 8px 0; } .live button > span:nth-child(3), .live button > span:nth-child(4) { display: none; } .live button > span:last-child { grid-column: 2 / -1; } .card { padding: 14px; } }
++@media (max-width: 700px) {
+   .table table, .table tbody, .table tr, .table td { display: block; } .table thead { display: none; } .table tr { padding: 10px 14px; border-top: 1px solid var(--line); } .table td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: 14px; text-align: right; } .table td::before { content: attr(data-h); color: var(--muted); font-size: 12.500px; } .table td:first-child { text-align: left; } .table td:first-child::before { display: none; } .clip { max-width: 200px; } }
+ @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+diff --git a/apps/customer/src/home.tsx b/apps/customer/src/home.tsx
+index 30eff32..8774d97 100644
+--- a/apps/customer/src/home.tsx
++++ b/apps/customer/src/home.tsx
+@@ -3,7 +3,7 @@ import { useRoute } from '@react-navigation/native';
+ import React, { useEffect, useRef, useState } from 'react';
+ import { ScrollView, useWindowDimensions, View } from 'react-native';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+-import { choice, nearQuery, needLogin, reorder } from './parts';
++import { choice, nearQuery, needLogin, reorder, WithCart } from './parts';
+ 
+ // ---------- offers ----------
+ export const offerLines = (c: any) => ({
+@@ -34,7 +34,7 @@ const OfferCard = ({ c, wide }: { c: any; wide?: boolean }) => { const l = offer
+ 
+ export function OffersTab() {
+   const { address } = choice.use(), d = useData<any[]>(`/offers?near=1&${nearQuery(address)}`);
+-  return <Screen safeBottom={false} header={<Header title="Offers" back={false} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => d.data!.length ? <><Txt c="text2">Tap an offer to copy its code. Then paste it in your cart.</Txt>{d.data!.map((c) => <OfferCard key={c.id} c={c} wide />)}</> : <Empty icon="tag-outline" title="No offers right now" body="Please look again later." />}</Load></Screen>;
++  return <WithCart tab><Screen safeBottom={false} header={<Header title="Offers" back={false} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => d.data!.length ? <><Txt c="text2">Tap an offer to copy its code. Then paste it in your cart.</Txt>{d.data!.map((c) => <OfferCard key={c.id} c={c} wide />)}</> : <Empty icon="tag-outline" title="No offers right now" body="Please look again later." />}</Load></Screen></WithCart>;
+ }
+ 
+ // ---------- restaurants ----------
+@@ -50,7 +50,7 @@ export function HomeTab() {
+   const [filter, setFilter] = useState(false);
+   const { busy, run } = useAction();
+   useEffect(() => { if (d.data) unread.set(d.data.unread); }, [d.data]);
+-  return <Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ paddingTop: top + 14, gap: 14 }}><Bar />
++  return <WithCart tab><Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ paddingTop: top + 14, gap: 14 }}><Bar />
+     <View style={x.between}><View style={x.flex}><Txt c="text2">{user?.name ? t('Hi {name}! 👋', { name: user.name.split(' ')[0] }) : 'Hi! 👋'}</Txt><Txt v="title">{t('What would you\nlike to eat today?')}</Txt></View>
+       <View style={[x.row, x.g12]}>{token ? <><Bell /><Tap label="GreenPoints" onPress={() => nav.navigate('Points')} style={[x.row, x.g8, { backgroundColor: color.tint, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 }]}><Seal size={26} /><View style={x.center}><Txt raw v="bodyB" c="primary">{String(d.data?.user?.points ?? user?.points ?? 0)}</Txt><Txt v="tiny" c="primary">GreenPoints</Txt></View></Tap></> : <Btn small title="Sign in" onPress={() => nav.navigate('Login')} />}</View></View>
+     <View style={[x.row, x.g8]}><Tap label="Search" onPress={() => openTab('Search', { focus: Date.now() })} style={[x.row, x.g10, x.flex, { borderWidth: 1, borderColor: color.border, borderRadius: 9, paddingHorizontal: 12, minHeight: 42, backgroundColor: '#fff' }]}><Icon name="magnify" size={20} c="text2" /><Txt c="text2" n={1} style={x.flex}>Search for “Pizza”, “Biryani”, “Burger”...</Txt></Tap><Tap label="Filter" onPress={() => setFilter(true)} style={[x.center, { width: 42, height: 42, borderWidth: 1, borderColor: color.border, borderRadius: 9, backgroundColor: '#fff' }]}><Icon name="tune-variant" size={20} /></Tap></View>
+@@ -63,7 +63,7 @@ export function HomeTab() {
+       {h.restaurants.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -PAD }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 14 }}>{h.restaurants.map((r: any) => <RestaurantCard key={r.id} r={r} />)}</ScrollView> : <Empty icon="store-outline" title="No restaurants here yet" body="No restaurant delivers to this address. Try another address." action="Change address" onAction={() => { if (needLogin()) nav.navigate('Addresses'); }} />}
+     </>; }}</Load>
+     <Filter open={filter} onClose={() => setFilter(false)} value={{}} onApply={(f) => nav.navigate('Browse', { filter: f })} />
+-  </Screen>;
++  </Screen></WithCart>;
+ }
+ 
+ // ---------- search and filter ----------
+@@ -91,7 +91,7 @@ const FilterBtn = ({ f, onPress }: { f: F; onPress: () => void }) => { const n =
+ export function Browse() {
+   const p = useRoute<any>().params ?? {};
+   const [f, setF] = useState<F>(p.filter ?? {}), [open, setOpen] = useState(false);
+-  return <Screen header={<Header title={p.category || 'All restaurants'} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar /><Results category={p.category} filter={f} /><Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} /></Screen>;
++  return <WithCart><Screen header={<Header title={p.category || 'All restaurants'} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar /><Results category={p.category} filter={f} /><Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} /></Screen></WithCart>;
+ }
+ export function SearchTab() {
+   const p = useRoute<any>().params ?? {}, { token } = session.use();
+@@ -100,11 +100,11 @@ export function SearchTab() {
+   useEffect(() => { if (p.term) setQ(p.term); }, [p.term, p.at]);
+   const recent = useData<string[]>(token ? '/searches' : null);
+   const active = Boolean(term) || Object.values(f).some(Boolean);
+-  return <Screen safeBottom={false} header={<Header title="Search" back={false} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar />
++  return <WithCart tab><Screen safeBottom={false} header={<Header title="Search" back={false} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar />
+     <SearchBox value={q} onChange={setQ} placeholder="Search for “Pizza”, “Biryani”, “Burger”..." />
+     {active ? <Results q={term} filter={f} /> : <>
+       {recent.data?.length ? <><SectionHead title="Recent Searches" action="Clear" onAction={() => del('/searches').then(recent.reload, (e) => toast(e.message, 'error'))} /><View style={[x.row, x.wrap, x.g8]}>{recent.data.map((s) => <Pill key={s} text={s} onPress={() => setQ(s)} />)}</View></> : null}
+       <Txt v="sub">Popular categories</Txt><View style={[x.row, x.wrap, x.g8]}>{CATS.map(([k, art, l]) => <Card key={k} pad={10} onPress={() => nav.navigate('Browse', { category: k })} style={[x.row, x.g8]}><Pic name={art} w={28} h={28} /><Txt v="bodyM">{l}</Txt></Card>)}</View></>}
+     <Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} />
+-  </Screen>;
++  </Screen></WithCart>;
+ }
+diff --git a/apps/customer/src/orders.tsx b/apps/customer/src/orders.tsx
+index ac52f94..6463325 100644
+--- a/apps/customer/src/orders.tsx
++++ b/apps/customer/src/orders.tsx
+@@ -18,7 +18,7 @@ function OrderCard({ o }: { o: any }) {
+   const { busy, run } = useAction(), open = isOpen(o), parts = liveParts(o).length ? liveParts(o) : o.parts, n = parts.reduce((s: number, p: any) => s + count(p), 0);
+   const details = () => nav.navigate('OrderDetails', { id: o.id });
+   const pending = o.status === 'payment_pending';
+-  return <Card pad={0} onPress={details}><View style={[x.between, x.g8, { padding: 13, alignItems: 'flex-start' }]}><View style={x.flex}><Txt v="bodyM">{t('Order ID: #{no}', { no: o.customerNo })}</Txt><Txt raw v="small" c="text2">{dateTime(o.createdAt)}</Txt></View><View style={x.end}><LinkText title={STATUS[o.status]} v="bodyM" c={o.status === 'cancelled' ? 'text2' : pending ? 'warning' : 'primary'} onPress={details} />
++  return <Card pad={0} onPress={details}><View style={[x.between, x.g8, { padding: 13, alignItems: 'flex-start' }]}><View style={x.flex}><Txt v="bodyM">{t('Order ID: #{no}', { no: o.customerNo })}</Txt><Txt raw v="small" c="text2">{dateTime(o.createdAt, false)}</Txt></View><View style={x.end}><LinkText title={STATUS[o.status]} v="bodyM" c={o.status === 'cancelled' ? 'text2' : pending ? 'warning' : 'primary'} onPress={details} />
+     <Txt v="small" c="text2">{o.status === 'delivered' ? t('Delivered on {date}', { date: dateTime(o.times.delivered, false) }) : o.status === 'cancelled' ? t('Cancelled on {date}', { date: dateTime(o.times.cancelled, false) }) : pending ? t('Not paid yet') : <>{t('Delivery in')} <Txt raw v="small" c="primary">{mins(o.eta)}</Txt></>}</Txt></View></View>
+     {open ? <><View style={[x.row, x.g12, { backgroundColor: color.tintSoft, padding: 10, paddingHorizontal: 13 }]}><Round icon={pending ? 'credit-card-clock-outline' : 'moped'} size={32} bg="white" /><View style={x.flex}><Txt v="small">{pending ? 'Waiting for payment' : o.rider ? t(o.status === 'out_for_delivery' ? '{name} is on the way to deliver your order' : '{name} is your delivery partner', { name: o.rider.name }) : HEADLINE[o.status]}</Txt>{pending ? null : <Txt v="small" c="primary">Live tracking available</Txt>}</View><Btn small kind="white" title={pending ? 'Pay now' : 'Track Order'} onPress={() => nav.navigate(pending ? 'PayWait' : 'Track', { id: o.id })} style={{ borderColor: '#fff' }} /></View>
+       <View style={{ paddingHorizontal: 13, paddingTop: 12 }}><View style={x.between}><Txt v="bodyM">{restaurantsText(parts.length)}  •  {itemsText(n)}</Txt><LinkText title="Bill Details" onPress={details} /></View>{parts.map((p: any, i: number) => <View key={p.id} style={[x.row, x.g12, { paddingVertical: 10 }, x.bb]}><Photo src={p.restaurant.logo} name={p.restaurant.name} w={42} /><View style={x.flex}><Txt raw v="bodyM">{p.restaurant.name}</Txt><Txt v="small" c="text2">{itemsText(count(p))}  •  {rs(p.itemTotal)}</Txt><Txt raw v="tiny" c="text2" n={1}>{p.items.map((y: any) => `${y.name} x${y.qty}`).join(', ')}</Txt></View><Photo src={p.items[0]?.photo} w={50} /></View>)}</View>
+diff --git a/apps/customer/src/parts.tsx b/apps/customer/src/parts.tsx
+index 4047041..2b0f818 100644
+--- a/apps/customer/src/parts.tsx
++++ b/apps/customer/src/parts.tsx
+@@ -1,6 +1,7 @@
+ import { backTo, Badge, Btn, cache, call, Card, color, createStore, dateTime, del, Icon, info, items as itemsText, Line, mins, nav, Note, openTab, Pair, patch, Photo, Pic, post, Round, rs, Seal, session, share, t, Tap, time, toast, Txt, useData, x, type Color, type IconName } from '@burpsly/mobile';
+ import React from 'react';
+ import { useWindowDimensions, View } from 'react-native';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ 
+ /** Address and payment method chosen for this order. Empty means the default ones. */
+ export const choice = createStore<{ address: any | null; methodId: number | null }>({ address: null, methodId: null });
+@@ -47,7 +48,7 @@ export function Timeline({ order }: { order: any }) {
+     <View key={k} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
+       {i > 0 ? <View style={{ position: 'absolute', top: 14, left: '-28%', width: '56%', borderTopWidth: 1.6, borderStyle: 'dashed', borderColor: done ? color.success : '#D3D9DC' }} /> : null}
+       <Round size={29} icon={i < at || (i === 0 && done) ? 'check-bold' : icon} iconSize={16} c={done ? 'white' : 'text2'} bg={done ? 'bright' : 'grey'} />
+-      <Txt v={i === at ? 'tiny' : 'tiny'} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 9.5 }}>{time(order.times[k])}</Txt> : null}
++      <Txt v={i === at ? 'tiny' : 'tiny'} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 11 }}>{time(order.times[k])}</Txt> : null}
+     </View>); })}</View>;
+ }
+ 
+@@ -102,3 +103,12 @@ export const TABS = [
+   { name: 'Offers', label: 'Offers', icon: 'tag-outline', activeIcon: 'tag' },
+   { name: 'Profile', label: 'Profile', icon: 'account-outline', activeIcon: 'account' },
+ ];
++
++/** The cart in one line, one tap away. */
++export const CartBar = ({ cart }: { cart: any }) => !cart?.count ? null : <Tap label="View Cart" onPress={() => backTo('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
++  <View style={[x.center, { minWidth: 22, height: 22, borderRadius: 4, backgroundColor: '#fff', paddingHorizontal: 4 }]}><Txt raw v="smallB" c="primary">{String(cart.count)}</Txt></View><Txt v="bodyM" c="white" style={x.flex}>{t(cart.count === 1 ? '{n} Item added' : '{n} Items added', { n: cart.count })}  |  {rs(cart.bill.itemTotal)}</Txt><View style={{ width: 1, height: 20, backgroundColor: 'rgba(255,255,255,0.5)' }} /><Txt v="bodyM" c="white" style={{ marginLeft: 10 }}>View Cart</Txt><Icon name="arrow-right" size={19} c="white" /></Tap>;
++/** Pages where food is looked for keep the cart in sight, so a dish of a second restaurant can be added. tab: the tab bar follows below. */
++export function WithCart({ children, tab }: { children: React.ReactNode; tab?: boolean }) {
++  const { data } = useCart(), { bottom } = useSafeAreaInsets();
++  return <View style={x.page}>{children}{data?.count ? <View style={[x.limit, { paddingHorizontal: 12, paddingTop: 8, paddingBottom: tab ? 8 : Math.max(bottom, 12) }]}><CartBar cart={data} /></View> : null}</View>;
++}
+diff --git a/apps/customer/src/restaurant.tsx b/apps/customer/src/restaurant.tsx
+index d844c5b..c30ea28 100644
+--- a/apps/customer/src/restaurant.tsx
++++ b/apps/customer/src/restaurant.tsx
+@@ -3,18 +3,13 @@ import { useRoute } from '@react-navigation/native';
+ import React, { useState } from 'react';
+ import { ScrollView, useWindowDimensions, View } from 'react-native';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+-import { cartApi, choice, nearQuery, needLogin, useCart } from './parts';
++import { CartBar, cartApi, choice, nearQuery, needLogin, useCart } from './parts';
+ 
+ const FloatBtn = ({ icon, onPress, label, on }: { icon: string; onPress: () => void; label: string; on?: boolean }) => <Tap onPress={onPress} label={label} selected={on} style={[x.center, { width: 38, height: 38, borderRadius: 19, backgroundColor: '#fff' }]}><Icon name={icon} size={23} c={on ? 'error' : 'text'} /></Tap>;
+ const back = () => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs'));
+ export const shortCount = (n: number) => (n >= 1000 ? `${Math.floor(n / 100) / 10}K` : String(n));
+ 
+-function CartBar({ cart }: { cart: any }) {
+-  const { bottom } = useSafeAreaInsets();
+-  if (!cart?.count) return null;
+-  return <View style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><Tap label="View Cart" onPress={() => backTo('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
+-    <View style={[x.center, { minWidth: 22, height: 22, borderRadius: 4, backgroundColor: '#fff', paddingHorizontal: 4 }]}><Txt raw v="smallB" c="primary">{String(cart.count)}</Txt></View><Txt v="bodyM" c="white" style={x.flex}>{t(cart.count === 1 ? '{n} Item added' : '{n} Items added', { n: cart.count })}  |  {rs(cart.bill.itemTotal)}</Txt><View style={{ width: 1, height: 20, backgroundColor: 'rgba(255,255,255,0.5)' }} /><Txt v="bodyM" c="white" style={{ marginLeft: 10 }}>View Cart</Txt><Icon name="arrow-right" size={19} c="white" /></Tap></View>;
+-}
++const CartBelow = ({ cart }: { cart: any }) => { const { bottom } = useSafeAreaInsets(); return <View pointerEvents="box-none" style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><CartBar cart={cart} /></View>; };
+ 
+ export function Restaurant() {
+   const { id } = useRoute<any>().params, c = choice.use(), { top } = useSafeAreaInsets(), { width } = useWindowDimensions();
+@@ -38,7 +33,7 @@ export function Restaurant() {
+           {r.categories.map((k: any) => { const l = list.filter((i: any) => i.category_id === k.id); return l.length ? <View key={k.id}><Txt v="bodyB">{k.name}</Txt>{l.map((i: any, n: number) => row(i, n === l.length - 1))}</View> : null; })}
+           {best.length ? <View><Txt v="bodyB">Bestsellers</Txt>{best.map((i: any, n: number) => row(i, n === best.length - 1))}</View> : null}{!list.length ? <Empty icon="silverware" title="No items to show" /> : null}</> : tab === 'reviews' ? <Reviews id={r.id} /> : <Info r={r} />}
+       </View></View></ScrollView>
+-    <View pointerEvents="box-none" style={[x.abs, x.between, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><FloatBtn icon={r.favorite ? 'heart' : 'heart-outline'} on={r.favorite} label="Favorite" onPress={like} /></View><CartBar cart={cart.data} /></>; }}</Load>
++    <View pointerEvents="box-none" style={[x.abs, x.between, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><FloatBtn icon={r.favorite ? 'heart' : 'heart-outline'} on={r.favorite} label="Favorite" onPress={like} /></View><CartBelow cart={cart.data} /></>; }}</Load>
+     {!r ? <View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View> : null}</View>;
+ }
+ function Reviews({ id }: { id: number }) {
+diff --git a/apps/restaurant/src/auth.tsx b/apps/restaurant/src/auth.tsx
+index 9bf2915..79b64e3 100644
+--- a/apps/restaurant/src/auth.tsx
++++ b/apps/restaurant/src/auth.tsx
+@@ -23,10 +23,10 @@ export function VerifyOtp() {
+   const { phone, channel } = useRoute<any>().params, { width } = useWindowDimensions(), { top } = useSafeAreaInsets(), w = Math.min(width, 460);
+   const [code, setCode] = useState('');
+   const o = useOtpLogin(phone, channel);
+-  const change = (c: string) => { setCode(c); o.clear(); if (c.length === 4) o.verify(c, async (r) => { await saveSession(r.token, r.user); enter(r.isNew); }); };
++  const change = (c: string) => { setCode(c); o.clear(); if (c.length === 6) o.verify(c, async (r) => { await saveSession(r.token, r.user); enter(r.isNew); }); };
+   return <Screen bg="white" style={{ paddingTop: top + 12, gap: 14, flexGrow: 1 }}><Bar /><View style={{ alignSelf: 'flex-start' }}><BackBtn /></View>
+-    <View style={[x.center, x.g8, x.mt12]}><Txt v="h1">Verify OTP</Txt><Txt v="big" c="text2">{channel === 'whatsapp' ? 'Enter the 4 digit code sent on WhatsApp to' : 'Enter the 4 digit code sent to'}</Txt><Txt raw v="bigB" c="primary">{`+91 ${phoneText(phone)}`}</Txt></View>
+-    <View style={{ paddingHorizontal: 34, paddingVertical: 14 }}><Otp length={4} value={code} onChange={change} error={Boolean(o.error)} /></View>{o.error ? <Txt c="error" style={x.textC}>{o.error}</Txt> : null}
++    <View style={[x.center, x.g8, x.mt12]}><Txt v="h1">Verify OTP</Txt><Txt v="big" c="text2">{channel === 'whatsapp' ? 'Enter the 6 digit code sent on WhatsApp to' : 'Enter the 6 digit code sent to'}</Txt><Txt raw v="bigB" c="primary">{`+91 ${phoneText(phone)}`}</Txt></View>
++    <View style={{ paddingHorizontal: 22, paddingVertical: 14 }}><Otp length={6} value={code} onChange={change} error={Boolean(o.error)} /></View>{o.error ? <Txt c="error" style={x.textC}>{o.error}</Txt> : null}
+     <View style={[x.row, x.center, x.g4]}>{o.busy === 'verify' ? <Txt c="text2">Checking…</Txt> : o.left ? <><Txt v="big" c="text2">Resend OTP in</Txt><Txt raw v="bigB" c="bright">{o.clock}</Txt></> : <Tap label="Resend OTP" onPress={() => { setCode(''); o.resend(); }}><Txt v="bigB" c="primary">Resend OTP</Txt></Tap>}</View>
+     <View style={[x.center, { flexGrow: 1 }]}><Pic name="shopOtp" w={w - 10} h={(w - 10) * 0.955} /></View></Screen>;
+ }
+diff --git a/apps/restaurant/src/earnings.tsx b/apps/restaurant/src/earnings.tsx
+index ad5863e..af348d2 100644
+--- a/apps/restaurant/src/earnings.tsx
++++ b/apps/restaurant/src/earnings.tsx
+@@ -54,7 +54,7 @@ export function Analysis() {
+     <Card tone="tintSoft" pad={12} onPress={() => nav.navigate('Insights')} style={[x.row, x.g12]}><Icon name="wallet" size={24} c="primary" /><View style={x.flex}><Txt v="bodyM" c="primary">{better ? 'Keep it up! 🎉' : 'You can do more'}</Txt><Txt v="small" c="text2">{a.change == null ? 'There is no earlier period to compare with.' : t(better ? 'You earned {n}% more than the period before.' : 'You earned {n}% less than the period before. An offer can help.', { n: Math.abs(a.change) })}</Txt></View><Icon name="chevron-right" size={20} /></Card>
+     <Txt v="sub" style={{ paddingHorizontal: 6 }}>Earnings Overview</Txt><View style={[x.row, { borderWidth: 1, borderColor: color.line, borderRadius: 9, backgroundColor: '#fff' }]} accessibilityRole="tablist">{BY.map(([b, l]) => <Tap key={b} role="tab" selected={b === by} label={l} onPress={() => to(b)} style={[x.center, { flex: 1, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: b === by ? color.primary : 'transparent' }]}><Txt v={b === by ? 'smallB' : 'small'} c={b === by ? 'primary' : 'text'}>{l}</Txt></Tap>)}</View>
+     <Card style={x.g8}><View style={x.between}><View><Txt raw v="sub" c="primary">{on == null ? rs(a.total, true) : rs(a.bars[on].amount, true)}</Txt><Txt v="small" c="text2">{on == null ? 'Total Earnings' : label(a.bars[on].at).filter(Boolean).join(', ')}</Txt></View><View style={[x.row, x.g4]}><Tap label="Earlier" onPress={() => to(by, a.prev)}><Icon name="chevron-left" size={22} /></Tap><Tap label="Choose a period" onPress={openPick} style={[x.row, x.g6, { borderWidth: 1, borderColor: color.border, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 6 }]}><Txt raw v="small">{busy ? '…' : span(a)}</Txt><Icon name="chevron-down" size={16} /></Tap><Tap label="Later" disabled={!a.next} onPress={() => to(by, a.next)} style={{ opacity: a.next ? 1 : 0.3 }}><Icon name="chevron-right" size={22} /></Tap></View></View>
+-      <View style={[x.row, { alignItems: 'flex-end' }]}><View style={{ width: 34, height: H + 16, justifyContent: 'space-between', marginBottom: 32 }}>{[3, 2, 1, 0].map((n) => <Txt key={n} raw v="tiny" c="text2" style={{ lineHeight: 12 }}>{k(step * n)}</Txt>)}</View><View style={[x.row, x.flex]}>{a.bars.map((b: any, i: number) => { const [l1, l2] = label(b.at), small = a.bars.length > 8; return <Tap key={b.at} label={`${l1} ${l2} ${rs(b.amount)}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, alignItems: 'center' }}><View style={{ height: H + 16, justifyContent: 'flex-end', alignItems: 'center' }}>{!small && b.amount ? <Txt raw v="tiny" style={{ fontSize: 9, lineHeight: 13 }}>{rs(Math.round(b.amount / 100) * 100)}</Txt> : null}<View style={{ width: small ? 10 : 14, height: Math.max(0, (b.amount / (step * 3)) * H), backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></View><View style={{ height: 1, alignSelf: 'stretch', backgroundColor: color.border }} /><View style={{ height: 31, paddingTop: 4, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 9, lineHeight: 13 }}>{l1}</Txt>{l2 ? <Txt raw v="tiny" c="text2" style={{ fontSize: 9, lineHeight: 13 }}>{l2}</Txt> : null}</View></Tap>; })}</View></View></Card>
++      <View style={[x.row, { alignItems: 'flex-end' }]}><View style={{ width: 34, height: H + 16, justifyContent: 'space-between', marginBottom: 32 }}>{[3, 2, 1, 0].map((n) => <Txt key={n} raw v="tiny" c="text2" style={{ lineHeight: 12 }}>{k(step * n)}</Txt>)}</View><View style={[x.row, x.flex]}>{a.bars.map((b: any, i: number) => { const [l1, l2] = label(b.at), small = a.bars.length > 8; return <Tap key={b.at} label={`${l1} ${l2} ${rs(b.amount)}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, alignItems: 'center' }}><View style={{ height: H + 16, justifyContent: 'flex-end', alignItems: 'center' }}>{!small && b.amount ? <Txt raw v="tiny" style={{ fontSize: 11, lineHeight: 14 }}>{rs(Math.round(b.amount / 100) * 100)}</Txt> : null}<View style={{ width: small ? 10 : 14, height: Math.max(0, (b.amount / (step * 3)) * H), backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></View><View style={{ height: 1, alignSelf: 'stretch', backgroundColor: color.border }} /><View style={{ height: 31, paddingTop: 4, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 11, lineHeight: 14 }}>{l1}</Txt>{l2 ? <Txt raw v="tiny" c="text2" style={{ fontSize: 11, lineHeight: 14 }}>{l2}</Txt> : null}</View></Tap>; })}</View></View></Card>
+     <Txt v="sub" style={{ paddingHorizontal: 6 }}>Earnings Breakdown</Txt><Card style={[x.row, x.g12]}><Donut total={a.total} parts={[[a.orders, color.bright], [a.delivery, '#A5DDB9'], [a.other, '#F5B916']]} /><View style={x.flex}>{([['Order Earnings', a.orders, color.bright], ['Delivery Charges', a.delivery, '#A5DDB9'], ['Other Earnings', a.other, '#F5B916']] as const).map(([l, v, c], i) => <View key={l} style={[x.row, x.g6, { paddingVertical: 9 }, i < 2 && x.bb]}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c }} /><Txt v="small" c="text2" style={x.flex}>{l}</Txt><Txt raw v="smallB">{rs(v, true)}</Txt><Txt raw v="tiny" c="text2" style={[x.textR, { width: 38 }]}>{a.total > 0 ? `${((100 * v) / a.total).toFixed(1)}%` : '–'}</Txt></View>)}</View></Card>
+     <Head title="Recent Transactions" onPress={() => nav.navigate('Transactions')} /><TxCard list={a.transactions} /></>; }}</Load>
+     <Sheet open={pick} onClose={() => setPick(false)} title="Choose a period">{recent.map((r, i) => <Tap key={r.date} label={r.label} onPress={() => { to(by, i ? r.date : ''); setPick(false); }} style={[x.between, x.bb, { paddingVertical: 11 }]}><Txt raw v="bodyM">{r.label}</Txt><Txt raw c="text2">{rs(r.total)}</Txt></Tap>)}</Sheet></GreenPage>;
+diff --git a/apps/restaurant/src/home.tsx b/apps/restaurant/src/home.tsx
+index 41d3785..e8738e5 100644
+--- a/apps/restaurant/src/home.tsx
++++ b/apps/restaurant/src/home.tsx
+@@ -31,14 +31,14 @@ export function HomeTab() {
+     <View style={[x.row, x.g8, { alignItems: 'stretch' }]}><Tile label="Pending Orders" value={String(h.orders.pending)} icon="timer-sand" onPress={() => orders('new')} sub={<Txt v="tiny" c="text2">View and manage</Txt>} /><Tile label="Ratings" star value={h.rating == null ? '–' : Number(h.rating).toFixed(1)} icon="star-outline" onPress={() => nav.navigate('Reviews')} sub={<Txt v="tiny" c="text2">{t('Based on {n} reviews', { n: h.ratingCount })}</Txt>} /></View>
+     <Card><SectionHead title="New Orders" action="View all" onAction={() => orders('new')} />{h.latest.length ? h.latest.map((p: any, i: number) => <Tap key={p.id} label={`#${p.no}`} onPress={() => nav.navigate('Order', { id: p.id })} style={[x.row, x.g12, { paddingVertical: 9 }, i < h.latest.length - 1 && x.bb]}><View style={[x.center, { width: 38, height: 38, borderRadius: 9, backgroundColor: '#FFEDE0' }]}><Icon name="shopping-outline" size={20} c="orangeDeep" /></View><View style={x.flex}><Txt raw v="bodyB">{`#${p.no}`}</Txt><Txt raw v="smallM">{`${t(p.items === 1 ? '{n} item' : '{n} items', { n: p.items })}  •  ${rs(p.total)}`}</Txt><Txt raw v="tiny" c="text2">{time(p.created_at)}</Txt></View><StatusChip s={p.status} /><Icon name="chevron-right" size={20} /></Tap>) : <Txt c="text2" style={[x.textC, x.py16]}>No open orders right now</Txt>}</Card>
+     <Card><SectionHead title="Business Insights" action="View details" onAction={() => nav.navigate('Insights')} /><View style={[x.row, x.g8, x.mt8, { alignItems: 'stretch' }]}>
+-      <Tap label="Peak Hours" onPress={() => nav.navigate('Insights')} style={{ flex: 1.06, backgroundColor: color.tintSoft, borderRadius: 8, padding: 8, gap: 2, minHeight: 78 }}><Txt v="tiny" c="text2">Peak Hours</Txt><Txt raw v="smallB" c="primary" n={1}>{sale.peak == null ? '–' : `${hour(sale.peak)} - ${hour(sale.peak + 2)}`}</Txt><View style={[x.row, { justifyContent: 'space-between', flex: 1, alignItems: 'flex-end' }]}><Txt v="tiny" c="text2" style={{ flexShrink: 1, fontSize: 9.5 }}>{t('Today’s expected')}</Txt><Spark data={sale.byHour.slice(8, 24)} c="success" /></View></Tap>
++      <Tap label="Peak Hours" onPress={() => nav.navigate('Insights')} style={{ flex: 1.06, backgroundColor: color.tintSoft, borderRadius: 8, padding: 8, gap: 2, minHeight: 78 }}><Txt v="tiny" c="text2">Peak Hours</Txt><Txt raw v="smallB" c="primary" n={1}>{sale.peak == null ? '–' : `${hour(sale.peak)} - ${hour(sale.peak + 2)}`}</Txt><View style={[x.row, { justifyContent: 'space-between', flex: 1, alignItems: 'flex-end' }]}><Txt v="tiny" c="text2" style={{ flexShrink: 1, fontSize: 11 }}>{t('Today’s expected')}</Txt><Spark data={sale.byHour.slice(8, 24)} c="success" /></View></Tap>
+       <Tap label="Top Selling Item" onPress={() => nav.navigate('Insights')} style={{ flex: 1, backgroundColor: color.creamSoft, borderRadius: 8, padding: 8, gap: 2 }}><Txt v="tiny" c="text2">Top Selling Item</Txt><Txt raw v="smallB" c="orangeDeep" n={1}>{sale.top?.name ?? '–'}</Txt><View style={[x.row, { justifyContent: 'space-between', flex: 1, alignItems: 'flex-end' }]}><Txt v="tiny" c="text2" style={{ flexShrink: 1 }}>{sale.top ? t('{n} orders', { n: sale.top.n }) : ''}</Txt>{sale.top ? <Photo src={sale.top.photo} w={34} h={30} r={6} /> : null}</View></Tap>
+-      <Tap label="Views" onPress={() => nav.navigate('Insights')} style={{ flex: 1, backgroundColor: color.blueSoft, borderRadius: 8, padding: 8, gap: 2 }}><Txt v="tiny" c="text2">Views</Txt><Txt raw v="smallB" c="blue">{String(sale.views)}</Txt><View style={[x.row, { justifyContent: 'space-between', flex: 1, alignItems: 'flex-end' }]}><Txt raw v="tiny" c="text2" style={{ flexShrink: 1, fontSize: 9.5 }}>{sale.viewsChange == null ? t('this week') : `${sale.viewsChange >= 0 ? '+' : ''}${sale.viewsChange}% ${t('this week')}`}</Txt><Spark data={sale.viewsByDay} c="blue" w={40} /></View></Tap></View></Card>
++      <Tap label="Views" onPress={() => nav.navigate('Insights')} style={{ flex: 1, backgroundColor: color.blueSoft, borderRadius: 8, padding: 8, gap: 2 }}><Txt v="tiny" c="text2">Views</Txt><Txt raw v="smallB" c="blue">{String(sale.views)}</Txt><View style={[x.row, { justifyContent: 'space-between', flex: 1, alignItems: 'flex-end' }]}><Txt raw v="tiny" c="text2" style={{ flexShrink: 1, fontSize: 11 }}>{sale.viewsChange == null ? t('this week') : `${sale.viewsChange >= 0 ? '+' : ''}${sale.viewsChange}% ${t('this week')}`}</Txt><Spark data={sale.viewsByDay} c="blue" w={40} /></View></Tap></View></Card>
+     <Card tone="tintSoft" pad={12} style={[x.row, x.g12, { borderWidth: 1, borderStyle: 'dashed', borderColor: '#BFDCCB' }]}><Pic name="tag" w={36} h={46} /><View style={x.flex}><Txt v="bodyB" c="primary">Boost your earnings!</Txt><Txt v="small" c="text2">Create offers & discounts to attract more customers.</Txt></View><Btn small title="Create Offer" onPress={() => nav.navigate('Offers', { create: true })} /></Card>
+   </>; }}</Load><PickSheet open={pick} onClose={() => setPick(false)} title={many ? 'Choose a restaurant' : 'Your restaurant'} value={outlet.id} options={outlets.data!.map((o) => ({ value: o.id, label: o.name, body: `${o.city} • ${o.code}` }))} onPick={choose} /></GreenPage>;
+ }
+ 
+-const Bars = ({ data, label, every = 1 }: { data: { k: string; n: number }[]; label: string; every?: number }) => { const max = Math.max(...data.map((b) => b.n), 1), [on, setOn] = useState<number | null>(null); return <View><Txt raw v="small" c="text2" style={{ height: 18 }}>{on == null ? ' ' : `${data[on].k}: ${data[on].n} ${t(label)}`}</Txt><View style={[x.row, { alignItems: 'flex-end', height: 110, gap: 2 }]} accessibilityLabel={data.map((b) => `${b.k}: ${b.n}`).join(', ')}>{data.map((b, i) => <Tap key={i} label={`${b.k}: ${b.n}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, height: 110, justifyContent: 'flex-end', alignItems: 'center' }}><View style={{ width: '80%', maxWidth: 24, height: Math.max(b.n ? 3 : 0, (b.n / max) * 100), backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></Tap>)}</View><Line /><View style={x.row}>{data.map((b, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>{i % every === 0 ? <View style={{ width: 44, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 9.5 }}>{b.k}</Txt></View> : null}</View>)}</View></View>; };
++const Bars = ({ data, label, every = 1 }: { data: { k: string; n: number }[]; label: string; every?: number }) => { const max = Math.max(...data.map((b) => b.n), 1), [on, setOn] = useState<number | null>(null); return <View><Txt raw v="small" c="text2" style={{ height: 18 }}>{on == null ? ' ' : `${data[on].k}: ${data[on].n} ${t(label)}`}</Txt><View style={[x.row, { alignItems: 'flex-end', height: 110, gap: 2 }]} accessibilityLabel={data.map((b) => `${b.k}: ${b.n}`).join(', ')}>{data.map((b, i) => <Tap key={i} label={`${b.k}: ${b.n}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, height: 110, justifyContent: 'flex-end', alignItems: 'center' }}><View style={{ width: '80%', maxWidth: 24, height: Math.max(b.n ? 3 : 0, (b.n / max) * 100), backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></Tap>)}</View><Line /><View style={x.row}>{data.map((b, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>{i % every === 0 ? <View style={{ width: 44, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 11 }}>{b.k}</Txt></View> : null}</View>)}</View></View>; };
+ export function Insights() {
+   const { base } = useOutlets(), d = useData(base ? `${base}/insights` : null), i = d.data;
+   return <Screen header={<Header green title="Business Insights" sub="Last 30 days" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar light /><Load from={d}>{() => <>
+diff --git a/apps/restaurant/src/menu.tsx b/apps/restaurant/src/menu.tsx
+index 5dc7a40..eb9b5d4 100644
+--- a/apps/restaurant/src/menu.tsx
++++ b/apps/restaurant/src/menu.tsx
+@@ -12,7 +12,7 @@ export const amount = (s: string) => { const n = paise(s); if (Number.isNaN(n))
+ export const money = (p: number | null | undefined) => (p == null ? '' : String(p / 100));
+ 
+ function CategoryStrip({ cats, total, value, onChange }: { cats: any[]; total: number; value: number; onChange: (id: number) => void }) {
+-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{[...cats, { id: 0, name: 'All Items', count: total }].map((c) => { const on = c.id === value; return <Tap key={c.id} role="tab" selected={on} label={c.name} onPress={() => onChange(c.id)} style={[x.center, { width: 64, paddingVertical: 8, gap: 4, borderRadius: 8, borderWidth: 1, borderColor: on ? color.primary : color.grey, backgroundColor: on ? color.tint : color.grey }]}>{c.id ? <Photo src={c.photo} name={c.name} w={38} h={34} style={{ backgroundColor: 'transparent' }} /> : <View style={[x.center, { height: 34 }]}><Icon name="view-grid-outline" size={22} /></View>}<Txt v="tiny" raw={c.id > 0} n={1} style={x.textC}>{c.name}</Txt><View style={{ backgroundColor: color.tint, borderRadius: 5, paddingHorizontal: 5 }}><Txt raw v="tiny" c="primary" style={{ fontSize: 9 }}>{count(c.count)}</Txt></View></Tap>; })}</ScrollView>;
++  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{[...cats, { id: 0, name: 'All Items', count: total }].map((c) => { const on = c.id === value; return <Tap key={c.id} role="tab" selected={on} label={c.name} onPress={() => onChange(c.id)} style={[x.center, { width: 64, paddingVertical: 8, gap: 4, borderRadius: 8, borderWidth: 1, borderColor: on ? color.primary : color.grey, backgroundColor: on ? color.tint : color.grey }]}>{c.id ? <Photo src={c.photo} name={c.name} w={38} h={34} style={{ backgroundColor: 'transparent' }} /> : <View style={[x.center, { height: 34 }]}><Icon name="view-grid-outline" size={22} /></View>}<Txt v="tiny" raw={c.id > 0} n={1} style={x.textC}>{c.name}</Txt><View style={{ backgroundColor: color.tint, borderRadius: 5, paddingHorizontal: 5 }}><Txt raw v="tiny" c="primary" style={{ fontSize: 11 }}>{count(c.count)}</Txt></View></Tap>; })}</ScrollView>;
+ }
+ /** Edit, move, hide and delete for one item. */
+ function useItemMenu(base: string | null, d: any) {
+diff --git a/apps/restaurant/src/orders.tsx b/apps/restaurant/src/orders.tsx
+index ccb764c..662c461 100644
+--- a/apps/restaurant/src/orders.tsx
++++ b/apps/restaurant/src/orders.tsx
+@@ -78,7 +78,7 @@ export function Order() {
+       {lost ? <Card tone="pinkSoft" pad={12}><Txt v="bodyB" c="error">{p.status === 'rejected' ? 'You rejected this order' : 'This order was cancelled'}</Txt><Txt raw v="small" c="text2">{p.rejectReason || o.cancelReason || ''}</Txt></Card> : rider ? <Card tone="tintSoft" pad={10} style={{ gap: 10, borderWidth: 1, borderColor: color.line }}><View style={[x.row, x.g8]}><Icon name="moped" size={18} c="primary" /><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.success }} /><Txt v="small" c="text2">Rider Assigned</Txt></View>
+         <View style={[x.row, x.g10, x.wrap]}><View style={[x.g8, { flex: 1, minWidth: 158 }]}><View style={[x.row, x.g8]}><Photo src={rider.photo} name={rider.name} w={42} r={21} /><View style={x.flex}><Txt raw v="bodyM">{rider.name}</Txt>{rider.rating ? <View style={[x.row, x.g4]}><Icon name="star" size={14} style={{ color: color.star }} /><Txt raw v="small">{`${rider.rating.toFixed(1)} (${t('{n} ratings', { n: rider.ratingCount })})`}</Txt></View> : null}<Txt raw v="small" c="text2">{`${t(rider.vehicle)} • ${rider.plate}`}</Txt></View></View><View style={[x.row, x.g6, x.wrap]}>{rider.phone ? <Btn small kind="line" icon="phone" title="Call Rider" style={{ minHeight: 30, paddingHorizontal: 6 }} onPress={() => call(rider.phone)} /> : null}<Btn small kind="line" icon="chat-processing" title="Chat" style={{ minHeight: 30, paddingHorizontal: 6 }} onPress={() => nav.navigate('OrderChat', { id: p.id, title: rider.name })} /></View></View>
+           <View style={[x.g8, { flex: 1.05, minWidth: 158, backgroundColor: '#fff', borderRadius: 8, borderWidth: 1, borderColor: color.line, padding: 9 }]}><Txt v="smallM" c="primary">{p.status === 'delivered' ? 'Order delivered' : p.pickedAt ? 'On the way to the customer' : p.arrivedAt ? 'At your restaurant' : 'On the way to restaurant'}</Txt>{away != null ? <Txt v="small">{t('Arriving in {n} min ({km} km away)', { n: Math.max(1, Math.round(away * 2.4)), km: away })}</Txt> : null}
+-            <View style={x.top}>{steps.map(([i, l], n) => <View key={l} style={[x.center, x.g4, { flex: 1 }]}>{n ? <View style={{ position: 'absolute', top: 10, left: '-28%', width: '56%', height: 1.5, backgroundColor: n <= step ? color.success : '#DDE2E4' }} /> : null}<Round icon={i} size={21} c="white" bg={n <= step ? 'bright' : 'starOff'} /><Txt v="tiny" c={n === step ? 'primary' : 'text2'} style={[x.textC, { fontSize: 8.8, lineHeight: 11 }]}>{l}</Txt></View>)}</View></View></View>
++            <View style={x.top}>{steps.map(([i, l], n) => <View key={l} style={[x.center, x.g4, { flex: 1 }]}>{n ? <View style={{ position: 'absolute', top: 10, left: '-28%', width: '56%', height: 1.5, backgroundColor: n <= step ? color.success : '#DDE2E4' }} /> : null}<Round icon={i} size={21} c="white" bg={n <= step ? 'bright' : 'starOff'} /><Txt v="tiny" c={n === step ? 'primary' : 'text2'} style={[x.textC, { fontSize: 11, lineHeight: 14 }]}>{l}</Txt></View>)}</View></View></View>
+         {live || p.status === 'picked_up' ? <MapBox markers={marks} path={path} style={{ height: 130, borderRadius: 8 }} /> : null}</Card> : <Card tone="tintSoft" pad={12} style={[x.row, x.g10]}><Icon name="moped" size={22} c="primary" /><Txt style={x.flex} c="text2">Looking for a rider near you…</Txt></Card>}
+       <View><View style={x.between}><Txt v="bodyM">Order Items</Txt><Txt v="small" c="primary">{nItems(p.items.reduce((n: number, i: any) => n + i.qty, 0))}</Txt></View>{items()}</View><Line />
+       <View style={x.g4}><Pair k="Item Total" v={rs(p.itemTotal)} /><Pair k="Packaging Charges" v={rs(p.packagingFee)} /><Pair k="Delivery Fee" v={rs(p.deliveryFee)} />{p.discount ? <Pair k="Your offer" v={`-${rs(p.discount)}`} /> : null}</View>{total}{note()}
+diff --git a/apps/rider/src/account.tsx b/apps/rider/src/account.tsx
+index 9ead138..67af640 100644
+--- a/apps/rider/src/account.tsx
++++ b/apps/rider/src/account.tsx
+@@ -10,7 +10,7 @@ export function EarningsTab() {
+   const top = e ? Math.max(1, ...e.bars.map((b: any) => b.amount)) : 1;
+   return <Screen header={<Header back={false} title="Earnings" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Tabs value={by} onChange={(v) => { setBy(v); setOn(null); }} tabs={[['day', t('Today')], ['week', t('This Week')], ['month', t('This Month')]]} /><Load from={d}>{() => <>
+     <Card pad={18} style={x.g12}><View style={x.between}><View><Txt c="text2">{on == null ? 'Total Earnings' : label(e.bars[on].at).filter(Boolean).join(', ')}</Txt><Txt raw v="hero">{rs(on == null ? e.total : e.bars[on].amount)}</Txt></View><View style={x.end}><Txt c="text2">Deliveries</Txt><Txt raw v="h1">{String(e.deliveries)}</Txt></View></View><Line />
+-      <View style={[x.row, { alignItems: 'flex-end' }]}>{e.bars.map((b: any, i: number) => { const [l1, l2] = label(b.at); return <Tap key={b.at} label={`${l1} ${l2} ${rs(b.amount)}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, alignItems: 'center' }}><View style={{ height: 130, justifyContent: 'flex-end', alignItems: 'center' }}>{b.amount ? <Txt raw v="tiny" style={{ fontSize: 9 }}>{rs(Math.round(b.amount / 100) * 100)}</Txt> : null}<View style={{ width: 16, height: (b.amount / top) * 108, backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></View><View style={{ height: 1, alignSelf: 'stretch', backgroundColor: color.border }} /><View style={{ height: 32, paddingTop: 5, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 9, lineHeight: 13 }}>{l1}</Txt>{l2 ? <Txt raw v="tiny" c="text2" style={{ fontSize: 9, lineHeight: 13 }}>{l2}</Txt> : null}</View></Tap>; })}</View></Card>
++      <View style={[x.row, { alignItems: 'flex-end' }]}>{e.bars.map((b: any, i: number) => { const [l1, l2] = label(b.at); return <Tap key={b.at} label={`${l1} ${l2} ${rs(b.amount)}`} onPress={() => setOn(on === i ? null : i)} style={{ flex: 1, alignItems: 'center' }}><View style={{ height: 130, justifyContent: 'flex-end', alignItems: 'center' }}>{b.amount ? <Txt raw v="tiny" style={{ fontSize: 11 }}>{rs(Math.round(b.amount / 100) * 100)}</Txt> : null}<View style={{ width: 16, height: (b.amount / top) * 108, backgroundColor: on === i ? color.primary : '#44A469', borderTopLeftRadius: 4, borderTopRightRadius: 4 }} /></View><View style={{ height: 1, alignSelf: 'stretch', backgroundColor: color.border }} /><View style={{ height: 32, paddingTop: 5, alignItems: 'center' }}><Txt raw v="tiny" c="text2" style={{ fontSize: 11, lineHeight: 14 }}>{l1}</Txt>{l2 ? <Txt raw v="tiny" c="text2" style={{ fontSize: 11, lineHeight: 14 }}>{l2}</Txt> : null}</View></Tap>; })}</View></Card>
+     <Txt v="sub">Recent earnings</Txt>{e.rows.length ? <Card style={{ paddingVertical: 2 }}>{e.rows.map((r: any, i: number) => <View key={r.id} style={[x.row, x.g12, { paddingVertical: 11 }, i < e.rows.length - 1 && x.bb]}><Round icon="moped" size={36} /><View style={x.flex}><Txt raw v="bodyM">{t('Order #{no}', { no: r.note.replace(/\D/g, '') })}</Txt><Txt raw v="small" c="text2">{`${dateTime(r.created_at, false)}${r.distance_km != null ? ` • ${r.distance_km} km` : ''}`}</Txt></View><Txt raw v="bodyB" c="primary">{`+ ${rs(r.amount, true)}`}</Txt></View>)}</Card> : <Empty icon="cash" title="No earnings yet" />}</>}</Load></Screen>;
+ }
+ export function OrdersTab() {
+diff --git a/apps/rider/src/home.tsx b/apps/rider/src/home.tsx
+index 6fafef8..a216d0b 100644
+--- a/apps/rider/src/home.tsx
++++ b/apps/rider/src/home.tsx
+@@ -3,7 +3,7 @@ import React, { useEffect, useMemo } from 'react';
+ import { RefreshControl, ScrollView, View } from 'react-native';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import Svg, { Circle } from 'react-native-svg';
+-import { Back, onDuty, sendPlace, showOffer, Stops } from './parts';
++import { Back, onDuty, sendPlace, showOffer, Stops, Way } from './parts';
+ 
+ export function HomeTab() {
+   const { top } = useSafeAreaInsets(), d = useData('/rider/home', { live: ['order', 'offer', 'account'], every: 30_000 }), { busy, run } = useAction(), n = unread.use(), { user } = session.use(), h = d.data;
+@@ -30,6 +30,7 @@ export function Offer() {
+   const back = () => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs'));
+   const answer = (yes: boolean) => run(yes ? 'yes' : 'no', async () => { try { await post(`/rider/offers/${o.id}/${yes ? 'accept' : 'reject'}`); } catch (e) { if (e instanceof ApiError && e.code !== 'OFFLINE') await d.reload(); throw e; } if (yes) { nav.goBack(); nav.navigate('Job'); } else back(); });
+   return <View style={{ flex: 1, backgroundColor: color.dark }}><Bar light /><ScrollView contentContainerStyle={[x.limit, { paddingTop: top + 26, paddingHorizontal: 16, paddingBottom: bottom + 20, flexGrow: 1 }]}><View style={x.top}><Back c="white" /><View style={[x.flex, { paddingLeft: 12 }]}><Txt v="h1" c="white">New Order</Txt><Txt v="big" c="white" style={x.mt8}>{o ? 'Time left to accept' : 'No new order'}</Txt></View>{o ? <View style={[x.center, { width: 68, height: 68 }]} accessibilityLabel={t('{n} seconds left', { n: left })}><Svg width={68} height={68} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}><Circle cx={34} cy={34} r={R} stroke="#1F4434" strokeWidth={5} fill="none" /><Circle cx={34} cy={34} r={R} stroke="#0B8F45" strokeWidth={5} fill="none" strokeDasharray={`${C * Math.min(1, left / o.totalSeconds)} ${C}`} /></Svg><Txt raw v="h1" c="white">{String(left)}</Txt></View> : null}</View>
+-    <Load from={d}>{() => o ? <><View style={{ backgroundColor: color.darkCard, borderRadius: 18, padding: 20, paddingTop: 34, marginTop: 24, gap: 26 }}><Stops dark colors={['#F9A51A', '#EF4A2F']} pickups={o.pickups.map((p: any) => p.name)} drop={o.customer} pickupKm={o.pickupKm} dropKm={o.dropKm} notes={[o.pickups.map((p: any) => p.address).join('\n'), o.address]} /><View style={{ height: 1, backgroundColor: color.darkLine }} /><View style={x.between}><View style={x.g6}><Txt v="big" c="white">Earnings</Txt><Txt raw v="h1" c="white" style={{ fontSize: 26, lineHeight: 34 }}>{rs(o.fee, true)}</Txt></View><View style={[x.end, x.g12]}><Txt v="big" c="white">{o.cod ? 'COD' : 'Online'}</Txt><Txt v="big" c="white">{o.cod ? 'Cash on Delivery' : 'Already paid'}</Txt></View></View></View>
+-      <Btn big kind="bright" title="Accept Order" busy={busy === 'yes'} disabled={Boolean(busy) || !left} onPress={() => answer(true)} style={{ minHeight: 56, marginTop: 22, marginHorizontal: 6 }} /><Tap label="Reject Order" disabled={Boolean(busy)} onPress={() => answer(false)} style={[x.center, { padding: 26 }]}><Txt v="bigB" style={{ color: '#F0503A' }}>Reject Order</Txt></Tap></> : <View style={[x.center, x.g16, x.flex]}><Icon name="clock-remove-outline" size={48} c="darkText" /><Txt v="big" c="darkText" style={x.textC}>{d.data!.active ? 'You have an active order.' : 'This order is not available any more. The next one will come to you soon.'}</Txt>{d.data!.active ? <Btn title="View Order" onPress={() => { back(); nav.navigate('Job'); }} /> : <Btn title="Back to home" onPress={back} />}</View>}</Load></ScrollView></View>;
++    <Load from={d}>{() => o ? <><View style={{ backgroundColor: color.darkCard, borderRadius: 18, padding: 18, marginTop: 16 }}><Way pickups={o.pickups} drop={o.customer} address={o.address} pickupKm={o.pickupKm} dropKm={o.dropKm} /></View>
++</> : <View style={[x.center, x.g16, x.flex]}><Icon name="clock-remove-outline" size={48} c="darkText" /><Txt v="big" c="darkText" style={x.textC}>{d.data!.active ? 'You have an active order.' : 'This order is not available any more. The next one will come to you soon.'}</Txt>{d.data!.active ? <Btn title="View Order" onPress={() => { back(); nav.navigate('Job'); }} /> : <Btn title="Back to home" onPress={back} />}</View>}</Load></ScrollView>
++    {o ? <View style={{ borderTopWidth: 1, borderColor: color.darkLine, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(bottom, 12) }}><View style={[x.limit, x.between, { paddingBottom: 10 }]}><View style={[x.row, x.g8]}><Txt c="darkText">Earnings</Txt><Txt raw v="h1" c="white">{rs(o.fee, true)}</Txt></View><Txt v="bodyM" c="white">{o.cod ? 'Cash on Delivery' : 'Already paid'}</Txt></View><View style={[x.limit, x.row, x.g10]}><Tap label="Reject Order" disabled={Boolean(busy)} onPress={() => answer(false)} style={[x.center, { flex: 1, minHeight: 56, borderRadius: 10, borderWidth: 1, borderColor: '#F0503A' }]}><Txt v="bigB" style={{ color: '#FF8A75' }}>Reject</Txt></Tap><Btn big kind="bright" title="Accept Order" busy={busy === 'yes'} disabled={Boolean(busy) || !left} onPress={() => answer(true)} style={{ flex: 2, minHeight: 56 }} /></View></View> : null}</View>;
+ }
+diff --git a/apps/rider/src/parts.tsx b/apps/rider/src/parts.tsx
+index 05f488a..170e4aa 100644
+--- a/apps/rider/src/parts.tsx
++++ b/apps/rider/src/parts.tsx
+@@ -48,6 +48,14 @@ export function Stops({ pickups, drop, pickupKm, dropKm, dark, colors, notes }:
+   const row = (label: string, names: string[], n: number, colour: string, note?: string) => <View style={[x.top, x.g16]}><Icon name="map-marker" size={28} style={{ color: colour, marginLeft: -4, marginTop: 4 }} /><View style={[x.flex, x.g2]}><Txt c={dark ? 'white' : 'text2'}>{label}</Txt>{names.map((s) => <Txt raw key={s} v="big" c={c} style={{ fontSize: 16 }}>{s}</Txt>)}{note ? <Txt raw c={c} style={{ lineHeight: 21 }}>{note}</Txt> : null}</View><Txt raw v={dark ? 'bodyM' : 'body'} c={dark ? 'white' : 'text2'} style={{ marginTop: dark ? 10 : 20 }}>{km(n)}</Txt></View>;
+   return <View><View style={{ position: 'absolute', left: 9.5, top: 36, height: Math.max(0, h - 32), borderLeftWidth: 1, borderStyle: 'dashed', borderColor: dark ? '#7E8A93' : '#B9BDC9' }} /><View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ paddingBottom: dark ? 30 : 20 }}>{row('Pickup', pickups, pickupKm, colors[0], notes?.[0])}</View>{row('Drop', [drop], dropKm, colors[1], notes?.[1])}</View>;
+ }
++/** The way of a new order: every restaurant with its own address, then the customer. */
++export function Way({ pickups, drop, address, pickupKm, dropKm }: { pickups: { name: string; address: string }[]; drop: string; address: string; pickupKm: number; dropKm: number }) {
++  const stops = [...pickups.map((p, i) => ({ ...p, label: pickups.length > 1 ? t('Pickup {n}', { n: i + 1 }) : t('Pickup'), km: i ? null : pickupKm, c: '#F9A51A' })), { name: drop, address, label: t('Drop'), km: dropKm, c: '#EF4A2F' }];
++  return <View>{stops.map((s, i) => <View key={i} style={[x.top, x.g16, { paddingBottom: i < stops.length - 1 ? 16 : 0 }]}>
++    {i < stops.length - 1 ? <View style={{ position: 'absolute', left: 9.5, top: 34, bottom: -2, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: '#7E8A93' }} /> : null}
++    <Icon name="map-marker" size={28} style={{ color: s.c, marginLeft: -4, marginTop: 4 }} />
++    <View style={[x.flex, x.g2]}><View style={x.between}><Txt raw c="darkText">{s.label}</Txt>{s.km != null ? <Txt raw v="bodyM" c="white">{`${s.km} km`}</Txt> : null}</View><Txt raw v="big" c="white" n={1} style={{ fontSize: 16 }}>{s.name}</Txt><Txt raw c="white" n={2} style={{ lineHeight: 20 }}>{s.address}</Txt></View></View>)}</View>;
++}
+ export const TwoFacts = ({ km }: { km: number }) => <View style={x.row}>{[[`${km} km`, 'Distance'], [t('{n} mins', { n: Math.max(1, Math.round(km * 3 + 1)) }), 'ETA']].map(([a, b], i) => <View key={b} style={[x.center, x.g6, { flex: 1 }, i > 0 && { borderLeftWidth: 1, borderColor: color.border }]}><Txt raw v="bigB">{a}</Txt><Txt c="text2">{b}</Txt></View>)}</View>;
+ export function openRiderLink(l: any) {
+   if (l.screen === 'order' && l.id) nav.navigate('OrderInfo', { id: l.id });
+diff --git a/packages/mobile/src/hi/partner.ts b/packages/mobile/src/hi/partner.ts
+index 996600e..45f215f 100644
+--- a/packages/mobile/src/hi/partner.ts
++++ b/packages/mobile/src/hi/partner.ts
+@@ -507,6 +507,7 @@ Chat with the restaurant | रेस्टोरेंट से चैट
+ Your earnings | आपकी कमाई
+ Paid online | ऑनलाइन पेमेंट
+ Pickup | पिकअप
++Pickup {n} | पिकअप {n}
+ Drop | ड्रॉप
+ {n} mins | {n} मिनट
+ ETA | समय
+diff --git a/packages/mobile/src/theme.ts b/packages/mobile/src/theme.ts
+index 709365f..c33ff6b 100644
+--- a/packages/mobile/src/theme.ts
++++ b/packages/mobile/src/theme.ts
+@@ -2,22 +2,22 @@ import { Dimensions, Platform, StyleSheet } from 'react-native';
+ 
+ /** Every colour, size and shadow of the three apps. Colours were measured in the supplied screenshots. */
+ export const color = {
+-  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', action: '#0B8040', open: '#0AA61E', header: '#025D30', splash: '#034E32',
+-  orange: '#FE8609', orangeDeep: '#F0641E', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
++  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', action: '#0B8040', open: '#08801C', header: '#025D30', splash: '#034E32',
++  orange: '#FE8609', orangeDeep: '#C2410C', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
+   blue: '#2563EB', blueSoft: '#E7F0FE', pinkSoft: '#FDE8E8', yellowSoft: '#FEF6DD', grey: '#F4F6F6',
+-  text: '#12181D', text2: '#5B6472', text3: '#8A929D', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
+-  success: '#0A8A48', warning: '#F08A12', error: '#D92D20', white: '#FFFFFF', black: '#000000',
++  text: '#12181D', text2: '#5B6472', text3: '#626C78', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
++  success: '#087F42', warning: '#A84B08', error: '#C4261A', white: '#FFFFFF', black: '#000000',
+   dark: '#111A21', darkCard: '#1B2730', darkLine: '#2C3A44', darkText: '#AEB9C2', overlay: 'rgba(10,20,16,0.5)',
+ } as const;
+ export type Color = keyof typeof color;
+ 
+ /** Text gets a little smaller on phones narrower than 380. */
+ const shrink = Math.max(0.86, Math.min(1, (Dimensions.get('window').width || 380) / 380)), px = (n: number) => Math.round(n * shrink * 10) / 10;
+-const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: Math.max(10, px(size)), lineHeight: Math.round(px(size) * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
++const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: Math.max(12, px(size)), lineHeight: Math.round(Math.max(12, px(size)) * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
+ export const type = StyleSheet.create({
+   hero: f(28, '700', -0.6), h1: f(24, '700', -0.4), h2: f(20, '700', -0.3), title: f(17.5, '600', -0.2), sub: f(14.5, '600', -0.1),
+-  body: f(13, '400'), bodyM: f(13, '500'), bodyB: f(13, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),
+-  small: f(11.5, '400'), smallM: f(11.5, '500'), smallB: f(11.5, '600'), tiny: f(10.5, '500'),
++  body: f(14, '400'), bodyM: f(14, '500'), bodyB: f(14, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),
++  small: f(12.5, '400'), smallM: f(12.5, '500'), smallB: f(12.5, '600'), tiny: f(12, '500'),
+ });
+ export type Variant = keyof typeof type;
+ 
+diff --git a/packages/mobile/src/ui.tsx b/packages/mobile/src/ui.tsx
+index 0c27cf8..25600ea 100644
+--- a/packages/mobile/src/ui.tsx
++++ b/packages/mobile/src/ui.tsx
+@@ -182,7 +182,7 @@ export const Load = ({ from, children }: { from: Loaded; children: () => ReactNo
+ 
+ export const SectionHead = ({ title, action, onAction, v = 'sub' }: { title: string; action?: string; onAction?: () => void; v?: Variant }) => <View style={x.between}><Txt v={v} style={{ flexShrink: 1 }}>{title}</Txt>{action ? <LinkText title={action} onPress={onAction!} /> : null}</View>;
+ export const Tabs = ({ tabs, value, onChange, style }: { tabs: [string, string][]; value: string; onChange: (v: string) => void; style?: StyleProp<ViewStyle> }) => (
+-  <View style={[x.row, x.bb, style]} accessibilityRole="tablist">{tabs.map(([k, label]) => <Tap key={k} role="tab" selected={k === value} label={label} onPress={() => onChange(k)} style={[x.center, { flex: 1, paddingVertical: 12, borderBottomWidth: 2.4, borderColor: k === value ? color.primary : 'transparent' }]}><Txt v={k === value ? 'bodyB' : 'body'} c={k === value ? 'primary' : 'text2'} n={1} style={x.textC}>{label}</Txt></Tap>)}</View>
++  <View style={[x.row, x.bb, style]} accessibilityRole="tablist">{tabs.map(([k, label]) => <Tap key={k} role="tab" selected={k === value} label={label} onPress={() => onChange(k)} style={[x.center, { flex: 1, paddingVertical: 12, borderBottomWidth: 2.4, borderColor: k === value ? color.primary : 'transparent' }]}><Txt v={k === value ? 'bodyB' : 'body'} c={k === value ? 'primary' : 'text2'} n={1} style={[x.textC, { fontSize: 13 }]}>{label}</Txt></Tap>)}</View>
+ );
+ /** One line of a settings list. */
+ export const MenuRow = ({ icon, title, body, onPress, c = 'primary', bg = 'tint', right, last, children }: { icon: IconName; title: string; body?: string; onPress?: () => void; c?: Color; bg?: Color; right?: ReactNode; last?: boolean; children?: ReactNode }) => (
