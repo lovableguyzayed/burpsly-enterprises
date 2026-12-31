@@ -200,6 +200,7 @@ test('full order with two restaurants, cash payment, codes, money and rating', a
   const view = await ok(cust('GET', `/orders/${id}`));
   assert.equal(view.status, 'out_for_delivery');
   assert.equal((await ok(rider('GET', `/rider/orders/${id}`))).deliveryCode, undefined, 'the rider never receives the delivery code');
+  assert.match(await (await fetch(`${base}/track/${view.shareToken}`)).text(), /data-lang="en"/);
   const pub = await (await fetch(`${base}/api/track/${view.shareToken}`)).json();
   assert.equal(JSON.stringify(pub).includes(view.deliveryCode), false);
   assert.equal(pub.rider.phone, undefined);

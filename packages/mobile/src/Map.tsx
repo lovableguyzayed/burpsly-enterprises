@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { get, session } from './api';
+import { language } from './i18n';
 import { color } from './theme';
 
 export type Marker = { id: string; kind: 'restaurant' | 'store' | 'rider' | 'home' | 'pickup' | 'drop' | 'me'; lat: number; lng: number; label?: string };
@@ -10,7 +11,7 @@ type Props = { markers?: Marker[]; path?: { lat: number; lng: number }[]; pick?:
 /** Map shown by the server's /map page. path is drawn along roads when a routing server is set, otherwise as a straight dashed line. */
 const Web = WebView as any;
 export function MapBox({ markers = [], path, pick, onPick, recentre = 0, style, colour }: Props) {
-  const { server } = session.use();
+  const { server } = session.use(), lang = useRef(language.get()).current; // A change does not load an open map again, it would be empty then.
   const native = useRef<any>(null), frame = useRef<any>(null);
   const [ready, setReady] = useState(false);
   const [route, setRoute] = useState<{ points: [number, number][]; road: boolean } | null>(null);
@@ -40,7 +41,7 @@ export function MapBox({ markers = [], path, pick, onPick, recentre = 0, style, 
     window.addEventListener('message', f);
     return () => window.removeEventListener('message', f);
   }, []);
-  const uri = `${server}/map${colour ? '?grey=0' : ''}`;
+  const uri = `${server}/map?lang=${lang}${colour ? '&grey=0' : ''}`;
   return <View style={[{ overflow: 'hidden', backgroundColor: '#EEF1EF' }, style]}>
     {Platform.OS === 'web' ? React.createElement('iframe', { ref: frame, src: uri, title: 'Map', style: { border: 0, width: '100%', height: '100%' } })
       : <Web ref={native} source={{ uri }} onMessage={(e: any) => receive(e.nativeEvent.data)} style={{ flex: 1, backgroundColor: color.grey }} nestedScrollEnabled originWhitelist={['http://*', 'https://*']} onShouldStartLoadWithRequest={(r: any) => r.url.startsWith(server) || r.url === 'about:blank'} setSupportMultipleWindows={false} androidLayerType="hardware" />}

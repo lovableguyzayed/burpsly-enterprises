@@ -7,6 +7,15 @@ const send = (m) => { const s = JSON.stringify(m); if (window.ReactNativeWebView
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([12.9716, 77.5946], 13);
 map.attributionControl.setPrefix(false);
 const cfg = document.body.dataset;
+const HI = {
+  'Map is not available right now': 'मैप अभी उपलब्ध नहीं है', 'Loading…': 'लोड हो रहा है…',
+  'Order confirmed': 'ऑर्डर कन्फ़र्म हुआ', 'Your food is being prepared': 'खाना बन रहा है', 'The rider is collecting your food': 'राइडर खाना ले रहा है', 'Out for delivery': 'डिलीवरी पर',
+  'Arrives in {time} mins': '{time} मिनट में पहुँचेगा', 'Delivery partner': 'राइडर',
+  'This tracking link is not valid': 'यह ट्रैकिंग लिंक सही नहीं है', 'This order is closed, so the tracking link has ended': 'यह ऑर्डर बंद हो चुका है, इसलिए ट्रैकिंग लिंक खत्म हो गया है',
+  'Something went wrong. Trying again…': 'कुछ गड़बड़ हुई। फिर कोशिश हो रही है…', 'No internet connection. Trying again…': 'इंटरनेट नहीं है। फिर कोशिश हो रही है…',
+};
+const t = (s) => ((cfg.lang ?? params.get('lang')) === 'hi' && HI[s]) || s;
+for (const e of document.querySelectorAll('.offline, #info')) e.textContent = t(e.textContent);
 L.tileLayer(cfg.tiles, { attribution: cfg.credit, maxZoom: 19, className: params.get('grey') === '0' ? '' : 'grey' })
   .on('tileerror', () => { document.body.classList.add('no-tiles'); }).on('tileload', () => { document.body.classList.remove('no-tiles'); }).addTo(map);
 
@@ -52,19 +61,17 @@ send({ type: 'ready' });
 
 // Public tracking page: /track/<token>
 if (cfg.track) {
-  const ST = { confirmed: 'Order confirmed', preparing: 'Your food is being prepared', on_the_way: 'The rider is collecting your food', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'This order was cancelled' };
+  const ST = { confirmed: 'Order confirmed', preparing: 'Your food is being prepared', on_the_way: 'The rider is collecting your food', out_for_delivery: 'Out for delivery' };
   const load = async () => {
-    const r = await fetch(`/api/track/${cfg.track}`).catch(() => null);
-    const box = document.getElementById('info');
-    if (!r) { box.textContent = 'No internet connection. Trying again…'; return; }
-    const o = await r.json();
-    if (!r.ok) { box.textContent = o.error; return; }
-    box.innerHTML = `<b>${ST[o.status]}</b>${o.eta ? `<span>Arrives in ${o.eta.min}-${o.eta.max} mins</span>` : ''}${o.rider ? `<span>Delivery partner: ${escape(o.rider.name)}</span>` : ''}<span>${o.parts.map((p) => escape(p.restaurant.name)).join(', ')}</span>`;
+    const r = await fetch(`/api/track/${cfg.track}`).catch(() => null), o = await r?.json().catch(() => null), box = document.getElementById('info');
+    if (r?.status === 404 && o) { box.textContent = t(o.error); return; } // the link is wrong or has ended
+    setTimeout(load, 8000);
+    if (!r?.ok || !o) { box.textContent = t(r ? 'Something went wrong. Trying again…' : 'No internet connection. Trying again…'); return; }
+    box.innerHTML = `<b>${t(ST[o.status])}</b>${o.eta ? `<span>${t('Arrives in {time} mins').replace('{time}', `${o.eta.min}-${o.eta.max}`)}</span>` : ''}${o.rider ? `<span>${t('Delivery partner')}: ${escape(o.rider.name)}</span>` : ''}<span>${o.parts.map((p) => escape(p.restaurant.name)).join(', ')}</span>`;
     const ms = o.parts.map((p) => ({ id: 'r' + p.id, kind: 'restaurant', lat: p.restaurant.lat, lng: p.restaurant.lng, label: p.restaurant.name }));
     ms.push({ id: 'home', kind: 'home', lat: o.address.lat, lng: o.address.lng });
     if (o.rider?.lat != null) ms.push({ id: 'rider', kind: 'rider', lat: o.rider.lat, lng: o.rider.lng });
     window.setMap({ markers: ms });
-    if (!['delivered', 'cancelled'].includes(o.status)) setTimeout(load, 8000);
   };
   load();
 }

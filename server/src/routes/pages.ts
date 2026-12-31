@@ -16,7 +16,7 @@ export const pages = Router();
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const shell = (title: string, body: string, head = '', attrs = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${head}</head><body ${attrs}>${body}</body></html>`;
 
-const mapPage = (track = '') => shell('Burpsly', `<div id="map"></div><div class="centre"></div><div class="offline">Map is not available right now</div>${track ? '<div id="info">Loading…</div>' : ''}<script src="/leaflet/leaflet.js"></script><script src="/public/map.js"></script>`,
+const mapPage = (track = '', lang = 'en') => shell('Burpsly', `<div id="map"></div><div class="centre"></div><div class="offline">Map is not available right now</div>${track ? '<div id="info">Loading…</div>' : ''}<script src="/leaflet/leaflet.js"></script><script src="/public/map.js"></script>`,
   `<link rel="stylesheet" href="/leaflet/leaflet.css"><style>
   html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#EEF1EF}#map{position:absolute;top:0;right:0;bottom:0;left:0;background:#EEF1EF}
   .grey{filter:grayscale(.75) brightness(1.06) contrast(.92)}
@@ -27,9 +27,12 @@ const mapPage = (track = '') => shell('Burpsly', `<div id="map"></div><div class
   .pick .centre{display:block;position:absolute;z-index:900;left:50%;top:50%;width:26px;height:26px;margin:-34px 0 0 -13px;background:#E53935;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-sizing:border-box;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none}
   .offline{display:none;position:absolute;z-index:800;top:10px;left:50%;transform:translateX(-50%);background:#fff;color:#5B6670;font-size:12px;border-radius:8px;padding:5px 10px;white-space:nowrap}.no-tiles .offline{display:block}
   #info{position:absolute;z-index:900;left:12px;right:12px;bottom:24px;max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 20px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;font-size:14px;color:#5B6670}#info b{color:#076C3C;font-size:18px}
-  </style>`, `data-tiles="${esc(config.mapTiles)}" data-credit="${esc(config.mapCredit)}" ${track ? `data-track="${esc(track)}"` : ''}`);
+  </style>`, `data-tiles="${esc(config.mapTiles)}" data-credit="${esc(config.mapCredit)}" ${track ? `data-track="${esc(track)}" data-lang="${esc(lang)}"` : ''}`);
 pages.get('/map', (_req, res) => { res.type('html').send(mapPage()); });
-pages.get('/track/:token', (req, res) => { res.type('html').send(mapPage(req.params.token)); });
+pages.get('/track/:token', async (req, res) => {
+  const o = await one('select u.language from orders o join users u on u.id = o.user_id where o.share_token = $1', [req.params.token]);
+  res.type('html').send(mapPage(req.params.token, o?.language));
+});
 pages.get('/api/track/:token', async (req, res) => {
   const o = await one('select id, status, delivered_at from orders where share_token = $1', [req.params.token]);
   if (!o || o.status === 'payment_pending') throw notFound('This tracking link is not valid');
