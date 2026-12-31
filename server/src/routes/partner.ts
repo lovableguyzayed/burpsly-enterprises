@@ -218,7 +218,7 @@ at.get('/earnings', async (req, res) => {
   const e = await one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < current_date),0)::float yesterday,
     coalesce(sum(amount) filter (where created_at >= date_trunc('week', now())),0)::float week, coalesce(sum(amount) filter (where created_at >= date_trunc('week', now()) - interval '7 days' and created_at < date_trunc('week', now())),0)::float last_week
     from ledger where restaurant_id = $1 and kind in ${EARN}`, [id]);
-  const { balance } = await one('select coalesce(sum(amount),0)::int balance from ledger where restaurant_id = $1', [id]);
+  const { balance } = await one('select coalesce(sum(amount),0)::float balance from ledger where restaurant_id = $1', [id]);
   const last = await one(`select p.amount, p.status, p.created_at, p.done_at, b.type from payouts p join bank_accounts b on b.id = p.bank_account_id where p.restaurant_id = $1 and p.status <> 'rejected' order by p.id desc limit 1`, [id]);
   const next = await one(`select case when extract(hour from now()) < $1 then current_date else current_date + 1 end as day`, [s.settlement_hour]);
   res.json({ today: e.today, todayChange: change(e.today, e.yesterday), week: e.week, weekChange: change(e.week, e.last_week), balance, last: last ?? null, nextDay: next.day, nextIsToday: next.day === (await one('select current_date d')).d, settlementHour: s.settlement_hour, minWithdrawal: s.min_withdrawal, transactions: await many(`${TX} order by id desc limit 5`, [id]) });
@@ -244,7 +244,7 @@ at.get('/transactions', async (req, res) => {
 });
 at.get('/payouts', async (req, res) => {
   res.json({
-    balance: (await one('select coalesce(sum(amount),0)::int n from ledger where restaurant_id = $1', [req.outlet.id])).n, min: (await getSettings()).min_withdrawal,
+    balance: (await one('select coalesce(sum(amount),0)::float n from ledger where restaurant_id = $1', [req.outlet.id])).n, min: (await getSettings()).min_withdrawal,
     payouts: await many('select p.id, p.amount, p.kind, p.status, p.reference, p.created_at, p.done_at, b.type, right(b.account_no,4) last4, b.upi_id from payouts p join bank_accounts b on b.id = p.bank_account_id where p.restaurant_id = $1 order by p.id desc limit 60', [req.outlet.id]),
   });
 });
@@ -254,7 +254,7 @@ at.post('/withdraw', async (req, res) => {
   await transaction(async (tx) => {
     await tx.query('select id from restaurants where id = $1 for update', [req.outlet.id]);
     if (!(await one('select 1 from bank_accounts where id = $1 and user_id = $2 and not deleted', [b.bank_account_id, req.user.id], tx))) throw bad('Please choose a bank account');
-    const { n } = await one('select coalesce(sum(amount),0)::int n from ledger where restaurant_id = $1', [req.outlet.id], tx);
+    const { n } = await one('select coalesce(sum(amount),0)::float n from ledger where restaurant_id = $1', [req.outlet.id], tx);
     if (b.amount > n) throw bad('The amount is more than your balance');
     await orders.createPayout(tx, { restaurant_id: req.outlet.id }, b.bank_account_id, b.amount, 'withdrawal');
     await notifyAdmin(tx, 'Withdrawal request', `${req.outlet.name}: ${inr(b.amount)}`, { page: 'payments' });

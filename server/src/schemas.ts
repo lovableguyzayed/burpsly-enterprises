@@ -55,7 +55,7 @@ export const schemas = {
     z.object({ type: z.literal('bank'), holder: text(80, 'the account holder name'), account_no: z.string().trim().regex(/^\d{9,18}$/, 'Please enter a valid account number'), ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Please enter a valid IFSC'), is_default: z.boolean().default(false) }),
     z.object({ type: z.literal('upi'), upi_id: z.string().trim().regex(/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'Please enter a valid UPI ID'), is_default: z.boolean().default(false) }),
   ]),
-  withdraw: z.object({ amount: z.coerce.number({ error: 'Please enter an amount' }).int().positive('Please enter an amount'), bank_account_id: id }),
+  withdraw: z.object({ amount: z.coerce.number({ error: 'Please enter an amount' }).int().positive('Please enter an amount').max(2_000_000_000, 'You can withdraw at most ₹2 crore at a time'), bank_account_id: id }),
   coupon: z.object({
     code: z.string({ error: 'Please enter a code' }).trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, 'The code must have 3 to 20 letters or numbers'), title: text(60, 'a title'),
     type: z.enum(['FLAT', 'PERCENT', 'FREE_DELIVERY']), value: money('the value').default(0), max_discount: money('the highest discount').nullish(), min_order: money('the lowest order').default(0),

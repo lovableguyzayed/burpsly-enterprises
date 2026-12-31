@@ -90,7 +90,7 @@ rider.get('/rider/orders/:id', async (req, res) => {
   res.json(await orders.orderView(Number(req.params.id), 'rider'));
 });
 
-const wallet = (id: number, db?: any) => one(`select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::int balance, coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::int cash from ledger where rider_id = $1`, [id], db);
+const wallet = (id: number, db?: any) => one(`select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float balance, coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float cash from ledger where rider_id = $1`, [id], db);
 rider.get('/rider/wallet', async (req, res) => {
   res.json({ ...(await wallet(req.user.id)), min: (await getSettings()).min_withdrawal,
     rows: await many('select id, kind, amount, note, created_at from ledger where rider_id = $1 order by id desc limit 60', [req.user.id]),

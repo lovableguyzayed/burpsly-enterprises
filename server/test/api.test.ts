@@ -898,6 +898,26 @@ test('a restaurant that earns more than 2.14 crore in a year can open its yearly
   } finally { await pool.query(`delete from ledger where note = 'big year'`); }
 });
 
+test('a balance above 2.14 crore stops neither the pages nor the settlement of the others', async () => {
+  await settle(true);
+  const { last } = await one('select coalesce(max(id),0) last from payouts');
+  const balance = async (o: Api, r: number) => (await ok(o('GET', `/partner/${r}/payouts`))).balance;
+  try {
+    await pool.query(`insert into ledger (restaurant_id, kind, amount, note) select $1, 'bonus', 100000000, 'big balance' from generate_series(1, 30)`, [A]);
+    await pool.query(`insert into ledger (restaurant_id, kind, amount, note) values ($1, 'bonus', 20000, 'big balance')`, [B]);
+    const amount = 3_000_000_000, [bank] = await ok(ownerA('GET', '/bank-accounts'));
+    assert.equal(await balance(ownerA, A), amount);
+    assert.equal((await ok(ownerA('GET', `/partner/${A}/earnings`))).balance, amount);
+    assert.equal((await ok(boss('GET', '/admin/restaurants'))).rows.find((r: any) => r.id === A).balance, amount, 'the list opens for every restaurant');
+    await fails(ownerA('POST', `/partner/${A}/withdraw`, { amount: 2_500_000_000, bank_account_id: bank.id }), 400, /2 crore/);
+    assert.equal(await settle(true), 2);
+    assert.equal(await balance(ownerB, B), 0, 'the other restaurant gets its money');
+    assert.equal(await balance(ownerA, A), 1_000_000_000, 'one payout is at most 2 crore, the rest follows with the next settlement');
+    await settle(true);
+    assert.equal(await balance(ownerA, A), 0);
+  } finally { await pool.query(`delete from ledger where note = 'big balance' or payout_id > $1`, [last]); await pool.query('delete from payouts where id > $1', [last]); }
+});
+
 test('an order that is too big gets a clear answer, not a server error', async () => {
   const { id } = await one(`insert into items (restaurant_id, category_id, name, price, prep_minutes, is_veg) select restaurant_id, category_id, 'Gold plate', 10000000, 15, true from items where id = $1 returning id`, [itemA]);
   try {

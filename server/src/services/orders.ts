@@ -505,6 +505,9 @@ export async function tick() {
   } finally { running = false; }
 }
 
+/** One payout is at most 2 crore rupees (the column is an int). What is left follows with the next settlement. */
+const MAX_PAYOUT = 2_000_000_000;
+
 /** Every day at the settlement hour: moves each restaurant's balance into a payout for Finance to send. */
 export async function settle(force = false) {
   const s = await getSettings();
@@ -522,7 +525,7 @@ export async function settle(force = false) {
       if (!r.bank) continue; // stays in the balance until the owner adds an account
       // The owner may be taking the money out at this very moment: wait for that, then count again.
       await tx.query('select id from restaurants where id = $1 for no key update', [r.id]);
-      const { balance } = await one('select sum(amount)::int balance from ledger where restaurant_id = $1', [r.id], tx);
+      const { balance } = await one('select least(sum(amount), $2)::int balance from ledger where restaurant_id = $1', [r.id, MAX_PAYOUT], tx);
       if (balance <= 0) continue;
       await createPayout(tx, { restaurant_id: r.id }, r.bank, balance, 'settlement');
       await notifyOwner(tx, r.id, 'settlement', { amount: inr(balance) }, { screen: 'payouts' });

@@ -102,12 +102,12 @@ admin.post('/admin/orders/:id/deliver', needAdmin('orders'), async (req, res) =>
 admin.get('/admin/riders', needAdmin('riders'), async (req, res) => {
   const f: Record<string, string> = { online: 'r.online', offline: 'not r.online', unverified: 'not r.verified', blocked: 'u.blocked', free: `r.online and r.verified and not u.blocked and not exists (select 1 from orders o where o.rider_id = u.id and o.status not in ('delivered','cancelled'))` };
   res.json(await list(req, `select u.id, u.name, u.phone, u.email, u.photo, u.blocked, r.vehicle, r.plate, r.city, r.online, r.verified, r.located_at, (select count(*)::int from orders o where o.rider_id = u.id and o.status = 'delivered') deliveries, (select round(avg(rider),1) from ratings where rider_id = u.id) rating,
-      (select coalesce(sum(amount),0)::int from ledger l where l.rider_id = u.id and l.kind in ('cash_collected','cash_deposit')) cash, (select count(*)::int from rider_documents d where d.user_id = u.id and d.status = 'pending') pending_docs, count(*) over()::int as "full"
+      (select coalesce(sum(amount),0)::float from ledger l where l.rider_id = u.id and l.kind in ('cash_collected','cash_deposit')) cash, (select count(*)::int from rider_documents d where d.user_id = u.id and d.status = 'pending') pending_docs, count(*) over()::int as "full"
     from users u join riders r on r.user_id = u.id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or r.plate ilike $1 or r.city ilike $1) order by u.id desc`, [search(req.query.q)]));
 });
 admin.get('/admin/riders/:id', needAdmin('riders'), async (req, res) => {
   const id = pid(req.params.id);
-  const r = await one(`select u.id, u.name, u.phone, u.email, u.photo, u.blocked, u.created_at, r.vehicle, r.plate, r.city, r.online, r.verified, r.lat, r.lng, r.located_at, (select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::int from ledger where rider_id = u.id) balance, (select coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::int from ledger where rider_id = u.id) cash from users u join riders r on r.user_id = u.id where u.id = $1`, [id]);
+  const r = await one(`select u.id, u.name, u.phone, u.email, u.photo, u.blocked, u.created_at, r.vehicle, r.plate, r.city, r.online, r.verified, r.lat, r.lng, r.located_at, (select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float from ledger where rider_id = u.id) balance, (select coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float from ledger where rider_id = u.id) cash from users u join riders r on r.user_id = u.id where u.id = $1`, [id]);
   if (!r) throw notFound('Rider not found');
   res.json({ ...r, documents: await many('select id, type, status, created_at from rider_documents where user_id = $1 order by type', [id]), orders: await many('select id, no, status, total, rider_fee, created_at from orders where rider_id = $1 order by id desc limit 10', [id]) });
 });
@@ -155,7 +155,7 @@ admin.post('/admin/riders/:id/cash', needAdmin('wallet'), async (req, res) => {
   if (!Number.isInteger(amount) || amount <= 0) throw bad('Please enter an amount');
   await transaction(async (tx) => {
     if (!(await one('select 1 from riders where user_id = $1 for update', [id], tx))) throw notFound('Rider not found');
-    const { n } = await one(`select coalesce(sum(amount),0)::int n from ledger where rider_id = $1 and kind in ('cash_collected','cash_deposit')`, [id], tx);
+    const { n } = await one(`select coalesce(sum(amount),0)::float n from ledger where rider_id = $1 and kind in ('cash_collected','cash_deposit')`, [id], tx);
     if (amount > n) throw bad(`This rider holds only ${inr(n)}`);
     await tx.query(`insert into ledger (rider_id, kind, amount, note) values ($1,'cash_deposit',$2,'Cash handed in')`, [id, -amount]);
   });
@@ -167,7 +167,7 @@ admin.post('/admin/riders/:id/cash', needAdmin('wallet'), async (req, res) => {
 admin.get('/admin/restaurants', needAdmin('restaurants'), async (req, res) => {
   const f: Record<string, string> = { open: 'restaurant_open(r)', closed: 'not restaurant_open(r)', waiting: 'not r.approved' };
   res.json(await list(req, `select r.id, r.code, r.name, r.logo, r.phone, r.city, r.address, r.state, r.pincode, r.lat, r.lng, r.cuisines, r.approved, r.is_open, restaurant_open(r) open_now, r.commission_pct, r.gstin, r.fssai, u.name owner_name, u.phone owner_phone, (select round(avg(food),1) from restaurant_ratings x where x.restaurant_id = r.id) rating,
-      (select count(*)::int from order_parts p where p.restaurant_id = r.id and p.status = 'delivered') orders, (select coalesce(sum(amount),0)::int from ledger l where l.restaurant_id = r.id) balance, count(*) over()::int as "full"
+      (select count(*)::int from order_parts p where p.restaurant_id = r.id and p.status = 'delivered') orders, (select coalesce(sum(amount),0)::float from ledger l where l.restaurant_id = r.id) balance, count(*) over()::int as "full"
     from restaurants r join users u on u.id = r.owner_id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or r.name ilike $1 or r.code ilike $1 or r.city ilike $1 or u.phone ilike $1 or u.name ilike $1) order by r.id desc`, [search(req.query.q)]));
 });
 const saveRestaurant = async (req: any, rid: number | null) => {
@@ -260,7 +260,7 @@ admin.get('/admin/refunds', needAdmin('wallet'), async (req, res) => {
 });
 admin.post('/admin/refunds/:id/retry', needAdmin('wallet'), async (req, res) => { await sendRefund(pid(req.params.id)); res.json({ ok: true }); });
 admin.get('/admin/cash', needAdmin('wallet'), async (req, res) => {
-  res.json(await list(req, `select * from (select u.id, u.name, u.phone, sum(l.amount)::int cash, count(*) over()::int as "full" from ledger l join users u on u.id = l.rider_id where l.kind in ('cash_collected','cash_deposit') and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1) group by u.id having sum(l.amount) > 0) x order by cash desc`, [search(req.query.q)]));
+  res.json(await list(req, `select * from (select u.id, u.name, u.phone, sum(l.amount)::float cash, count(*) over()::int as "full" from ledger l join users u on u.id = l.rider_id where l.kind in ('cash_collected','cash_deposit') and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1) group by u.id having sum(l.amount) > 0) x order by cash desc`, [search(req.query.q)]));
 });
 
 // ---------- offers ----------

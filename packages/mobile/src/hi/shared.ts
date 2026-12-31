@@ -199,6 +199,7 @@ This code is already in use | यह कोड पहले से इस्त�
 Offer not found | ऑफ़र नहीं मिला
 This offer was already used. Switch it off instead. | यह ऑफ़र इस्तेमाल हो चुका है। इसे बंद कर दें।
 The smallest withdrawal is {n} | कम से कम {n} निकाल सकते हैं
+You can withdraw at most ₹2 crore at a time | एक बार में ज़्यादा से ज़्यादा ₹2 करोड़ निकाल सकते हैं
 Please choose a bank account | कृपया बैंक खाता चुनें
 A payout to this account is still pending | इस खाते का एक पेआउट अभी बाकी है
 Your documents are being checked. You can go online after approval. | दस्तावेज़ों की जाँच हो रही है। मंज़ूरी के बाद ऑनलाइन हो सकते हैं।
