@@ -14,8 +14,9 @@ import { Animated, Image, Platform, useWindowDimensions, View, type ImageSourceP
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
 import { finishGoogleOnWeb } from './device';
+import { followBrowserBack } from './webBack';
 import { useAppUpdates } from './updates';
-import { toast, unread, useLive, useLiveConnection } from './hooks';
+import { toast, toastStore, unread, useLive, useLiveConnection } from './hooks';
 import { language, t } from './i18n';
 import { ServerAddress, sharedScreens } from './shared';
 import { color, x, type Color } from './theme';
@@ -52,16 +53,18 @@ function Root({ c }: { c: Config }) {
   language.use();
   useLiveConnection();
   useAppUpdates();
-  useLive('notification', (n) => { unread.set((v) => v + 1); toast(n.title); });
+  useLive('notification', (n) => { unread.set((v) => v + 1); if (toastStore.get()?.kind !== 'error') toast(n.title); }); // an error stays readable
   // Signing out anywhere (or a session that ended) returns to the login page.
   const had = useRef(s.token);
   useEffect(() => { if (had.current && !s.token) resetTo(c.login); had.current = s.token; }, [s.token]);
   useEffect(() => { if (s.token) api('GET', '/auth/me').then((u) => updateUser(u)).catch(() => {}); }, [s.token]);
+  const stopBack = useRef<() => void>(undefined);
+  useEffect(() => () => stopBack.current?.(), []);
   const retry = useRef<any>(null);
   useEffect(() => { clearInterval(retry.current); if (!connected) retry.current = setInterval(() => api('GET', '/config').catch(() => {}), 5000); return () => clearInterval(retry.current); }, [connected]);
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <NavigationContainer ref={nav} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
+      <NavigationContainer ref={nav} onReady={() => { stopBack.current?.(); stopBack.current = followBrowserBack(nav as any); }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
         <Stack.Navigator initialRouteName={s.token && s.user?.name ? c.home : c.login} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           {Object.entries({ ...sharedScreens, ...c.screens }).map(([name, comp]) => <Stack.Screen key={name} name={name} component={comp} />)}
         </Stack.Navigator>

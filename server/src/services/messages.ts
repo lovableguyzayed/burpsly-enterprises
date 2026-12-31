@@ -37,7 +37,7 @@ export async function notify(tx: Tx, userId: number | null, key: keyof typeof te
   const [title, body] = texts[key][lang];
   const n = { title: fill(title, vars), body: fill(body, vars).trim(), link };
   await tx.query('insert into notifications (user_id, title, body, link) values ($1,$2,$3,$4)', [userId, n.title, n.body, link]);
-  tx.after(() => emit(`user:${userId}`, 'notification', n));
+  tx.after(() => emit(`user:${userId}`, 'notification', { ...n, kind: key }));
 }
 export async function notifyAdmin(tx: Tx, title: string, body: string, link: object | null = null) {
   await tx.query('insert into notifications (user_id, title, body, link) values (null,$1,$2,$3)', [title, body, link]);

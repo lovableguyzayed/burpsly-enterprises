@@ -10,7 +10,7 @@ export const Chip = ({ children, tone = 'green' }: { children: ReactNode; tone?:
 export type Tone = 'green' | 'blue' | 'orange' | 'violet' | 'red' | 'grey';
 export const STATUS: Record<string, [string, Tone]> = {
   payment_pending: ['Payment pending', 'grey'], confirmed: ['New', 'green'], accepted: ['Accepted', 'blue'], preparing: ['Preparing', 'orange'], on_the_way: ['Rider at restaurant', 'blue'], out_for_delivery: ['Out for Delivery', 'violet'], delivered: ['Delivered', 'green'], cancelled: ['Cancelled', 'red'],
-  new: ['New', 'green'], ready: ['Ready', 'blue'], picked_up: ['Picked up', 'violet'], rejected: ['Rejected', 'red'], pending: ['Pending', 'orange'], paid: ['Paid', 'green'], done: ['Done', 'green'], failed: ['Failed', 'red'], created: ['Not paid yet', 'grey'], cod_due: ['Cash due', 'orange'], cod_collected: ['Cash collected', 'green'], refunded: ['Refunded', 'violet'],
+  new: ['New', 'green'], ready: ['Ready', 'blue'], picked_up: ['Picked up', 'violet'], rejected: ['Rejected', 'red'], pending: ['Pending', 'orange'], paid: ['Paid', 'green'], done: ['Done', 'green'], failed: ['Failed', 'red'], created: ['Not paid yet', 'grey'], cod_due: ['Cash due', 'orange'], cod_collected: ['Cash collected', 'green'], refunded: ['Refunded', 'violet'], void: ['Not charged', 'grey'],
   open: ['Open', 'orange'], answered: ['Answered', 'blue'], resolved: ['Resolved', 'green'], approved: ['Approved', 'green'],
 };
 export const Status = ({ s }: { s: string }) => { const [l, c] = STATUS[s] ?? [s, 'grey']; return <Chip tone={c}>{l}</Chip>; };

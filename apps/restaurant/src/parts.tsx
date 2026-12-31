@@ -1,5 +1,5 @@
-import { askReason, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, PAD, post, Screen, session, t, Tap, toast, Txt, useData, x, type Color } from '@burpsly/mobile';
-import React, { type ReactNode } from 'react';
+import { askReason, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, PAD, post, ring, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
+import React, { useEffect, useRef, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,14 @@ export function useOutlets() {
 }
 /** Data of the open restaurant. */
 export function useOutlet(path: string, options?: { live?: string[]; every?: number }) { const { base } = useOutlets(); return { ...useData(base ? base + path : null, options), base: base! }; }
+
+/** A new order rings three times, so it is noticed in a busy kitchen. */
+export function Watch() {
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useLive('notification', (n) => { if (n.kind !== 'new_order') return; timers.current.forEach(clearTimeout); timers.current = [0, 3000, 6000].map((ms) => setTimeout(ring, ms)); });
+  return null;
+}
 
 /** Page with the green top and a first card that overlaps it, as drawn. */
 export function GreenPage({ header, children, refresh, footer, style, cover = 38, onEnd }: { header: ReactNode; children: ReactNode; refresh?: { refreshing: boolean; refresh: () => void }; footer?: ReactNode; style?: StyleProp<ViewStyle>; cover?: number; onEnd?: () => void }) {

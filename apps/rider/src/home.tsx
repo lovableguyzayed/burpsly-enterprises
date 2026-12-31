@@ -1,4 +1,4 @@
-import { ApiError, Bar, Btn, Card, Chip, color, Icon, Line, Load, nav, post, rs, session, t, Tap, toast, Txt, unread, useAction, useData, useSecondsTo, x } from '@burpsly/mobile';
+import { ApiError, Bar, Btn, Card, Chip, color, Icon, Line, Load, nav, post, ring, rs, session, t, Tap, toast, Txt, unread, useAction, useData, useSecondsTo, x } from '@burpsly/mobile';
 import React, { useEffect, useMemo } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ export function HomeTab() {
 export function Offer() {
   const { top, bottom } = useSafeAreaInsets(), d = useData('/rider/home', { live: ['offer', 'order'] }), { busy, run } = useAction(), o = d.data?.offer;
   const until = useMemo(() => (o ? Date.now() + o.leftSeconds * 1000 : 0), [o?.id, o?.leftSeconds]), left = useSecondsTo(until), R = 30, C = 2 * Math.PI * R;
+  useEffect(() => { if (!o?.id) return; ring(); const id = setInterval(ring, 3000); return () => clearInterval(id); }, [o?.id]);
   useEffect(() => { if (until && !left && until < Date.now()) d.reload(); }, [left]);
   const back = () => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs'));
   const answer = (yes: boolean) => run(yes ? 'yes' : 'no', async () => { try { await post(`/rider/offers/${o.id}/${yes ? 'accept' : 'reject'}`); } catch (e) { if (e instanceof ApiError && e.code !== 'OFFLINE') await d.reload(); throw e; } if (yes) { nav.goBack(); nav.navigate('Job'); } else back(); });

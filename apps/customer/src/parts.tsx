@@ -72,7 +72,7 @@ export const feeInfo = {
   packaging: () => info('Packaging Fee', 'Restaurants charge this for boxes and bags.'),
 };
 export const Bill = ({ bill, n, total = 'To Pay', coupon, paid }: { bill: any; n: number; total?: string; coupon?: string | null; paid?: boolean }) => <View style={x.g8}>
-  <Pair k={t('Item Total ({n} items)', { n })} v={rs(bill.itemTotal)} /><Pair k="Delivery Fee" info={feeInfo.delivery} strike={bill.deliverySaving ? rs(bill.deliverySaving + bill.deliveryFee) : undefined} v={bill.deliveryFee ? rs(bill.deliveryFee) : t('FREE')} vc={bill.deliveryFee ? 'text' : 'primary'} />
+  <Pair k={t(n === 1 ? 'Item Total ({n} item)' : 'Item Total ({n} items)', { n })} v={rs(bill.itemTotal)} /><Pair k="Delivery Fee" info={feeInfo.delivery} strike={bill.deliverySaving ? rs(bill.deliverySaving + bill.deliveryFee) : undefined} v={bill.deliveryFee ? rs(bill.deliveryFee) : t('FREE')} vc={bill.deliveryFee ? 'text' : 'primary'} />
   <Pair k="Packaging Fee" info={feeInfo.packaging} v={rs(bill.packagingFee)} />{bill.discount ? <Pair k={coupon ? t('Discount ({code})', { code: coupon }) : 'Discount'} v={`-${rs(bill.discount)}`} vc="primary" /> : null}
   <Line dashed style={{ marginVertical: 4 }} /><Pair bold k={total} v={rs(bill.total)} />{bill.saving ? <View style={[x.row, x.g8, { backgroundColor: color.tintSoft, borderRadius: 8, padding: 9 }]}><Seal size={18} icon="check" /><Txt v="small" c="primary">{t(paid ? 'You saved {amount} on this order' : 'You\'re saving {amount} on this order', { amount: rs(bill.saving) })}</Txt></View> : null}
 </View>;

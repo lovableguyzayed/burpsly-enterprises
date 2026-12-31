@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking, Platform, Share } from 'react-native';
+import { Linking, Platform, Share, Vibration } from 'react-native';
 import { appId, post, saveSession, session, upload } from './api';
 import { toast } from './hooks';
 import { t } from './i18n';
@@ -16,6 +16,24 @@ export const call = (phone?: string | null) => (phone ? openUrl(`tel:+91${phone}
 /** Opens Google Maps with directions. */
 export const navigateTo = (p: { lat: number; lng: number }) => openUrl(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`);
 export const showOnMap = (p: { lat: number; lng: number }) => openUrl(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`);
+let audio: AudioContext | null = null;
+/** Calls for attention: vibration on a phone, two short tones in a browser. A browser stays silent until the page was touched once. */
+export function ring() {
+  if (!web) return Vibration.vibrate([0, 500, 200, 500]);
+  try {
+    (navigator as any).vibrate?.([500, 200, 500]);
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const now = audio.currentTime;
+    for (const [at, hz] of [[0, 880], [0.25, 1175]] as const) {
+      const tone = audio.createOscillator(), level = audio.createGain();
+      tone.frequency.value = hz;
+      level.gain.setValueAtTime(0.25, now + at); level.gain.exponentialRampToValueAtTime(0.001, now + at + 0.22);
+      tone.connect(level).connect(audio.destination);
+      tone.start(now + at); tone.stop(now + at + 0.23);
+    }
+  } catch { /* no sound on this device */ }
+}
 export async function copy(text: string, message = 'Copied') { await Clipboard.setStringAsync(text); toast(message); }
 export async function share(message: string) {
   try {

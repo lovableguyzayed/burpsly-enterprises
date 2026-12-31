@@ -256,7 +256,8 @@ Get help and contact support team | मदद लें, सपोर्ट ट�
 Send Feedback | राय भेजें
 Share your feedback with us | हमें अपनी राय बताएँ
 Notifications | नोटिफ़िकेशन
-Manage your notification preferences | नोटिफ़िकेशन की पसंद बदलें
+See your latest updates | अपने नए अपडेट देखें
+Please check the amounts | कृपया रकम जाँचें
 Manage app settings | ऐप की सेटिंग बदलें
 Logout | लॉगआउट
 Logout from your account | अपने अकाउंट से लॉगआउट करें

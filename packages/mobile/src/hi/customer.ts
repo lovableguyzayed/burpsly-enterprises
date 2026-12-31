@@ -42,6 +42,7 @@ Clear | खाली करें
 Remove this item? | यह आइटम हटाएँ?
 Remove | हटाएँ
 Remove {n} items? | {n} आइटम हटाएँ?
+Remove {n} item? | {n} आइटम हटाएँ?
 Checkout | चेकआउट
 Your Cart ({n} Restaurants) | आपका कार्ट ({n} रेस्टोरेंट)
 Done | हो गया
@@ -337,6 +338,7 @@ Every restaurant sets its own delivery fee. It is free when your items from that
 Packaging Fee | पैकिंग शुल्क
 Restaurants charge this for boxes and bags. | रेस्टोरेंट यह डिब्बे और थैली के लिए लेते हैं।
 Item Total ({n} items) | आइटम का कुल ({n} आइटम)
+Item Total ({n} item) | आइटम का कुल ({n} आइटम)
 Discount | छूट
 Delivery code: {code} | डिलीवरी कोड: {code}
 Give this code to the rider only when you receive your food. | खाना मिलने पर ही यह कोड राइडर को दें।

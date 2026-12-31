@@ -7,6 +7,8 @@ import { GreenForm, GreenPage, NoOutlet, useOutlets } from './parts';
 const useMenu = () => { const o = useOutlets(); return { ...o, d: useData(o.base ? `${o.base}/menu` : null), outlets: o.d }; };
 const count = (n: number) => t(n === 1 ? '{n} Item' : '{n} Items', { n });
 export const paise = (s: string) => Math.round(Number(s.replace(',', '.')) * 100);
+/** Like paise, but refuses text that is not an amount. */
+export const amount = (s: string) => { const n = paise(s); if (Number.isNaN(n)) throw new Error('Please check the amounts'); return n; };
 export const money = (p: number | null | undefined) => (p == null ? '' : String(p / 100));
 
 function CategoryStrip({ cats, total, value, onChange }: { cats: any[]; total: number; value: number; onChange: (id: number) => void }) {

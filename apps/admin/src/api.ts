@@ -34,7 +34,7 @@ export async function request(method: string, path: string, body?: unknown): Pro
   let res: Response;
   try {
     res = await fetch('/api' + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body && !form ? { 'Content-Type': 'application/json' } : {}) }, body: body ? (form ? body : JSON.stringify(body)) : undefined, signal: AbortSignal.timeout(20_000) });
-  } catch { throw new Error('No internet connection. Please check and try again.'); }
+  } catch (e: any) { throw new Error(e?.name === 'TimeoutError' ? 'The server is taking too long. Please try again.' : 'The server cannot be reached. Please check your internet and try again.'); }
   if (!res.ok) {
     const d = await res.json().catch(() => null);
     if (res.status === 401 && token) { session.clear(); me.set(null); disconnect(); }
