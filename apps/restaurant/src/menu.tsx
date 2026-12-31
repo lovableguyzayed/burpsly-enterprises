@@ -1,4 +1,4 @@
-import { api, Bar, Bell, Btn, Card, Check, Chip, choosePhoto, color, confirm, del, Empty, Field, Header, Icon, Load, nav, patch, Photo, Pic, PickSheet, put, Round, rs, Screen, SearchBox, Sheet, t, Tap, toast, Toggle, Txt, useAction, useData, Veg, x } from '@burpsly/mobile';
+import { api, Bar, Bell, Btn, Card, Check, Chip, choosePhoto, color, confirm, del, Empty, Field, Header, Icon, Load, nav, openTab, patch, Photo, Pic, PickSheet, put, Round, rs, Screen, SearchBox, Sheet, t, Tap, toast, Toggle, Txt, useAction, useData, Veg, x } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -54,7 +54,7 @@ export function SelectCategory() {
   const m = d.data, value = cat ?? m?.categories[0]?.id ?? 0, c = m?.categories.find((y: any) => y.id === value), name = c?.name ?? t('All Items');
   const sorted = { menu: () => 0, name: (a: any, b: any) => a.name.localeCompare(b.name), low: (a: any, b: any) => a.price - b.price, high: (a: any, b: any) => b.price - a.price }[sort]!;
   const list = (m?.items ?? []).filter((i: any) => (!value || i.category_id === value) && i.name.toLowerCase().includes(q.trim().toLowerCase())).sort(sorted);
-  const go = () => (value ? nav.navigate({ name: 'ItemForm', params: { category: value }, merge: true } as any) : toast('Please choose a category', 'error'));
+  const go = () => (value ? nav.navigate({ name: 'ItemForm', params: { category: value }, merge: true, pop: true } as any) : toast('Please choose a category', 'error'));
   return <GreenForm title="Select Category" right={<Tap label="Create New" onPress={() => setForm({})} style={[x.row, x.g6]}><Icon name="plus" size={20} c="white" /><Txt v="bodyM" c="white">Create New</Txt></Tap>} footer={<><Btn big kind="white" icon="plus" title={value ? t('Add New Item in {name}', { name }) : 'Add Item'} onPress={go} /><Txt c="text2" style={x.textC}>Can’t find the right category?</Txt><Tap label="Create New Category" onPress={() => setForm({})} style={x.center}><Txt v="bodyB" c="primary">Create New Category</Txt></Tap></>}><Bar light /><Load from={d}>{() => <>
     <CategoryStrip cats={m.categories} total={m.items.length} value={value} onChange={setCat} />
     <View style={[x.row, x.g8]}><SearchBox style={x.flex} value={q} onChange={setQ} placeholder={t('Search in {name}...', { name })} /><Tap label="Sort" onPress={() => setOpen(true)} style={[x.center, { width: 46, height: 46, borderRadius: 10, backgroundColor: color.grey }]}><Icon name="sort-variant" size={22} /></Tap></View>
@@ -89,7 +89,7 @@ export function ItemForm() {
     const e: Record<string, string> = {};
     if (!cat) e.category = 'Please choose a category'; if (!f.name.trim()) e.name = 'Please enter the item name'; if (!(paise(f.price) >= 100)) e.price = 'Please enter the price'; if (!(Number(f.prep) >= 1 && Number(f.prep) <= 180)) e.prep = 'Enter 1 to 180 minutes';
     setErr(e); if (Object.values(e).some(Boolean)) return toast(Object.values(e)[0], 'error');
-    run('save', async () => { await api(p.id ? 'PUT' : 'POST', `${base}/items${p.id ? `/${p.id}` : ''}`, { category_id: cat.id, name: f.name, description: f.description, subtitle: f.subtitle ?? '', photos: f.photos, price: paise(f.price), prep_minutes: Number(f.prep), is_veg: f.is_veg, active: f.active, highlighted: f.highlighted, groups: f.groups.map((y: Group) => ({ ...y, options: y.options.map((o) => ({ name: o.name, price: paise(o.price || '0') })) })) }); toast('Saved'); nav.navigate('Tabs', { screen: 'Menu' }); });
+    run('save', async () => { await api(p.id ? 'PUT' : 'POST', `${base}/items${p.id ? `/${p.id}` : ''}`, { category_id: cat.id, name: f.name, description: f.description, subtitle: f.subtitle ?? '', photos: f.photos, price: paise(f.price), prep_minutes: Number(f.prep), is_veg: f.is_veg, active: f.active, highlighted: f.highlighted, groups: f.groups.map((y: Group) => ({ ...y, options: y.options.map((o) => ({ name: o.name, price: paise(o.price || '0') })) })) }); toast('Saved'); openTab('Menu'); });
   };
   const photo = () => run('photo', async () => { const u = await choosePhoto([4, 3]); if (u) setF((s: any) => ({ ...s, photos: [...s.photos, u].slice(0, 4) })); });
   const saveGroup = () => { const v = g!.v, bad = !v.name.trim() ? 'Please enter the option group name' : v.options.some((o) => !o.name.trim()) ? 'Please enter every option name' : v.options.some((o) => o.price && !(paise(o.price) >= 0)) ? 'Please check the option price' : null; if (bad) return toast(bad, 'error'); const l = [...f.groups]; l[g!.at] = v; set('groups')(l); setG(null); };

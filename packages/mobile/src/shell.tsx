@@ -27,6 +27,10 @@ const Stack = createNativeStackNavigator();
 export const nav = createNavigationContainerRef<any>();
 /** Clears the history and opens one page, for example after signing in. */
 export const resetTo = (name: string, params?: object) => { if (nav.isReady()) nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name, params }] })); };
+/** Goes back to a page that is already open below, or opens it. A plain navigate() would put a second copy on top each time, and all copies keep loading. */
+export const backTo = (name: string, params?: object) => { if (nav.isReady()) nav.navigate(name, params, { pop: true }); };
+/** Shows a page of the bottom bar. */
+export const openTab = (screen: string, params?: object) => backTo('Tabs', { screen, params });
 
 /** Splash page as drawn: brand green, logo, slogan and progress. */
 function Splash({ logo, bg, segments }: { logo: ImageSourcePropType; bg: string; segments: boolean }) {

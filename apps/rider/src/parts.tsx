@@ -1,4 +1,4 @@
-import { Bar, color, createStore, get, Icon, nav, post, resetTo, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
+import { Bar, color, createStore, get, Icon, nav, openTab, post, resetTo, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -49,6 +49,7 @@ export function openRiderLink(l: any) {
   if (l.screen === 'order' && l.id) nav.navigate('OrderInfo', { id: l.id });
   else if (l.screen === 'chat') nav.navigate('OrderChat', { id: l.id, title: t('Chat with the restaurant') });
   else if (l.screen === 'ticket') nav.navigate('Ticket', { id: l.id });
-  else if (l.screen === 'wallet' || l.screen === 'payouts') nav.navigate('Tabs', { screen: 'Wallet' });
-  else nav.navigate('Tabs', { screen: 'Home' });
+  else if (l.screen === 'documents') nav.navigate('Documents');
+  else if (l.screen === 'wallet' || l.screen === 'payouts') openTab('Wallet');
+  else openTab('Home');
 }

@@ -1,4 +1,4 @@
-import { BackBtn, Bar, Btn, cleanPhone, Field, googleSignIn, GoogleG, LegalLine, Line, nav, Otp, phoneText, Pic, resetTo, saveSession, Screen, sendOtp, t, Tap, Txt, useAction, useOtpLogin, validPhone, x } from '@burpsly/mobile';
+import { BackBtn, backTo, Bar, Btn, cleanPhone, Field, GoogleG, googleSignIn, LegalLine, Line, nav, Otp, phoneText, Pic, resetTo, saveSession, Screen, sendOtp, t, Tap, Txt, useAction, useOtpLogin, validPhone, x } from '@burpsly/mobile';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
@@ -9,7 +9,7 @@ export function afterLogin(isNew: boolean) {
   if (isNew) resetTo('EditProfile', { first: true });
   else resetTo('Tabs');
 }
-const TopRow = () => { const { top } = useSafeAreaInsets(); return <View style={[x.between, { paddingTop: top + 8 }]}><BackBtn /><Tap onPress={() => (nav.canGoBack() && nav.getRootState()!.routes.some((r) => r.name === 'Tabs') ? nav.navigate('Tabs') : resetTo('Tabs'))} label="Skip"><Txt v="big" c="primary">Skip</Txt></Tap></View>; };
+const TopRow = () => { const { top } = useSafeAreaInsets(); return <View style={[x.between, { paddingTop: top + 8 }]}><BackBtn /><Tap onPress={() => (nav.canGoBack() && nav.getRootState()!.routes.some((r) => r.name === 'Tabs') ? backTo('Tabs') : resetTo('Tabs'))} label="Skip"><Txt v="big" c="primary">Skip</Txt></Tap></View>; };
 
 export function Login() {
   const go = useNavigation<any>(), { width } = useWindowDimensions();

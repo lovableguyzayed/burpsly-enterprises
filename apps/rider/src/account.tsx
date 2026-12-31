@@ -46,7 +46,7 @@ export function Vehicle() {
 }
 const DOCS = [['licence', 'Driving licence'], ['rc', 'Vehicle registration (RC)'], ['aadhaar', 'Aadhaar card'], ['insurance', 'Vehicle insurance']] as const;
 export function Documents() {
-  const d = useData('/rider/profile', { live: ['notification'] }), { busy, run } = useAction();
+  const d = useData('/rider/profile', { live: ['notification', 'account'] }), { busy, run } = useAction();
   const S: Record<string, [string, any, any]> = { pending: ['Being checked', 'warning', 'yellowSoft'], approved: ['Approved', 'primary', 'tint'], rejected: ['Rejected', 'error', 'pinkSoft'] };
   return <Screen header={<Header title="Documents" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Txt c="text2">Take a clear photo of each paper. Only the Burpsly team can see them.</Txt><Load from={d}>{() => <>{DOCS.map(([k, l]) => { const doc = d.data.documents.find((y: any) => y.type === k), s = doc && S[doc.status]; return <Card key={k} style={[x.row, x.g12]}><Round icon="file-document-outline" /><View style={[x.flex, x.g4]}><Txt v="bodyB">{l}</Txt>{s ? <Chip text={s[0]} c={s[1]} bg={s[2]} /> : <Txt v="small" c="text2">Not uploaded</Txt>}</View><Btn small kind="soft" icon="upload" title={doc ? 'Upload again' : 'Upload'} busy={busy === k} disabled={Boolean(busy)} onPress={() => run(k, async () => { const r = await choosePhoto([4, 3], false, `/rider/documents/${k}`); if (r !== null) { toast('Uploaded'); await d.reload(); } })} /></Card>; })}</>}</Load></Screen>;
 }

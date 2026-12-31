@@ -55,7 +55,7 @@ at.get('/insights', async (req, res) => {
   const [hours, items, views, rates] = await Promise.all([
     many(`select extract(hour from created_at)::int h, count(*)::int n from order_parts where restaurant_id = $1 and created_at > now() - interval '30 days' and status not in ('rejected','cancelled') group by 1 order by 1`, [id]),
     many(`select i.name, i.photo, sum(i.qty)::int n, sum(i.qty * i.unit_price)::int amount from order_items i join order_parts p on p.id = i.part_id where p.restaurant_id = $1 and p.created_at > now() - interval '30 days' and p.status not in ('rejected','cancelled') group by 1,2 order by 3 desc limit 10`, [id]),
-    many(`select to_char(d,'DD Mon') as day, coalesce(v.views,0)::int n from generate_series(current_date - 6, current_date, interval '1 day') d left join restaurant_views v on v.day = d::date and v.restaurant_id = $1 order by d`, [id]),
+    many(`select to_char(d,'DD Mon') as day, d::date as date, coalesce(v.views,0)::int n from generate_series(current_date - 6, current_date, interval '1 day') d left join restaurant_views v on v.day = d::date and v.restaurant_id = $1 order by d`, [id]),
     one(`select count(*)::int total, count(*) filter (where status = 'delivered')::int delivered, count(*) filter (where status in ('rejected','cancelled'))::int lost, coalesce(avg(item_total) filter (where status = 'delivered'),0)::int average from order_parts where restaurant_id = $1 and created_at > now() - interval '30 days'`, [id]),
   ]);
   res.json({ byHour: Array.from({ length: 24 }, (_, h) => hours.find((x) => x.h === h)?.n ?? 0), items, views, ...rates });
@@ -76,7 +76,7 @@ at.get('/orders', async (req, res) => {
   res.json({ orders: rows, counts: c, next: rows.length === 30 ? rows[29].id : null });
 });
 at.get('/report', async (req, res) => {
-  const rows = await many(`select to_char(d,'DD Mon') as day, count(p.id)::int orders, count(p.id) filter (where p.status = 'delivered')::int delivered, count(p.id) filter (where p.status in ('rejected','cancelled'))::int lost, coalesce(sum(p.item_total) filter (where p.status = 'delivered'),0)::int sales
+  const rows = await many(`select to_char(d,'DD Mon') as day, d::date as date, count(p.id)::int orders, count(p.id) filter (where p.status = 'delivered')::int delivered, count(p.id) filter (where p.status in ('rejected','cancelled'))::int lost, coalesce(sum(p.item_total) filter (where p.status = 'delivered'),0)::int sales
     from generate_series(current_date - 6, current_date, interval '1 day') d left join order_parts p on p.restaurant_id = $1 and p.created_at::date = d::date group by d order by d desc`, [req.outlet.id]);
   res.json(rows);
 });

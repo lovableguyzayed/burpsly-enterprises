@@ -1,4 +1,4 @@
-import { Badge, Btn, call, Card, color, createStore, cache, dateTime, del, Icon, info, items as itemsText, Line, mins, nav, Note, Pair, patch, Photo, Pic, post, Round, rs, Seal, session, share, t, Tap, time, toast, Txt, useData, x, type Color, type IconName } from '@burpsly/mobile';
+import { backTo, Badge, Btn, cache, call, Card, color, createStore, dateTime, del, Icon, info, items as itemsText, Line, mins, nav, Note, openTab, Pair, patch, Photo, Pic, post, Round, rs, Seal, session, share, t, Tap, time, toast, Txt, useData, x, type Color, type IconName } from '@burpsly/mobile';
 import React from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
@@ -23,7 +23,7 @@ export async function reorder(order: any, restaurantId?: number) {
   const r = await post(`/orders/${order.id}/reorder`, { restaurantId });
   cache.set(cartPath(), undefined);
   if (r.skipped.length) toast(t('Not available now: {names}', { names: r.skipped.join(', ') }), 'error');
-  nav.navigate('Cart');
+  backTo('Cart');
 }
 
 export const METHOD: Record<string, string> = { upi: 'UPI', card: 'Card', wallet: 'Wallet', cod: 'Cash' };
@@ -88,7 +88,7 @@ export function openCustomerLink(l: any) {
   else if (l.screen === 'track') nav.navigate('Track', { id: l.id });
   else if (l.screen === 'rate') nav.navigate('Rate', { id: l.id });
   else if (l.screen === 'points') nav.navigate('Points');
-  else if (l.screen === 'offers') nav.navigate('Tabs', { screen: 'Offers' });
+  else if (l.screen === 'offers') openTab('Offers');
   else if (l.screen === 'ticket') nav.navigate('Ticket', { id: l.id });
 }
 

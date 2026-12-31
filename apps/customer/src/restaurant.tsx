@@ -1,4 +1,4 @@
-import { Bar, Btn, Card, Check, Chip, color, copy, day, Empty, Field, Icon, Line, Load, mins, nav, PAD, Photo, phoneText, put, rs, Screen, share, showOnMap, Stars, Stepper, t, Tabs, Tap, toast, Txt, useAction, useData, Veg, weekday, x, call } from '@burpsly/mobile';
+import { backTo, Bar, Btn, call, Card, Check, Chip, color, copy, day, Empty, Field, Icon, Line, Load, mins, nav, PAD, phoneText, Photo, put, rs, Screen, share, showOnMap, Stars, Stepper, t, Tabs, Tap, toast, Txt, useAction, useData, Veg, weekday, x } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
@@ -12,7 +12,7 @@ export const shortCount = (n: number) => (n >= 1000 ? `${Math.floor(n / 100) / 1
 function CartBar({ cart }: { cart: any }) {
   const { bottom } = useSafeAreaInsets();
   if (!cart?.count) return null;
-  return <View style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><Tap label="View Cart" onPress={() => nav.navigate('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
+  return <View style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><Tap label="View Cart" onPress={() => backTo('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
     <View style={[x.center, { minWidth: 22, height: 22, borderRadius: 4, backgroundColor: '#fff', paddingHorizontal: 4 }]}><Txt raw v="smallB" c="primary">{String(cart.count)}</Txt></View><Txt v="bodyM" c="white" style={x.flex}>{t(cart.count === 1 ? '{n} Item added' : '{n} Items added', { n: cart.count })}  |  {rs(cart.bill.itemTotal)}</Txt><View style={{ width: 1, height: 20, backgroundColor: 'rgba(255,255,255,0.5)' }} /><Txt v="bodyM" c="white" style={{ marginLeft: 10 }}>View Cart</Txt><Icon name="arrow-right" size={19} c="white" /></Tap></View>;
 }
 

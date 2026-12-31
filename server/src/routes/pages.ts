@@ -45,18 +45,24 @@ function secure(res: Response) {
   return nonce;
 }
 const box = `<style>[hidden]{display:none!important}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAFCFC;font-family:Inter,system-ui,sans-serif;color:#111A21}main{max-width:360px;padding:24px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#5B6670;line-height:1.5}button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#076C3C;color:#fff;font:600 16px Inter,system-ui;padding:16px;margin-top:16px;cursor:pointer}</style>`;
+const PAY: Record<string, string[]> = {
+  en: ['Burpsly payment', 'Payment received', 'This payment is closed', 'You can go back to the Burpsly app.', 'Pay', 'Order', 'Pay now', 'Checking the payment…', 'We are checking your payment', 'If money was taken, your order will be confirmed in a few minutes. You can go back to the app.', 'The payment page could not load. Please check your internet and try again.'],
+  hi: ['Burpsly पेमेंट', 'पेमेंट मिल गया', 'यह पेमेंट बंद हो चुका है', 'अब आप Burpsly ऐप पर वापस जा सकते हैं।', 'पेमेंट करें', 'ऑर्डर', 'अभी पेमेंट करें', 'पेमेंट जाँचा जा रहा है…', 'हम आपका पेमेंट जाँच रहे हैं', 'अगर पैसे कट गए हैं, तो आपका ऑर्डर कुछ मिनट में पक्का हो जाएगा। आप ऐप पर वापस जा सकते हैं।', 'पेमेंट पेज नहीं खुल सका। इंटरनेट जाँचकर फिर कोशिश करें।'],
+};
 pages.get('/pay/:id', async (req, res) => {
-  const p = await one(`select p.amount, p.status, p.provider_order_id, o.customer_no, o.status order_status, o.payment_type, u.name, u.phone, u.email from payments p join orders o on o.id = p.order_id join users u on u.id = o.user_id where p.provider_order_id = $1`, [req.params.id]);
+  const p = await one(`select p.amount, p.status, p.provider_order_id, o.customer_no, o.status order_status, o.payment_type, u.name, u.phone, u.email, u.language from payments p join orders o on o.id = p.order_id join users u on u.id = o.user_id where p.provider_order_id = $1`, [req.params.id]);
   if (!p || !config.razorpay.id) throw notFound('Payment not found');
   const nonce = secure(res);
-  if (p.status === 'paid' || p.order_status !== 'payment_pending') return void res.type('html').send(shell('Burpsly payment', `<main><h1>${p.status === 'paid' ? 'Payment received' : 'This payment is closed'}</h1><p>You can go back to the Burpsly app.</p></main>`, box));
+  const [title, received, closed, back, pay, order, now, checking, unsure, later, broken] = PAY[p.language] ?? PAY.en, lang = p.language === 'hi' ? 'hi' : 'en';
+  if (p.status === 'paid' || p.order_status !== 'payment_pending') return void res.type('html').send(shell(title, `<main><h1>${p.status === 'paid' ? received : closed}</h1><p>${back}</p></main>`, box, `lang="${lang}"`));
   const options = { key: config.razorpay.id, order_id: p.provider_order_id, amount: p.amount, currency: 'INR', name: 'Burpsly', description: `Order #${p.customer_no}`, prefill: { name: p.name, contact: p.phone ? `+91${p.phone}` : undefined, email: p.email ?? undefined, method: p.payment_type }, theme: { color: '#076C3C' } };
-  res.type('html').send(shell('Burpsly payment', `<main><h1 id="t">Pay ₹${(p.amount / 100).toLocaleString('en-IN')}</h1><p id="m">Order #${esc(p.customer_no)}</p><button id="b">Pay now</button></main>
+  const amount = `₹${(p.amount / 100).toLocaleString('en-IN')}`;
+  res.type('html').send(shell(title, `<main><h1 id="t">${lang === 'hi' ? `${amount} का ${pay}` : `${pay} ${amount}`}</h1><p id="m">${order} #${esc(p.customer_no)}</p><button id="b">${now}</button></main>
 <script nonce="${nonce}" src="https://checkout.razorpay.com/v1/checkout.js"></script><script nonce="${nonce}">
-const o=${JSON.stringify(options).replace(/</g, '\\u003c')},t=document.getElementById('t'),m=document.getElementById('m'),b=document.getElementById('b');
-o.handler=async(r)=>{b.hidden=true;m.textContent='Checking the payment…';try{const x=await fetch('/api/payments/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(r)});if(!x.ok)throw 0;t.textContent='Payment received';m.textContent='You can go back to the Burpsly app.'}catch{t.textContent='We are checking your payment';m.textContent='If money was taken, your order will be confirmed in a few minutes. You can go back to the app.'}};
-const open=()=>{if(!window.Razorpay){m.textContent='The payment page could not load. Please check your internet and try again.';return}new Razorpay(o).open()};b.onclick=open;open();
-</script>`, box));
+const o=${JSON.stringify(options).replace(/</g, '\\u003c')},[received,back,checking,unsure,later,broken]=${JSON.stringify([received, back, checking, unsure, later, broken])},t=document.getElementById('t'),m=document.getElementById('m'),b=document.getElementById('b');
+o.handler=async(r)=>{b.hidden=true;m.textContent=checking;try{const x=await fetch('/api/payments/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(r)});if(!x.ok)throw 0;t.textContent=received;m.textContent=back}catch{t.textContent=unsure;m.textContent=later}};
+const open=()=>{if(!window.Razorpay){m.textContent=broken;return}new Razorpay(o).open()};b.onclick=open;open();
+</script>`, box, `lang="${lang}"`));
 });
 pages.post('/api/payments/verify', async (req, res) => {
   const { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: sig } = req.body ?? {};

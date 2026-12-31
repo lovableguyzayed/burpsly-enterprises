@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export const chosen = createStore<number | null>(null);
 export function useOutlets() {
   const { token } = session.use(), id = chosen.use();
-  const d = useData<any[]>(token ? '/partner/outlets' : null);
+  const d = useData<any[]>(token ? '/partner/outlets' : null, { live: ['account'] });
   const outlet = d.data?.find((o) => o.id === id) ?? d.data?.[0] ?? null;
   return { d, outlet, base: outlet ? `/partner/${outlet.id}` : null };
 }
@@ -52,7 +52,7 @@ export const What = ({ title, body }: { title: string; body: string }) => <Tap l
 
 const TX: Record<string, [string, string, string, Color, Color]> = { order_earning: ['Order', 'Order Earning', 'clipboard-text-outline', 'primary', 'tint'], delivery_fee: ['Delivery Fee', 'Delivery Fee', 'moped', 'primary', 'tint'], commission: ['Platform Commission', 'Commission', 'file-percent', 'orangeDeep', 'creamSoft'], bonus: ['Bonus', 'Other Earning', 'star', 'warning', 'yellowSoft'], payout: ['Settlement', 'Paid to you', 'bank-outline', 'blue', 'blueSoft'], payout_reversal: ['Payout returned', 'Returned', 'bank-transfer-in', 'blue', 'blueSoft'] };
 export const TxRow = ({ r, last, money, when }: { r: any; last: boolean; money: string; when: string }) => { const [title, sub, icon, c, bg] = TX[r.kind] ?? [r.note, '', 'cash', 'primary', 'tint'];
-  return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Square icon={icon} c={c} bg={bg} /><View style={x.flex}><Txt raw v="bodyM">{r.kind === 'order_earning' ? r.note || t(title) : t(title)}</Txt><Txt raw v="small" c="text2">{when}</Txt></View><View style={x.end}><Txt raw v="bodyB" c={r.amount < 0 ? 'error' : 'primary'}>{money}</Txt><Txt v="small" c="text2">{sub}</Txt></View></Tap>; };
+  return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Square icon={icon} c={c} bg={bg} /><View style={x.flex}><Txt raw v="bodyM">{r.kind === 'order_earning' && r.note ? t('Order #{no}', { no: r.note.replace(/\D/g, '') }) : t(title)}</Txt><Txt raw v="small" c="text2">{when}</Txt></View><View style={x.end}><Txt raw v="bodyB" c={r.amount < 0 ? 'error' : 'primary'}>{money}</Txt><Txt v="small" c="text2">{sub}</Txt></View></Tap>; };
 export const LiveNow = () => <Chip text="LIVE" dot />;
 export function openOwnerLink(l: any) {
   if (l.screen === 'order') nav.navigate('Order', { id: l.id });

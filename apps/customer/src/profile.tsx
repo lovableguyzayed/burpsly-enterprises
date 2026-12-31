@@ -1,4 +1,4 @@
-import { addressOf, api, Bar, Bell, Btn, Card, Chip, color, confirm, copy, dateTime, day, del, Empty, Field, Header, Icon, LinkText, Load, MapBox, MenuRow, nav, phoneText, Photo, Pic, Pill, post, Round, rs, Screen, Seal, SectionHead, session, share, t, Tabs, Tap, toast, Txt, useAction, useData, Veg, whereAmI, x, type Color } from '@burpsly/mobile';
+import { addressOf, api, Bar, Bell, Btn, Card, Chip, color, confirm, copy, dateTime, day, del, Empty, Field, Header, Icon, LinkText, Load, MapBox, MenuRow, nav, openTab, phoneText, Photo, Pic, Pill, post, Round, rs, Screen, Seal, SectionHead, session, share, t, Tabs, Tap, toast, Txt, useAction, useData, Veg, whereAmI, x, type Color } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -8,7 +8,7 @@ import { RestaurantCard } from './home';
 
 export function ProfileTab() {
   const { user, token } = session.use(), counts = useData(token ? '/orders/counts' : null, { live: ['order'] }), points = useData(token ? '/points' : null);
-  const orders = (tab: string) => nav.navigate('Tabs', { screen: 'Orders', params: { tab, at: Date.now() } });
+  const orders = (tab: string) => openTab('Orders', { tab, at: Date.now() });
   const menu = (list: [string, string, string, Color, Color, string, object?][]) => <Card style={{ paddingVertical: 2 }}>{list.map(([icon, a, b, c, bg, to, p], i) => <MenuRow key={a} icon={icon} title={a} body={b} c={c} bg={bg} last={i === list.length - 1} onPress={() => nav.navigate(to, p)}>{icon === 'seal' ? <Seal size={24} /> : null}</MenuRow>)}</Card>;
   return <Screen safeBottom={false} header={<Header title="Profile" back={false} right={<View style={[x.row, x.g16]}>{token ? <Bell /> : null}<Tap label="Settings" onPress={() => nav.navigate('Settings')}><Icon name="cog-outline" size={26} /></Tap></View>} />}><Bar />
     {user ? <><Card pad={10}><Tap label="Edit Profile" onPress={() => nav.navigate('EditProfile')} style={[x.row, x.g12, { padding: 4, paddingBottom: 14 }]}><Photo src={user.photo} name={user.name || 'B'} w={56} r={28} /><View style={x.flex}><Txt raw v="sub">{user.name || t('Add your name')}</Txt>{user.email ? <Txt raw v="small" c="text2" n={1}>{user.email}</Txt> : null}{user.phone ? <Txt raw v="small" c="text2">{`+91 ${phoneText(user.phone)}`}</Txt> : null}</View><Icon name="chevron-right" size={22} /></Tap>
@@ -59,7 +59,7 @@ export function Favorites() {
 }
 export function RecentSearches() {
   const d = useData<string[]>('/searches'), { run } = useAction();
-  return <Screen header={<Header title="Recent Searches" right={d.data?.length ? <LinkText icon={null} title="Clear all" onPress={() => run('all', async () => { await del('/searches'); await d.reload(); })} /> : undefined} />}><Load from={d}>{() => d.data!.length ? <Card style={{ paddingVertical: 2 }}>{d.data!.map((s, i) => <View key={s} style={[x.row, x.g12, { paddingVertical: 11 }, i < d.data!.length - 1 && x.bb]}><Icon name="history" c="text2" /><Tap label={s} style={x.flex} onPress={() => nav.navigate('Tabs', { screen: 'Search', params: { term: s, at: Date.now() } })}><Txt raw v="bodyM">{s}</Txt></Tap><Tap label={`${t('Delete')} ${s}`} onPress={() => run(s, async () => { await del(`/searches?term=${encodeURIComponent(s)}`); await d.reload(); })}><Icon name="close" size={18} c="text2" /></Tap></View>)}</Card> : <Empty icon="magnify" title="No recent searches" />}</Load></Screen>;
+  return <Screen header={<Header title="Recent Searches" right={d.data?.length ? <LinkText icon={null} title="Clear all" onPress={() => run('all', async () => { await del('/searches'); await d.reload(); })} /> : undefined} />}><Load from={d}>{() => d.data!.length ? <Card style={{ paddingVertical: 2 }}>{d.data!.map((s, i) => <View key={s} style={[x.row, x.g12, { paddingVertical: 11 }, i < d.data!.length - 1 && x.bb]}><Icon name="history" c="text2" /><Tap label={s} style={x.flex} onPress={() => openTab('Search', { term: s, at: Date.now() })}><Txt raw v="bodyM">{s}</Txt></Tap><Tap label={`${t('Delete')} ${s}`} onPress={() => run(s, async () => { await del(`/searches?term=${encodeURIComponent(s)}`); await d.reload(); })}><Icon name="close" size={18} c="text2" /></Tap></View>)}</Card> : <Empty icon="magnify" title="No recent searches" />}</Load></Screen>;
 }
 export function Points() {
   const d = useData('/points'), { busy, run } = useAction(), p = d.data;

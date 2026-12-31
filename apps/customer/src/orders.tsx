@@ -1,4 +1,4 @@
-import { askReason, Badge, Bar, Btn, call, Card, Chip, color, dateTime, Empty, Field, Header, Icon, info, items as itemsText, Line, LinkText, Load, MapBox, mins, nav, Note, openUrl, Pair, Photo, Pic, Pill, post, put, get, Round, rs, Screen, SearchBox, Sheet, Stars, t, TabBar, Tabs, Tap, toast, Txt, useAction, useData, useDebounced, useLive, Veg, x, type Marker } from '@burpsly/mobile';
+import { askReason, Badge, Bar, Btn, call, Card, Chip, color, dateTime, Empty, Field, get, Header, Icon, info, items as itemsText, Line, LinkText, Load, MapBox, mins, nav, Note, openTab, openUrl, Pair, Photo, Pic, Pill, post, put, Round, rs, Screen, SearchBox, Sheet, Stars, t, TabBar, Tabs, Tap, toast, Txt, useAction, useData, useDebounced, useLive, Veg, x, type Marker } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { View } from 'react-native';
@@ -38,11 +38,11 @@ export function OrdersTab() {
   const extra = more.base === base ? more : { list: [], next: d.data?.next ?? null };
   const { busy, run } = useAction();
   const load = () => { if (extra.next && !busy) run('more', async () => { const r = await get(`${base}&before=${extra.next}`); setMore({ base, list: [...extra.list, ...r.orders], next: r.next }); }); };
-  return <Screen safeBottom={false} header={<View><Header title="My Orders" onBack={() => nav.navigate('Tabs', { screen: 'Home' })} right={<View style={[x.row, x.g16]}><Tap label="Search" onPress={() => { setSearch(!search); setQ(''); }}><Icon name={search ? 'close' : 'magnify'} size={24} /></Tap><Tap label="Filter" onPress={() => setFilter(true)} style={[x.row, x.g6]}><Icon name="filter-variant" size={20} c="primary" /><Txt v="big" c="primary">Filter</Txt></Tap></View>} />
+  return <Screen safeBottom={false} header={<View><Header title="My Orders" onBack={() => openTab('Home')} right={<View style={[x.row, x.g16]}><Tap label="Search" onPress={() => { setSearch(!search); setQ(''); }}><Icon name={search ? 'close' : 'magnify'} size={24} /></Tap><Tap label="Filter" onPress={() => setFilter(true)} style={[x.row, x.g6]}><Icon name="filter-variant" size={20} c="primary" /><Txt v="big" c="primary">Filter</Txt></Tap></View>} />
     <View style={x.limit}>{search ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><SearchBox value={q} onChange={setQ} placeholder="Order number, restaurant or dish" autoFocus /></View> : null}<Tabs value={['preparing', 'on_the_way'].includes(tab) ? 'ongoing' : tab} onChange={setTab} tabs={[['all', 'All Orders'], ['ongoing', 'Ongoing'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]} /></View></View>} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} onEnd={load}><Bar />
     {!signedIn() ? <Empty icon="clipboard-text-outline" title="Please sign in" body="Sign in to see your orders." action="Sign in" onAction={() => nav.navigate('Login')} /> : <>
       {['preparing', 'on_the_way'].includes(tab) ? <Chip text={STATUS[tab]} /> : null}
-      <Load from={d}>{() => { const list = [...d.data.orders, ...extra.list.filter((o) => !d.data.orders.some((y: any) => y.id === o.id))]; return list.length ? <>{list.map((o) => <OrderCard key={o.id} o={o} />)}{extra.next ? <Btn kind="plain" title="Show more" busy={busy === 'more'} onPress={load} /> : null}</> : <Empty icon="clipboard-text-outline" title="No orders here" body={term || days ? 'Try another word or remove the filter.' : 'Your orders will appear here.'} action={term || days ? undefined : 'Find food'} onAction={() => nav.navigate('Tabs', { screen: 'Home' })} />; }}</Load></>}
+      <Load from={d}>{() => { const list = [...d.data.orders, ...extra.list.filter((o) => !d.data.orders.some((y: any) => y.id === o.id))]; return list.length ? <>{list.map((o) => <OrderCard key={o.id} o={o} />)}{extra.next ? <Btn kind="plain" title="Show more" busy={busy === 'more'} onPress={load} /> : null}</> : <Empty icon="clipboard-text-outline" title="No orders here" body={term || days ? 'Try another word or remove the filter.' : 'Your orders will appear here.'} action={term || days ? undefined : 'Find food'} onAction={() => openTab('Home')} />; }}</Load></>}
     <Sheet open={filter} onClose={() => setFilter(false)} title="Filter"><Txt v="bodyB">Order date</Txt><View style={[x.row, x.wrap, x.g8]}>{([[0, 'Any time'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 3 months']] as const).map(([k, l]) => <Pill key={k} text={l} on={days === k} onPress={() => { setDays(k); setFilter(false); }} />)}</View></Sheet>
   </Screen>;
 }
@@ -60,8 +60,8 @@ export function OrderPlaced() {
     <PartnerCard order={o} title />
     {o.bill.saving ? <Note icon="decagram" title={t('You saved {amount} on this order', { amount: rs(o.bill.saving) })} body="Yay! Great choice 🎉" /> : null}
     <Card onPress={() => helpFor(o)} style={[x.row, x.g12]}><View style={x.flex}><Txt v="bodyB">Need help with your order?</Txt><Txt v="small" c="text2">Our support team is here to help you</Txt></View><Icon name="chevron-right" size={22} c="text2" /></Card>
-    <Note icon="ticket-percent" title="Add more to your next order" body="Get more offers and enjoy FREE delivery" onPress={() => nav.navigate('Tabs', { screen: 'Offers' })} right={<Icon name="chevron-right" size={22} c="primary" />} />
-  </>}</Load></Screen><TabBar tabs={TABS} active="Orders" onPress={(n) => nav.navigate('Tabs', { screen: n })} /></View>;
+    <Note icon="ticket-percent" title="Add more to your next order" body="Get more offers and enjoy FREE delivery" onPress={() => openTab('Offers')} right={<Icon name="chevron-right" size={22} c="primary" />} />
+  </>}</Load></Screen><TabBar tabs={TABS} active="Orders" onPress={(n) => openTab(n)} /></View>;
 }
 
 export function Track() {
