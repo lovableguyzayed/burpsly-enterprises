@@ -64,6 +64,9 @@ You can do more | आप और कर सकते हैं
 There is no earlier period to compare with. | तुलना के लिए पहले का समय नहीं है।
 You earned {n}% more than the period before. | आपने पिछली अवधि से {n}% ज़्यादा कमाया।
 You earned {n}% less than the period before. An offer can help. | आपने पिछली अवधि से {n}% कम कमाया। एक ऑफ़र मदद कर सकता है।
+There were no earnings up to this time in the period before. | पिछली अवधि में इस समय तक कोई कमाई नहीं थी।
+You earned {n}% more than the period before up to this time. | इस समय तक आपने पिछली अवधि से {n}% ज़्यादा कमाया।
+You earned {n}% less than the period before up to this time. An offer can help. | इस समय तक आपने पिछली अवधि से {n}% कम कमाया। एक ऑफ़र मदद कर सकता है।
 Earnings Overview | कमाई का सार
 Choose a period | अवधि चुनें
 Later | बाद में
@@ -95,7 +98,7 @@ You are live on Burpsly | आप Burpsly पर लाइव हैं
 Outside your opening hours. Orders start when you open. | अभी खुलने का समय नहीं है। समय होने पर ऑर्डर आएँगे।
 Today’s Orders | आज के ऑर्डर
 from yesterday | कल से
-No earnings yesterday | कल कमाई नहीं हुई
+No earnings by this time yesterday | कल इस समय तक कमाई नहीं हुई थी
 Pending Orders | बाकी ऑर्डर
 View and manage | देखें और सँभालें
 Ratings | रेटिंग

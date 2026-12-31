@@ -1102,6 +1102,35 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const sendPhoto = async (key: string, at: string) => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(png)]), 'a.png'); const r = await fetch(`${base}/api${at}`, { method: 'POST', body: f, headers: { authorization: `Bearer ${key}` } }); assert.equal(r.status, 200); return r.json(); };
 const onDisk = async (file: string) => readFile(path.join(config.uploadDir, file)).then(() => true, () => false);
 
+test('a restaurant compares a running day, week, month and year with the time before up to the same moment', async () => {
+  const { id } = await ok(boss('POST', '/admin/restaurants', { owner_name: 'Delta', owner_phone: '9000000013', name: 'Delta', phone: '9000000013', address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: true })), owner = (await login('9000000013', 'owner')).api, get = (p: string) => ok(owner('GET', `/partner/${id}/${p}`));
+  const book = (at: string, amount: number) => pool.query(`insert into ledger (restaurant_id, kind, amount, note, created_at) values ($1, 'bonus', $2, 'Bonus', ${at})`, [id, amount]);
+  const { calm } = await one('select extract(hour from now()) between 1 and 22 as calm');
+  for (const [unit, by] of [['day', 'daily'], ['week', 'weekly'], ['month', 'monthly'], ['year', 'yearly']]) {
+    const start = `date_trunc('${unit}', now())`, prev = `(${start} - interval '1 ${unit}')`, same = `(${prev} + (now() - ${start}))`;
+    await pool.query('delete from ledger where restaurant_id = $1', [id]);
+    // Now 100. In the period before: 50 until this moment and 800 after it
+    await book('now()', 100); await book(`least(${start} - interval '2 seconds', greatest(${prev}, ${same} - interval '1 minute'))`, 50); await book(`least(${start} - interval '1 second', ${same} + interval '1 minute')`, 800);
+    const { all, day } = await one(`select ${same} >= ${start} as all, to_char(${prev}, 'YYYY-MM-DD') as day`); // on the 31st the month before is over: all of it counts
+    const running = await get(`earnings/analysis?by=${by}`);
+    assert.deepEqual([running.total, running.change, running.next], [100, all ? -88.2 : 100, null], by);
+    if (unit === 'day') { assert.equal((await get('dashboard')).earnings.change, 100); assert.equal((await get('earnings')).todayChange, 100); }
+    if (unit === 'week') { const e = await get('earnings'); assert.equal(e.weekChange, 100); if (calm) assert.equal(e.week7.change, 100); }
+    // A period that is over is compared with all of the one before it
+    await book(`${prev} - interval '1 second'`, 425);
+    const over = await get(`earnings/analysis?by=${by}&date=${day}`);
+    assert.deepEqual([over.total, over.change], [850, 100], by); assert.ok(over.next);
+  }
+  // Views are counted per day: seven full days against the seven before
+  for (const [days, n] of [[8, 10], [1, 30], [0, 5]]) await pool.query('insert into restaurant_views (restaurant_id, day, views) values ($1, current_date - $2::int, $3)', [id, days, n]);
+  const { insights } = await get('dashboard'); assert.deepEqual([insights.views, insights.viewsChange, insights.viewsByDay], [35, 200, [0, 0, 0, 0, 0, 30, 5]]);
+  // Orders: one of yesterday before this moment, one after it
+  const was = await ok(ownerA('GET', `/partner/${A}/dashboard`)), made = [await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]])];
+  for (const [i, sign] of [[0, '-'], [1, '+']] as const) await pool.query(`update order_parts set created_at = now() - interval '1 day' ${sign} interval '2 minutes' where order_id = $1`, [made[i]]);
+  const is = await ok(ownerA('GET', `/partner/${A}/dashboard`)); if (calm) assert.equal(is.orders.diff, was.orders.diff - 1);
+  for (const o of made) await ok(boss('POST', `/admin/orders/${o}/cancel`, { reason: 'Test' }));
+});
+
 test('a customer deletes the account: an open order stops it, then nothing personal is left and the bill stays', async () => {
   const me = await newCustomer('9000000051', 'Meenakshi Testwala', { email: 'meenakshi@example.com', line: 'Rose Villa 77' }), r = await newRider('9000000052', 'Helper One');
   const id = await me.order([[itemA, 1]], undefined, { instructions: 'Ring twice at Rose Villa' }), { customer_no: no, no: ordNo } = await one('select customer_no, no from orders where id = $1', [id]);

@@ -18,29 +18,31 @@ const change = (now: number, before: number) => (before ? Math.round(((now - bef
 const EARN = `('order_earning','commission','delivery_fee','bonus')`;
 
 // ---------- home ----------
+// Today is not over yet: it is compared with yesterday up to the same time, a running week with the week before up to the same time.
 at.get('/dashboard', async (req, res) => {
   const id = req.outlet.id;
   const [o, e, rating, latest, hours, top, views, unread] = await Promise.all([
-    one(`select count(*) filter (where p.created_at >= current_date)::int today, count(*) filter (where p.created_at >= current_date - 1 and p.created_at < current_date)::int yesterday, count(*) filter (where p.status = 'new')::int pending
+    one(`select count(*) filter (where p.created_at >= current_date)::int today, count(*) filter (where p.created_at >= current_date - 1 and p.created_at < now() - interval '1 day')::int yesterday, count(*) filter (where p.status = 'new')::int pending
       from order_parts p join orders o on o.id = p.order_id where p.restaurant_id = $1 and o.status <> 'payment_pending'`, [id]),
-    one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < current_date),0)::float yesterday from ledger where restaurant_id = $1 and kind in ${EARN}`, [id]),
+    one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < now() - interval '1 day'),0)::float yesterday from ledger where restaurant_id = $1 and kind in ${EARN}`, [id]),
     one('select round(avg(food),1) rating, count(*)::int n from restaurant_ratings where restaurant_id = $1', [id]),
     many(`select p.id, p.no, p.status, p.created_at, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, (select sum(qty)::int from order_items i where i.part_id = p.id) items
       from order_parts p join orders o on o.id = p.order_id where p.restaurant_id = $1 and p.status in ('new','accepted','preparing','ready') and o.status <> 'payment_pending' order by p.id desc limit 3`, [id]),
     many(`select extract(hour from created_at)::int h, count(*)::int n from order_parts where restaurant_id = $1 and created_at > now() - interval '30 days' and status not in ('rejected','cancelled') group by 1`, [id]),
     one(`select i.name, i.photo, sum(i.qty)::int n from order_items i join order_parts p on p.id = i.part_id where p.restaurant_id = $1 and p.created_at > now() - interval '30 days' and p.status not in ('rejected','cancelled') group by 1,2 order by 3 desc limit 1`, [id]),
-    many(`select d::date as day, coalesce(v.views,0)::int n from generate_series(current_date - 13, current_date, interval '1 day') d left join restaurant_views v on v.day = d::date and v.restaurant_id = $1 order by 1`, [id]),
+    many(`select d::date as day, coalesce(v.views,0)::int n from generate_series(current_date - 14, current_date, interval '1 day') d left join restaurant_views v on v.day = d::date and v.restaurant_id = $1 order by 1`, [id]),
     one('select count(*)::int n from notifications where user_id = $1 and not read', [req.user.id]),
   ]);
   // Busiest two-hour window of the last 30 days
   const byHour = Array.from({ length: 24 }, (_, h) => hours.find((x) => x.h === h)?.n ?? 0);
   let peak: number | null = null;
   for (let h = 0; h < 23; h++) if (byHour[h] + byHour[h + 1] > (peak == null ? 0 : byHour[peak] + byHour[peak + 1])) peak = h;
-  const week = views.slice(7).reduce((n, x) => n + x.n, 0), last = views.slice(0, 7).reduce((n, x) => n + x.n, 0);
+  // Views are counted per day, so only full days are compared: the seven before today with the seven before those
+  const seen = (from: number) => views.slice(from, from + 7).reduce((n, x) => n + x.n, 0);
   res.json({
     outlet: { id, name: req.outlet.name, code: req.outlet.code, logo: req.outlet.logo, isOpen: req.outlet.is_open, openNow: req.outlet.open_now, approved: req.outlet.approved },
     orders: { today: o.today, diff: o.today - o.yesterday, pending: o.pending }, earnings: { today: e.today, change: change(e.today, e.yesterday) }, rating: rating.rating, ratingCount: rating.n,
-    latest, unread: unread.n, insights: { peak, byHour, top: top ?? null, views: week, viewsChange: change(week, last), viewsByDay: views.slice(7).map((x) => x.n) },
+    latest, unread: unread.n, insights: { peak, byHour, top: top ?? null, views: seen(8), viewsChange: change(seen(7), seen(0)), viewsByDay: views.slice(8).map((x) => x.n) },
   });
 });
 at.post('/open', async (req, res) => {
@@ -229,19 +231,20 @@ at.delete('/offers/:id', async (req, res) => {
 const TX = `select l.id, l.kind, l.amount, l.note, l.created_at, l.part_id from ledger l where l.restaurant_id = $1`;
 at.get('/earnings', async (req, res) => {
   const id = req.outlet.id, s = await getSettings();
-  const e = await one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < current_date),0)::float yesterday,
-    coalesce(sum(amount) filter (where created_at >= date_trunc('week', now())),0)::float week, coalesce(sum(amount) filter (where created_at >= date_trunc('week', now()) - interval '7 days' and created_at < date_trunc('week', now())),0)::float last_week
+  const e = await one(`select coalesce(sum(amount) filter (where created_at >= current_date),0)::float today, coalesce(sum(amount) filter (where created_at >= current_date - 1 and created_at < now() - interval '1 day'),0)::float yesterday,
+    coalesce(sum(amount) filter (where created_at >= date_trunc('week', now())),0)::float week, coalesce(sum(amount) filter (where created_at >= date_trunc('week', now()) - interval '7 days' and created_at < now() - interval '7 days'),0)::float last_week,
+    coalesce(sum(amount) filter (where created_at >= current_date - 13 and created_at < now() - interval '7 days'),0)::float before7
     from ledger where restaurant_id = $1 and kind in ${EARN}`, [id]);
   const { balance } = await one('select coalesce(sum(amount),0)::float balance from ledger where restaurant_id = $1', [id]);
   const last = await one(`select p.amount, p.status, p.created_at, p.done_at, b.type from payouts p join bank_accounts b on b.id = p.bank_account_id where p.restaurant_id = $1 and p.status <> 'rejected' order by p.id desc limit 1`, [id]);
   const next = await one(`select case when extract(hour from now()) < $1 then current_date else current_date + 1 end as day`, [s.settlement_hour]);
   const days = await many(`select to_char(d, 'YYYY-MM-DD') as day, coalesce((select sum(amount) from ledger l where l.restaurant_id = $1 and l.kind in ${EARN} and l.created_at >= d and l.created_at < d + interval '1 day'), 0)::float amount
-    from generate_series(current_date::timestamp - interval '13 days', current_date::timestamp, interval '1 day') d order by d`, [id]);
-  const sum = (l: any[]) => l.reduce((n, d) => n + d.amount, 0), total = sum(days.slice(7));
+    from generate_series(current_date::timestamp - interval '6 days', current_date::timestamp, interval '1 day') d order by d`, [id]);
+  const total = days.reduce((n, d) => n + d.amount, 0);
   // One line per order: item sales and delivery fee less commission. The page of all transactions shows them one by one.
   const recent = await many(`select max(l.id) id, case when l.part_id is null then max(l.kind) else 'order' end as kind, sum(l.amount)::float amount, max(l.note) note, max(l.created_at) created_at, l.part_id, max(p.no) no
     from (select * from ledger where restaurant_id = $1 order by created_at desc, id desc limit 60) l left join order_parts p on p.id = l.part_id group by l.part_id, case when l.part_id is null then l.id end order by max(l.created_at) desc, 1 desc limit 5`, [id]);
-  res.json({ today: e.today, todayChange: change(e.today, e.yesterday), week: e.week, weekChange: change(e.week, e.last_week), balance, last: last ?? null, nextDay: next.day, nextIsToday: next.day === (await one('select current_date d')).d, settlementHour: s.settlement_hour, minWithdrawal: s.min_withdrawal, transactions: await many(`${TX} order by l.created_at desc, l.id desc limit 5`, [id]), week7: { total, change: change(total, sum(days.slice(0, 7))), days: days.slice(7) }, recent });
+  res.json({ today: e.today, todayChange: change(e.today, e.yesterday), week: e.week, weekChange: change(e.week, e.last_week), balance, last: last ?? null, nextDay: next.day, nextIsToday: next.day === (await one('select current_date d')).d, settlementHour: s.settlement_hour, minWithdrawal: s.min_withdrawal, transactions: await many(`${TX} order by l.created_at desc, l.id desc limit 5`, [id]), week7: { total, change: change(total, e.before7), days }, recent });
 });
 at.get('/earnings/analysis', async (req, res) => {
   const id = req.outlet.id, by = ['daily', 'weekly', 'monthly', 'yearly'].includes(String(req.query.by)) ? String(req.query.by) : 'weekly';
@@ -250,9 +253,11 @@ at.get('/earnings/analysis', async (req, res) => {
   const bars = await many(`with r as (select date_trunc($2, $3::timestamp) a, date_trunc($2, $3::timestamp) + ('1 ' || $2)::interval b)
     select to_char(d, 'YYYY-MM-DD"T"HH24:MI') as at, coalesce((select sum(amount) from ledger l where l.restaurant_id = $1 and l.kind in ${EARN} and l.created_at >= d and l.created_at < least(d + $4::interval, r.b)),0)::float amount
     from r, generate_series(r.a, r.b - interval '1 second', $4::interval) d order by d`, [id, unit, day, step]);
-  const sums = async (shift: string) => one(`select coalesce(sum(amount) filter (where kind in ('order_earning','commission')),0)::float orders, coalesce(sum(amount) filter (where kind = 'delivery_fee'),0)::float delivery, coalesce(sum(amount) filter (where kind = 'bonus'),0)::float other, coalesce(sum(amount) filter (where kind in ${EARN}),0)::float total
-    from ledger where restaurant_id = $1 and created_at >= date_trunc($2, $3::timestamp) + $4::interval and created_at < date_trunc($2, $3::timestamp) + $4::interval + ('1 ' || $2)::interval`, [id, unit, day, shift]);
-  const now = await sums('0 days'), before = await sums(`-1 ${unit}`);
+  const now = await one(`select coalesce(sum(amount) filter (where kind in ('order_earning','commission')),0)::float orders, coalesce(sum(amount) filter (where kind = 'delivery_fee'),0)::float delivery, coalesce(sum(amount) filter (where kind = 'bonus'),0)::float other, coalesce(sum(amount) filter (where kind in ${EARN}),0)::float total
+    from ledger where restaurant_id = $1 and created_at >= date_trunc($2, $3::timestamp) and created_at < date_trunc($2, $3::timestamp) + ('1 ' || $2)::interval`, [id, unit, day]);
+  // The period before: all of it, or up to the same time while this period is still running
+  const before = await one(`with r as (select date_trunc($2, $3::timestamp) a, ('1 ' || $2)::interval one) select coalesce(sum(l.amount),0)::float total from r join ledger l on l.restaurant_id = $1 and l.kind in ${EARN}
+    and l.created_at >= r.a - r.one and l.created_at < case when now()::timestamp < r.a + r.one then least(r.a, r.a - r.one + (now()::timestamp - r.a)) else r.a end`, [id, unit, day]);
   const span = await one(`select to_char(date_trunc($1, $2::timestamp),'YYYY-MM-DD') a, to_char(date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval - interval '1 day','YYYY-MM-DD') b, to_char(date_trunc($1, $2::timestamp) - ('1 ' || $1)::interval,'YYYY-MM-DD') prev, to_char(date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval,'YYYY-MM-DD') next, date_trunc($1, $2::timestamp) + ('1 ' || $1)::interval <= now()::timestamp has_next`, [unit, day]);
   res.json({ by, from: span.a, to: span.b, prev: span.prev, next: span.has_next ? span.next : null, bars, ...now, change: change(now.total, before.total), transactions: await many(`${TX} and l.kind <> 'commission' order by l.created_at desc, l.id desc limit 5`, [id]) });
 });
