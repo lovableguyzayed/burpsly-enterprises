@@ -18,7 +18,8 @@ export function useLiveConnection() {
     s.onAny((event, data) => listeners.get(event)?.forEach((f) => f(data)));
     s.on('connect', () => { online.set(true); listeners.get('connect')?.forEach((f) => f(null)); });
     // Without the live connection no order arrives. A small request finds out whether the internet is gone too. Then the bar at the top says so, also on pages that load nothing by themselves.
-    const look = () => { if (online.get()) get('/config').catch(() => {}); };
+    // Not in the background: phones cut the network there, and the bar would show up for a moment when the app comes back.
+    const look = () => { if (online.get() && AppState.currentState !== 'background') get('/config').catch(() => {}); };
     s.on('connect_error', look);
     s.on('disconnect', (why) => { if (why === 'io server disconnect') get('/auth/me').catch(() => {}); else if (why !== 'io client disconnect') look(); });
     if (Platform.OS === 'web') window.addEventListener('offline', look);
