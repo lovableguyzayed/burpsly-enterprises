@@ -6,6 +6,7 @@ import { many, one, pool, transaction } from '../db/pool.ts';
 import { airKm, bad, countTry, inr, notFound, parse, whole } from '../lib.ts';
 import { emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
+import { fileOf } from '../services/closing.ts';
 import { notifyAdmin } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
 import { getSettings } from '../services/settings.ts';
@@ -90,9 +91,8 @@ rider.get('/rider/orders/:id', async (req, res) => {
   res.json(await orders.orderView(Number(req.params.id), 'rider'));
 });
 
-const wallet = (id: number, db?: any) => one(`select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float balance, coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float cash from ledger where rider_id = $1`, [id], db);
 rider.get('/rider/wallet', async (req, res) => {
-  res.json({ ...(await wallet(req.user.id)), min: (await getSettings()).min_withdrawal,
+  res.json({ ...(await orders.riderWallet(req.user.id)), min: (await getSettings()).min_withdrawal,
     rows: await many('select id, kind, amount, note, created_at from ledger where rider_id = $1 order by id desc limit 60', [req.user.id]),
     payouts: await many('select id, amount, status, reference, created_at from payouts where rider_id = $1 order by id desc limit 20', [req.user.id]) });
 });
@@ -102,7 +102,7 @@ rider.post('/rider/withdraw', async (req, res) => {
   await transaction(async (tx) => {
     await tx.query('select user_id from riders where user_id = $1 for update', [req.user.id]);
     if (!(await one('select 1 from bank_accounts where id = $1 and user_id = $2 and not deleted', [b.bank_account_id, req.user.id], tx))) throw bad('Please choose a bank account');
-    const w = await wallet(req.user.id, tx);
+    const w = await orders.riderWallet(req.user.id, tx);
     if (b.amount > w.balance) throw bad('The amount is more than your balance');
     // Customer cash that is not handed in yet stays covered by the balance.
     if (b.amount > w.balance - w.cash) throw bad('Please hand in the collected cash first');
@@ -125,7 +125,7 @@ rider.post('/rider/documents/:type', async (req, res) => {
   if (!['licence', 'rc', 'aadhaar', 'insurance'].includes(type)) throw notFound();
   countTry(`upload:${req.user.id}`, 200, 60 * 60_000, 'Too many photos. Please try again after one hour.');
   await receive(req, res);
-  const name = await store(req.file?.buffer, 'private');
+  const name = await store(req.file?.buffer, 'private', fileOf(req.user.id));
   await pool.query(`insert into rider_documents (user_id, type, file) values ($1,$2,$3) on conflict (user_id, type) do update set file = $3, status = 'pending', created_at = now()`, [req.user.id, type, name]);
   await transaction((tx) => notifyAdmin(tx, 'Rider document uploaded', `${req.user.name}: ${type}`, { page: 'riders', id: req.user.id }));
   res.json({ ok: true });

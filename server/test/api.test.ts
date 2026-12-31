@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -1042,4 +1042,221 @@ test('the earnings page of a restaurant: the last seven days and one line per or
   const { n } = await one('select count(*)::int n from ledger where restaurant_id = $1', [A]); assert.equal(seen.length, n); assert.equal(new Set(seen.map((r) => r.id)).size, n, 'nothing twice');
   assert.deepEqual(seen.map((r) => +new Date(r.created_at)), seen.map((r) => +new Date(r.created_at)).sort((a, b) => b - a));
   await pool.query(`delete from ledger where restaurant_id = $1 and (part_id = $2 or kind = 'bonus')`, [A, p.id]);
+});
+
+// ---------- deleting an account ----------
+/** Somebody who is signed in, made by hand: the tests above have used up the logins of this address. */
+const signedIn = async (id: number, key: string) => { await pool.query(`insert into sessions (token_hash, user_id, expires_at) values ($1,$2,now() + interval '1 hour')`, [sha(key), id]); return client(key); };
+const newCustomer = async (phone: string | null, name: string, more: Record<string, any> = {}) => {
+  const { id } = await one(`insert into users (role, name, phone, email, google_id, referral_code) values ('customer',$1,$2,$3,$4,$5) returning id`, [name, phone, more.email ?? null, more.google ?? null, `R${phone ?? more.google}`.toUpperCase()]);
+  const cash = (await one(`insert into payment_methods (user_id, type, label, is_default) values ($1,'cod','Cash on Delivery',true) returning id`, [id])).id, api = await signedIn(id, `c${id}`);
+  const at = (await ok(api('POST', '/addresses', { label: 'Home', line: more.line ?? 'Line 9', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.9351, lng: 77.6249 }))).id;
+  return { id, api, order: async (items: [number, number][], method = cash, extra: object = {}) => { let c: any; for (const [itemId, qty] of items) c = await ok(api('POST', '/cart/items', { itemId, qty, note: 'less spicy, says Meenakshi' })); return (await ok(api('POST', '/orders', { addressId: at, paymentMethodId: method, expectedTotal: c.bill.total, ...extra }))).id as number; } };
+};
+const newRider = async (phone: string, name: string) => {
+  const { id } = await ok(boss('POST', '/admin/riders', { name, phone, vehicle: 'Bike', plate: 'PB99ZZ9999', city: 'Ludhiana', verified: true })), api = await signedIn(id, `r${id}`);
+  await ok(api('POST', '/rider/location', { lat: 12.931, lng: 77.621 }));
+  return { id: id as number, api };
+};
+/** From the answer of the restaurants to the door. */
+const bring = async (id: number, by: { id: number; api: Api }, owners: Record<number, Api>) => {
+  const parts = await many('select id, restaurant_id r, pickup_code code from order_parts where order_id = $1 order by id', [id]);
+  for (const p of parts) for (const step of ['accept', 'preparing', 'ready']) await ok(act(owners[p.r], p.r, p.id, step));
+  if (!(await one('select rider_id from orders where id = $1', [id])).rider_id) await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId: by.id }));
+  for (const p of parts) { await ok(by.api('POST', `/rider/orders/${id}/arrived`, { partId: p.id })); await ok(act(owners[p.r], p.r, p.id, 'verify-pickup', { code: p.code })); await ok(by.api('POST', `/rider/orders/${id}/picked`, { partId: p.id })); }
+  await ok(by.api('POST', `/rider/orders/${id}/reached`)); await ok(by.api('POST', `/rider/orders/${id}/deliver`, { code: (await one('select delivery_code c from orders where id = $1', [id])).c })); await ok(by.api('POST', `/rider/orders/${id}/done`));
+};
+const remove = async (api: Api) => { await ok(api('POST', '/me/delete/code')); return api('POST', '/me/delete', { code: lastCode() }); };
+/** Every table where one of these words is still written somewhere. */
+const traces = async (...words: string[]) => {
+  const out: string[] = [];
+  for (const { t } of await many(`select tablename t from pg_tables where schemaname = 'public'`)) for (const w of words)
+    if ((await one(`select count(*)::int n from ${t} x where x::text ilike $1`, [`%${w}%`])).n) out.push(`${t}: ${w}`);
+  return out;
+};
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const sendPhoto = async (key: string, at: string) => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(png)]), 'a.png'); const r = await fetch(`${base}/api${at}`, { method: 'POST', body: f, headers: { authorization: `Bearer ${key}` } }); assert.equal(r.status, 200); return r.json(); };
+const onDisk = async (file: string) => readFile(path.join(config.uploadDir, file)).then(() => true, () => false);
+
+test('a customer deletes the account: an open order stops it, then nothing personal is left and the bill stays', async () => {
+  const me = await newCustomer('9000000051', 'Meenakshi Testwala', { email: 'meenakshi@example.com', line: 'Rose Villa 77' }), r = await newRider('9000000052', 'Helper One');
+  const id = await me.order([[itemA, 1]], undefined, { instructions: 'Ring twice at Rose Villa' }), { customer_no: no, no: ordNo } = await one('select customer_no, no from orders where id = $1', [id]);
+  assert.deepEqual((await ok(me.api('GET', '/me/delete'))).block, { kind: 'order', id, no });
+  assert.equal((await fails(me.api('POST', '/me/delete/code'), 409)).code, 'BLOCKED');
+  assert.equal((await fails(me.api('POST', '/me/delete', { code: '123456' }), 409)).code, 'BLOCKED');
+  await bring(id, r, { [A]: ownerA });
+  // Everything a customer can leave behind
+  const first = (await sendPhoto(`c${me.id}`, '/uploads')).url, photo = (await sendPhoto(`c${me.id}`, '/uploads')).url;
+  for (const p of [first, photo]) await ok(me.api('PUT', '/me', { name: 'Meenakshi Testwala', email: 'meenakshi@example.com', photo: p }));
+  const off = await me.order([[itemA, 1]]); await ok(me.api('POST', `/orders/${off}/cancel`, { reason: 'Meenakshi is not at home' })); await pool.query(`insert into refunds (order_id, amount, reason, status) values ($1, 100, 'Meenakshi is not at home', 'done')`, [off]);
+  await ok(me.api('POST', `/orders/${id}/rating`, { overall: 5, rider: 5, comment: 'Great, says Meenakshi', restaurants: [{ restaurantId: A, food: 4, packaging: 5 }] }));
+  await ok(me.api('PUT', `/favorites/restaurants/${A}`, { on: true })).catch(() => {}); await ok(me.api('GET', '/restaurants?q=meenakshi'));
+  await pool.query(`insert into recent_searches (user_id, term) values ($1,'meenakshi') on conflict do nothing`, [me.id]);
+  const t = await ok(me.api('POST', '/tickets', { subject: 'Meenakshi needs help', body: 'Call 9000000051' })); await ok(support('POST', `/admin/tickets/${t.id}/reply`, { body: 'Hello Meenakshi' }));
+  await pool.query(`insert into tickets (phone, role, subject) values ('9000000051','customer','Help with login')`);
+  for (const blocked of [true, false]) await ok(support('POST', `/admin/customers/${me.id}/block`, { blocked }));
+  const api = await signedIn(me.id, 'again'), other = await signedIn(me.id, 'second phone');
+  await pool.query(`insert into points_ledger (user_id, points, reason) values ($1,140,'test')`, [me.id]); await ok(api('POST', '/points/redeem'));
+  const before = await ok(api('GET', '/me/delete')); assert.deepEqual([before.phone, before.block, before.coupons, before.restaurants], ['9000000051', null, 1, 0]); assert.ok(before.points > 0);
+  // The code is only for this, and only the right one works
+  await ok(api('POST', '/me/delete/code')); const code = lastCode(); assert.match(logs.at(-1)!, /account deletion/);
+  await fails(api('POST', '/me/delete/code'), 429, /wait/);
+  assert.equal((await fails(api('POST', '/me/delete', { code: code === '000000' ? '111111' : '000000' }), 400, /Wrong OTP/)).code, 'WRONG_CODE');
+  await fails(api('POST', '/me/delete', {}), 400, /full OTP/);
+  await pool.query(`insert into otps (phone, role, code_hash, expires_at) values ('9000000051','customer',$1, now() + interval '5 minutes')`, [sha('9000000051:customer:777777')]);
+  await fails(api('POST', '/me/delete', { code: '777777' }), 400, /Wrong OTP/);
+  await fails(guest('POST', '/auth/otp/verify', { phone: '9000000051', role: 'customer', code }), 400, /Wrong OTP/);
+  for (const p of [first, photo]) assert.equal(await onDisk(path.basename(p)), true);
+  const both = await Promise.all([api('POST', '/me/delete', { code }), api('POST', '/me/delete', { code })]);
+  assert.equal(both.filter((x) => x.status === 200).length, 1, 'a double tap deletes once');
+  for (const a of [api, other]) await fails(a('GET', '/auth/me'), 401);
+  assert.deepEqual(await traces('Meenakshi', '9000000051', 'Rose Villa'), []);
+  for (const p of [first, photo]) assert.equal(await onDisk(path.basename(p)), false, 'the photo before the last one too');
+  assert.deepEqual(await one('select o.cancel_reason, f.reason from orders o join refunds f on f.order_id = o.id where o.id = $1', [off]), { cancel_reason: 'Cancelled by the customer', reason: 'Cancelled by the customer' });
+  // The business side is still complete
+  const o = await ok(boss('GET', `/admin/orders/${id}`)); assert.deepEqual([o.customer.name, o.customer.phone, o.address.line, o.address.city, o.address.pincode, o.instructions, o.rating.overall, o.rating.comment], ['Deleted account', null, 'Address removed', 'Bengaluru', '560034', '', 5, '']);
+  assert.ok(Math.abs(o.address.lat - 12.9351) > 0.01, 'the exact place is gone'); assert.equal(o.bill.total > 0, true);
+  assert.equal((await ok(ownerA('GET', `/partner/${A}/orders/${o.parts[0].id}`))).customer.name, 'Deleted account');
+  assert.equal((await ok(guest('GET', `/restaurants/${A}/reviews`))).reviews.some((x: any) => x.name === 'Deleted'), false);
+  assert.equal((await ok(boss('GET', `/admin/orders?q=${ordNo}`))).rows[0].customer, 'Deleted account');
+  assert.equal((await ok(boss('GET', '/admin/customers'))).rows.some((x: any) => x.id === me.id), false); assert.equal((await ok(boss('GET', '/admin/customers?status=blocked'))).rows.some((x: any) => x.id === me.id), false);
+  await fails(boss('GET', `/admin/customers/${me.id}`), 404); await fails(support('POST', `/admin/customers/${me.id}/block`, { blocked: false }), 404);
+  assert.equal((await ok(boss('GET', '/admin/activity'))).rows.some((x: any) => x.text === 'A customer deleted the account'), true);
+  // The number is free: whoever signs in with it starts from zero
+  for (const k of ['::1', '127.0.0.1', ipKeyGenerator('::1'), ipKeyGenerator('::ffff:127.0.0.1')]) clearTries(`otp:${k}`);
+  const again = await login('9000000051', 'customer'); assert.equal(again.isNew, true); assert.notEqual(again.user.id, me.id); assert.deepEqual((await ok(again.api('GET', '/orders?tab=all'))).orders ?? [], []);
+});
+
+test('deleting an account: an unpaid order has to be paid or cancelled first, a Google account needs no code, an old friend gets no points', async () => {
+  const me = await newCustomer(null, 'Google Only', { google: 'g-51', email: 'google.only@example.com' });
+  const card = (await ok(me.api('POST', '/payment-methods', { type: 'upi', label: 'Google Pay' }))).id, id = await me.order([[itemA, 1]], card);
+  assert.equal((await ok(me.api('GET', '/me/delete'))).block.kind, 'unpaid');
+  await ok(me.api('POST', `/orders/${id}/cancel`, { reason: 'Changed my mind' }));
+  assert.deepEqual((await ok(me.api('GET', '/me/delete'))).block, null);
+  const friend = await newCustomer('9000000053', 'Friend'), r = { id: (await one(`select id from users where phone = '9000000052'`)).id, api: client(`r${(await one(`select id from users where phone = '9000000052'`)).id}`) };
+  await ok(friend.api('PUT', '/me', { name: 'Friend', referral: 'RG-51' }));
+  await fails(me.api('POST', '/me/delete/code'), 400, /no mobile number/);
+  await ok(me.api('POST', '/me/delete'));
+  assert.deepEqual(await traces('Google Only', 'google.only', 'g-51'), []);
+  await bring(await friend.order([[itemA, 1]]), r, { [A]: ownerA });
+  assert.deepEqual((await many(`select user_id from points_ledger where reason = 'Invite reward' and user_id = any($1)`, [[me.id, friend.id]])).map((x) => x.user_id), [friend.id]);
+  assert.equal((await one('select count(*)::int n from notifications where user_id = $1', [me.id])).n, 0);
+});
+
+test('an order and the deletion of the account at the same moment: only one of them happens', async () => {
+  for (const first of ['order', 'delete']) {
+    const me = await newCustomer(first === 'order' ? '9000000054' : '9000000055', 'Quick'), at = (await one('select id from addresses where user_id = $1', [me.id])).id, cash = (await one('select id from payment_methods where user_id = $1', [me.id])).id;
+    const c = await ok(me.api('POST', '/cart/items', { itemId: itemA, qty: 1 })); await ok(me.api('POST', '/me/delete/code'));
+    const code = lastCode(), order = () => me.api('POST', '/orders', { addressId: at, paymentMethodId: cash, expectedTotal: c.bill.total }), del = () => me.api('POST', '/me/delete', { code });
+    const release = await hold('select id from users where id = $1 for update', [me.id]), one1 = first === 'order' ? order() : del();
+    await waiting(1); const two = first === 'order' ? del() : order(); await waiting(2).finally(release);
+    const [x, y] = await Promise.all([one1, two]);
+    assert.equal(x.status, 200, JSON.stringify(x.body)); assert.ok([400, 401, 409].includes(y.status), JSON.stringify(y));
+    const open = (await one(`select count(*)::int n from orders where user_id = $1`, [me.id])).n; assert.equal(open, first === 'order' ? 1 : 0);
+    if (first === 'order') await ok(boss('POST', `/admin/orders/${x.body.id}/cancel`, { reason: 'Test' }));
+  }
+});
+
+test('a rider deletes the account: first the cash and the money, then papers, place and name are gone', async () => {
+  const r = await newRider('9000000056', 'Harpreet (Testwala)'), key = `r${r.id}`, who = await newCustomer('9000000057', 'Buyer');
+  await ok(who.api('PATCH', '/me/preferences', { language: 'hi' }));
+  const id = await who.order([[itemA, 1], [itemB, 1]]), part = await partOf(id, A);
+  await ok(act(ownerA, A, part.id, 'accept')); await ok(act(ownerB, B, (await partOf(id, B)).id, 'accept'));
+  await ok(boss('POST', `/admin/orders/${id}/rider`, { riderId: r.id }));
+  assert.equal((await ok(r.api('GET', '/me/delete'))).block.kind, 'order');
+  await ok(r.api('POST', `/chats/${part.id}`, { body: 'Harpreet here, at the gate' })); await ok(ownerA('POST', `/chats/${part.id}`, { body: 'Come in' }));
+  // Once this rider was replaced before the pickup, and the next one has the same name
+  const twin = await newRider('9000000062', 'Harpreet (Testwala)'), other = await newCustomer('9000000063', 'Another'), swap = await other.order([[itemA, 1]]), sp = await partOf(swap, A);
+  await ok(act(ownerA, A, sp.id, 'accept')); await pool.query('update orders set rider_id = $2, rider_assigned_at = now() where id = $1', [swap, r.id]); await ok(r.api('POST', `/chats/${sp.id}`, { body: 'On my way' }));
+  await pool.query('update orders set rider_id = $2, rider_assigned_at = now() where id = $1', [swap, twin.id]); await ok(twin.api('POST', `/chats/${sp.id}`, { body: 'I come now' })); await ok(boss('POST', `/admin/orders/${swap}/cancel`, { reason: 'Test' }));
+  await pool.query(`update order_parts set status = 'new' where order_id = $1`, [id]); await bring(id, r, { [A]: ownerA, [B]: ownerB });
+  for (const type of ['licence', 'licence', 'aadhaar']) await sendPhoto(key, `/rider/documents/${type}`);
+  const papers = (await readdir(path.join(config.uploadDir, 'private'))).filter((f) => f.startsWith(`u${r.id}-`)); assert.equal(papers.length, 3, 'the replaced paper too');
+  // Customer cash, then the earnings, also when they are less than the smallest withdrawal
+  const cash = (await ok(r.api('GET', '/me/delete'))).block; assert.equal(cash.kind, 'cash'); await fails(r.api('POST', '/me/delete/code'), 409);
+  assert.equal((await ok(r.api('POST', '/me/delete/payout'))).block.kind, 'cash', 'no money goes out before the cash is in');
+  await ok(finance('POST', `/admin/riders/${r.id}/cash`, { amount: cash.amount }));
+  const rest = (await ok(r.api('GET', '/me/delete'))).block; assert.equal(rest.kind, 'balance'); assert.equal(rest.bank, null); assert.ok(rest.amount < 10000);
+  await fails(r.api('POST', '/me/delete/payout'), 400, /bank account/);
+  await ok(r.api('POST', '/bank-accounts', { type: 'bank', holder: 'Harpreet (Testwala)', account_no: '99887766554433', ifsc: 'HDFC0001234' })); await ok(r.api('POST', '/bank-accounts', { type: 'upi', upi_id: 'harpreet@upi' }));
+  assert.equal((await ok(r.api('GET', '/me/delete'))).block.bank.last4, '4433');
+  const states = await Promise.all([ok(r.api('POST', '/me/delete/payout')), ok(r.api('POST', '/me/delete/payout'))]); for (const s of states) assert.deepEqual(s.block, { kind: 'pending', amount: rest.amount });
+  const sent = await many('select id, amount from payouts where rider_id = $1', [r.id]); assert.deepEqual(sent.map((p) => p.amount), [rest.amount], 'a double tap sends the money once');
+  assert.match((await ok(boss('GET', '/admin/inbox'))).rows.find((n: any) => /Harpreet/.test(n.body) && n.title === 'Withdrawal request').body, /^Rider Harpreet \(Testwala\): ₹[\d.,]+\. The account is being closed\.$/);
+  await ok(finance('POST', `/admin/payouts/${sent[0].id}`, { status: 'paid', reference: 'UTR777' }));
+  // An order that is offered at this moment goes on to the next rider
+  await ok(rider2('POST', '/rider/online', { online: false })); await ok(rider('POST', '/rider/online', { online: false })); await ok(r.api('POST', '/rider/online', { online: true }));
+  const next = await who.order([[itemA, 1]]); await ok(act(ownerA, A, (await partOf(next, A)).id, 'accept'));
+  assert.equal((await one(`select rider_id from rider_offers where order_id = $1 and status = 'offered'`, [next])).rider_id, r.id);
+  await onDuty();
+  const gone = await remove(r.api); assert.equal(gone.status, 200, JSON.stringify(gone.body));
+  await tick(); assert.equal((await one(`select rider_id from rider_offers where order_id = $1 and status = 'offered'`, [next])).rider_id, riderId);
+  await ok(boss('POST', `/admin/orders/${next}/cancel`, { reason: 'Test' }));
+  assert.deepEqual((await many('select sender_name, body from messages where part_id = $1 order by id', [sp.id])), [{ sender_name: '', body: 'On my way' }, { sender_name: 'Harpreet (Testwala)', body: 'I come now' }], 'the other rider with this name keeps it');
+  await ok(twin.api('POST', '/me/delete/code')); await ok(twin.api('POST', '/me/delete', { code: lastCode() }));
+  // The other riders of these tests drive with the same plate.
+  assert.deepEqual((await traces('Harpreet', '9000000056', '99887766554433')), []);
+  assert.deepEqual((await readdir(path.join(config.uploadDir, 'private'))).filter((f) => f.startsWith(`u${r.id}-`)), []);
+  const row = await one('select plate, city, online, verified, lat, lng from riders where user_id = $1', [r.id]); assert.deepEqual(row, { plate: '', city: '', online: false, verified: false, lat: null, lng: null });
+  // What others have received does not name the rider any more, and what they wrote themselves is still there
+  assert.equal((await one(`select body from notifications where user_id = $1 and link->>'screen' = 'track' and link->>'id' = $2 and body like 'राइडर%'`, [who.id, String(id)])).body.startsWith('राइडर आपका ऑर्डर #'), true);
+  assert.equal((await many(`select 1 from notifications where user_id = (select owner_id from restaurants where id = $1) and body like 'The rider will collect order #%'`, [A])).length >= 1, true);
+  assert.deepEqual((await ok(ownerA('GET', `/chats/${part.id}`))).messages.map((m: any) => m.body), ['Come in']);
+  const seen = await ok(boss('GET', `/admin/orders/${id}`)); assert.deepEqual([seen.rider.name, seen.rider.phone, seen.rider.plate, seen.riderFee > 0], ['Deleted account', null, '', true]);
+  assert.equal((await ok(boss('GET', '/admin/riders'))).rows.some((x: any) => x.id === r.id), false); await fails(boss('GET', `/admin/riders/${r.id}`), 404);
+  await fails(boss('PUT', `/admin/riders/${r.id}`, { name: 'Back', phone: '9000000056', vehicle: 'Bike', plate: 'PB99ZZ9999', city: 'X', verified: true }), 404);
+  const paid = (await ok(boss('GET', '/admin/payouts?status=paid'))).rows.find((p: any) => p.id === sent[0].id); assert.deepEqual([paid.name, paid.holder, paid.account_no, paid.reference], ['Deleted account', '', '', 'UTR777']);
+});
+
+test('an owner deletes the account: both restaurants leave Burpsly, an order at that moment is refused, a new owner can take over', async () => {
+  const owner = (await one(`insert into users (role, name, phone) values ('owner','Farida Testwala','9000000058') returning id`)).id, api = await signedIn(owner, 'farida'), who = await newCustomer('9000000059', 'Guest'), r = { id: (await one(`select id from users where phone = '9000000052'`)).id, api: client(`r${(await one(`select id from users where phone = '9000000052'`)).id}`) };
+  const add = async (name: string) => {
+    const { id } = await ok(boss('POST', '/admin/restaurants', { owner_name: 'Farida Testwala', owner_phone: '9000000058', name, phone: '9000000058', address: 'Street 5', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: true }));
+    await pool.query(`update opening_hours set opens = '00:00', closes = '00:00' where restaurant_id = $1`, [id]); await ok(api('POST', `/partner/${id}/open`, { open: true }));
+    const c = await ok(api('POST', `/partner/${id}/categories`, { name: 'Main' }));
+    return { id, item: (await ok(api('POST', `/partner/${id}/items`, { category_id: c.id, name: `Kebab of ${name}`, price: 20000, prep_minutes: 15, is_veg: true, groups: [] }))).id };
+  };
+  const [x, y] = [await add('Delta One'), await add('Delta Two')];
+  assert.deepEqual((await ok(api('GET', '/me/delete'))), { phone: '9000000058', points: 0, coupons: 0, restaurants: 2, block: null });
+  // Somebody is on the payment page
+  const card = (await ok(who.api('POST', '/payment-methods', { type: 'upi', label: 'Google Pay' }))).id, unpaid = await who.order([[x.item, 1]], card);
+  assert.deepEqual((await ok(api('GET', '/me/delete'))).block, { kind: 'paying' }); await ok(who.api('POST', `/orders/${unpaid}/cancel`, { reason: 'x' })); await ok(who.api('DELETE', '/cart'));
+  // An order in each restaurant
+  const id = await who.order([[x.item, 1], [y.item, 1]]), p = await partOf(id, x.id);
+  assert.deepEqual((await ok(api('GET', '/me/delete'))).block, { kind: 'order', id: p.id, no: p.no, outlet: x.id });
+  await bring(id, r, { [x.id]: api, [y.id]: api });
+  const money = await many('select restaurant_id r, sum(amount)::int n from ledger where restaurant_id = any($1) group by 1 order by 1', [[x.id, y.id]]), all = money.reduce((n, m) => n + m.n, 0);
+  assert.deepEqual((await ok(api('GET', '/me/delete'))).block, { kind: 'balance', amount: all, bank: null });
+  await ok(api('POST', '/bank-accounts', { type: 'upi', upi_id: 'farida@upi' })); await ok(api('POST', '/bank-accounts', { type: 'bank', holder: 'Farida Testwala', account_no: '1122334455667', ifsc: 'HDFC0001234' }));
+  assert.deepEqual((await ok(api('POST', '/me/delete/payout'))).block, { kind: 'pending', amount: all });
+  const sent = await many('select id, restaurant_id r, amount n from payouts where restaurant_id = any($1) order by restaurant_id', [[x.id, y.id]]); assert.deepEqual(sent.map(({ r, n }) => ({ r, n })), money);
+  for (const s of sent) await ok(finance('POST', `/admin/payouts/${s.id}`, { status: 'paid', reference: 'UTR888' }));
+  // A customer taps "Place order" in the moment when the restaurant leaves
+  await ok(who.api('DELETE', '/cart')); const c = await ok(who.api('POST', '/cart/items', { itemId: y.item, qty: 1 })), at = (await one('select id from addresses where user_id = $1', [who.id])).id, cash = (await one(`select id from payment_methods where user_id = $1 and type = 'cod'`, [who.id])).id;
+  await ok(api('POST', '/me/delete/code')); const code = lastCode();
+  const release = await hold('select id from restaurants where id = $1 for update', [x.id]), del = api('POST', '/me/delete', { code });
+  await waiting(1); await release(); await ok(del);
+  await fails(who.api('POST', '/orders', { addressId: at, paymentMethodId: cash, expectedTotal: c.bill.total }), 400, /Delta Two is closed now/);
+  await pool.query('update restaurants set is_open = true, approved = true where id = $1', [y.id]);
+  const late = await hold('update restaurants set approved = false where id = $1', [y.id]), order = who.api('POST', '/orders', { addressId: at, paymentMethodId: cash, expectedTotal: c.bill.total });
+  await waiting(1).finally(late); await fails(order, 400, /Delta Two is closed now/);
+  assert.deepEqual(await traces('Farida', '9000000058', '1122334455667'), []);
+  await fails(guest('GET', `/restaurants/${x.id}`), 404);
+  const rows = (await ok(boss('GET', '/admin/restaurants?q=Delta'))).rows; assert.deepEqual(rows.map((k: any) => [k.owner_name, k.owner_phone, k.owner_left, k.approved]), [['Deleted account', null, true, false], ['Deleted account', null, true, false]]);
+  assert.equal((await ok(boss('GET', '/admin/restaurants?status=waiting&q=Delta'))).total, 0, 'nobody waits for an approval');
+  assert.equal((await ok(boss('GET', '/admin/inbox'))).rows[0].body, '"Delta One", "Delta Two": the owner deleted the account.');
+  assert.deepEqual((await many('select type, holder, account_no, upi_id, deleted from bank_accounts where user_id = $1', [owner])), [{ type: 'upi', holder: '', account_no: '', upi_id: '', deleted: true }], 'only the account of the payout is left, and it is empty');
+  await ok(boss('PUT', `/admin/restaurants/${x.id}`, { ...rows.find((k: any) => k.id === x.id), owner_name: 'New Owner', owner_phone: '9000000060', phone: '9000000060', approved: true }));
+  assert.equal((await one('select u.name from restaurants r join users u on u.id = r.owner_id where r.id = $1', [x.id])).name, 'New Owner'); assert.equal((await ok(guest('GET', `/restaurants/${x.id}`))).name ?? 'Delta One', 'Delta One');
+  await ok(boss('PUT', `/admin/restaurants/${x.id}`, { ...rows.find((k: any) => k.id === x.id), owner_name: 'New Owner', owner_phone: '9000000060', phone: '9000000060', approved: false }));
+});
+
+test('trial server: the sample accounts that everybody uses cannot be deleted, an own one can', async () => {
+  const sample = await newCustomer('9876543210', 'Sample'), own = await newCustomer('9000000061', 'Own');
+  config.demo = true;
+  try {
+    assert.deepEqual((await ok(sample.api('GET', '/me/delete'))).block, { kind: 'sample' });
+    await fails(sample.api('POST', '/me/delete', { code: '123456' }), 409, /sample account/);
+    await ok(own.api('POST', '/me/delete/code')); await ok(own.api('POST', '/me/delete', { code: '123456' }));
+  } finally { config.demo = false; }
 });

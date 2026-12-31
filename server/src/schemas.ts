@@ -65,6 +65,7 @@ export const schemas = {
   location: z.object({ lat, lng }),
   online: z.object({ online: z.boolean() }),
   code4: z.object({ code: z.string().regex(/^\d{4}$/, 'Please enter the 4-digit OTP') }),
+  code6: z.object({ code: z.string({ error: 'Please enter the full OTP' }).regex(/^\d{6}$/, 'Please enter the full OTP') }),
   vehicle: z.object({ vehicle: z.enum(['Bike', 'Scooter', 'Bicycle']), plate: z.string().trim().toUpperCase().max(15).default(''), city: opt(60) }).refine((v) => v.vehicle === 'Bicycle' || v.plate.length >= 6, 'Please enter the vehicle number'),
   adminLogin: z.object({ login: text(120, 'your email or username'), password: z.string({ error: 'Please enter your password' }).min(1, 'Please enter your password').max(200), remember: z.boolean().default(false) }),
   reset: z.object({ token: z.string().min(20), password }),

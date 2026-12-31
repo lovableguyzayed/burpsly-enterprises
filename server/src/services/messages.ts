@@ -68,7 +68,7 @@ async function post(url: string, init: RequestInit, service: string, refused: (a
 }
 
 /** Sends a short code by SMS. "log" prints it in this terminal and is for development only. */
-export async function sendCode(phone: string, code: string, purpose: 'login' | 'delivery') {
+export async function sendCode(phone: string, code: string, purpose: 'login' | 'delivery' | 'account deletion') {
   if (config.demo) return;
   const s = config.sms;
   if (s.provider === 'msg91') {
@@ -101,6 +101,25 @@ export async function sendWhatsAppCode(phone: string, code: string) {
         { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }] },
     }),
   }, 'WhatsApp');
+}
+
+/** Somebody deletes the account: takes the name out of what the admins and other people have received. */
+export async function forgetName(tx: Tx, u: { id: number; role: string; name: string; phone: string | null }) {
+  if (u.role === 'owner') return; // these texts name the restaurant, not the owner
+  // For admins: "Rider Asha accepted order #ORD12", "New rider Asha registered", "Rider Asha: ₹500", "Customer Asha blocked".
+  for (const name of [u.name, u.phone]) if (name) {
+    const line = [`^(${u.role === 'rider' ? 'Rider|New rider' : 'Customer'}) ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(:| accepted| went| registered| blocked| unblocked)`, '\\1\\2'];
+    await tx.query('update activity set text = regexp_replace(text, $1, $2) where text ~ $1', line);
+    await tx.query('update notifications set body = regexp_replace(body, $1, $2) where user_id is null and body ~ $1', line);
+  }
+  if (u.role !== 'rider' || !u.name) return;
+  await tx.query(`delete from notifications where user_id is null and link->>'page' = 'riders' and link->>'id' = $1`, [String(u.id)]);
+  // For the customers and restaurants of this rider: "Asha will deliver your order #12".
+  for (const key of ['rider_assigned', 'partner_rider', 'partner_arrived'] as const) for (const lang of ['en', 'hi'] as const) {
+    const after = texts[key][lang][1].replace('{name}', '').split('{no}')[0];
+    await tx.query(`update notifications set body = $3 || substr(body, length($2) + 1) where starts_with(body, $2) and user_id in
+      (select user_id from orders where rider_id = $1 union select r.owner_id from orders o join order_parts p on p.order_id = o.id join restaurants r on r.id = p.restaurant_id where o.rider_id = $1)`, [u.id, u.name + after, (lang === 'hi' ? 'राइडर' : 'The rider') + after]);
+  }
 }
 
 export async function broadcast(tx: Tx, role: string, title: string, body: string): Promise<number> {

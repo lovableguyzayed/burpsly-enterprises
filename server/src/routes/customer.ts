@@ -5,6 +5,7 @@ import { many, one, pool, transaction } from '../db/pool.ts';
 import { airKm, bad, choose, digits, notFound, parse, roadKm, token, whole } from '../lib.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { checkOptions, couponProblem, loadCart } from '../services/cart.ts';
+import { DELETED } from '../services/closing.ts';
 import { cancelOrder, orderView, placeOrder } from '../services/orders.ts';
 import { findPayment, onlineEnabled, startPayment } from '../services/payments.ts';
 import { eta } from '../services/pricing.ts';
@@ -102,7 +103,7 @@ customer.get('/restaurants/:id', optional, async (req, res) => {
 
 customer.get('/restaurants/:id/reviews', async (req, res) => {
   const rid = pid(req.params.id);
-  const rows = await many(`select x.food, x.packaging, t.comment, t.created_at, coalesce(nullif(split_part(u.name,' ',1),''),'Customer') name from restaurant_ratings x join ratings t on t.order_id = x.order_id join users u on u.id = t.user_id
+  const rows = await many(`select x.food, x.packaging, t.comment, t.created_at, case when ${DELETED} then 'Customer' else coalesce(nullif(split_part(u.name,' ',1),''),'Customer') end name from restaurant_ratings x join ratings t on t.order_id = x.order_id join users u on u.id = t.user_id
     where x.restaurant_id = $1 order by t.created_at desc limit 50`, [rid]);
   const s = await one(`select round(avg(food),1) food, round(avg(packaging),1) packaging, count(*)::int total from restaurant_ratings where restaurant_id = $1`, [rid]);
   const stars = await many('select food star, count(*)::int n from restaurant_ratings where restaurant_id = $1 group by food', [rid]);

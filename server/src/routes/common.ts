@@ -8,7 +8,9 @@ import { many, one, pool, transaction } from '../db/pool.ts';
 import { AppError, bad, countTry, notFound, parse, token } from '../lib.ts';
 import { emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
-import { notify, notifyAdmin } from '../services/messages.ts';
+import { closingState, deleteAccount, fileOf, mustBeFree, payOutAll } from '../services/closing.ts';
+import { askCode, checkCode, RESEND_SECONDS, stopGuessing, type Use } from '../services/codes.ts';
+import { notify, notifyAdmin, sendCode } from '../services/messages.ts';
 import { me } from './auth.ts';
 
 export const common = Router();
@@ -34,6 +36,26 @@ common.patch('/me/preferences', need(), async (req, res) => {
   res.json(await me(req.user.id));
 });
 
+// ---------- delete the own account: first what happens, then a code, then it is gone ----------
+const closing = (u: any): Use => `delete:${u.role as 'customer' | 'owner' | 'rider'}`;
+common.get('/me/delete', need(), async (req, res) => { res.json(await closingState(req.user)); });
+common.post('/me/delete/payout', need('owner', 'rider'), async (req, res) => { await payOutAll(req.user.id); res.json(await closingState(req.user)); });
+common.post('/me/delete/code', need(), async (req, res) => {
+  const { phone } = req.user;
+  if (!phone) throw bad('This account has no mobile number');
+  await mustBeFree(req.user);
+  await stopGuessing(phone, closing(req.user));
+  await askCode(phone, closing(req.user), 6, (code) => sendCode(phone, code, 'account deletion'));
+  res.json({ resendIn: RESEND_SECONDS });
+});
+common.post('/me/delete', need(), async (req, res) => {
+  await mustBeFree(req.user);
+  // Somebody who signs in with Google may have no number. Then the login is all there is to check.
+  if (req.user.phone) await checkCode(req.user.phone, closing(req.user), parse(schemas.code6, req.body).code);
+  await deleteAccount(req.user.id);
+  res.json({ ok: true });
+});
+
 common.get('/notifications', need(), async (req, res) => { res.json(await many('select id, title, body, link, read, created_at from notifications where user_id = $1 order by id desc limit 100', [req.user.id])); });
 common.post('/notifications/read', need(), async (req, res) => { await pool.query('update notifications set read = true where user_id = $1 and not read', [req.user.id]); res.json({ ok: true }); });
 
@@ -44,10 +66,10 @@ export function imageType(b: Buffer) {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
   return null;
 }
-export async function store(buffer: Buffer | undefined, folder = '') {
+export async function store(buffer: Buffer | undefined, folder = '', prefix = '') {
   const type = buffer && imageType(buffer);
   if (!buffer || !type) throw bad('Please choose a JPG or PNG photo');
-  const name = `${token(16)}.${type}`;
+  const name = `${prefix}${token(16)}.${type}`;
   await mkdir(path.join(config.uploadDir, folder), { recursive: true });
   await writeFile(path.join(config.uploadDir, folder, name), buffer);
   return name;
@@ -56,7 +78,7 @@ export const receive = (req: any, res: any) => new Promise<void>((ok, no) => upl
 common.post('/uploads', need(), async (req, res) => {
   countTry(`upload:${req.user.id}`, 200, 60 * 60_000, 'Too many photos. Please try again after one hour.');
   await receive(req, res);
-  res.json({ url: '/uploads/' + (await store(req.file?.buffer)) });
+  res.json({ url: '/uploads/' + (await store(req.file?.buffer, '', fileOf(req.user.id))) });
 });
 
 // ---------- support ----------

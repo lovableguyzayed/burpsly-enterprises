@@ -6,6 +6,7 @@ import { many, one, pool, transaction } from '../db/pool.ts';
 import { bad, choose, hashPassword, inr, notFound, parse, realDay, sha, whole } from '../lib.ts';
 import { dropAdmin, dropUser, emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
+import { DELETED } from '../services/closing.ts';
 import { broadcast, logActivity, notify, notifyOwner } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
 import { findPayment, sendRefund } from '../services/payments.ts';
@@ -92,11 +93,11 @@ admin.get('/admin/riders', needAdmin('riders'), async (req, res) => {
   const f: Record<string, string> = { online: 'r.online', offline: 'not r.online', unverified: 'not r.verified', blocked: 'u.blocked', free: `r.online and r.verified and not u.blocked and not exists (select 1 from orders o where o.rider_id = u.id and o.status not in ('delivered','cancelled'))` };
   res.json(await list(req, `select u.id, u.name, u.phone, u.email, u.photo, u.blocked, r.vehicle, r.plate, r.city, r.online, r.verified, r.located_at, (select count(*)::int from orders o where o.rider_id = u.id and o.status = 'delivered') deliveries, (select round(avg(rider),1) from ratings where rider_id = u.id) rating,
       (select coalesce(sum(amount),0)::float from ledger l where l.rider_id = u.id and l.kind in ('cash_collected','cash_deposit')) cash, (select count(*)::int from rider_documents d where d.user_id = u.id and d.status = 'pending') pending_docs, count(*) over()::int as "full"
-    from users u join riders r on r.user_id = u.id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or r.plate ilike $1 or r.city ilike $1) order by u.id desc`, [search(req.query.q)]));
+    from users u join riders r on r.user_id = u.id where ${choose(f, req.query.status) ?? 'true'} and not ${DELETED} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or r.plate ilike $1 or r.city ilike $1) order by u.id desc`, [search(req.query.q)]));
 });
 admin.get('/admin/riders/:id', needAdmin('riders'), async (req, res) => {
   const id = pid(req.params.id);
-  const r = await one(`select u.id, u.name, u.phone, u.email, u.photo, u.blocked, u.created_at, r.vehicle, r.plate, r.city, r.online, r.verified, r.lat, r.lng, r.located_at, (select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float from ledger where rider_id = u.id) balance, (select coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float from ledger where rider_id = u.id) cash from users u join riders r on r.user_id = u.id where u.id = $1`, [id]);
+  const r = await one(`select u.id, u.name, u.phone, u.email, u.photo, u.blocked, u.created_at, r.vehicle, r.plate, r.city, r.online, r.verified, r.lat, r.lng, r.located_at, (select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float from ledger where rider_id = u.id) balance, (select coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float from ledger where rider_id = u.id) cash from users u join riders r on r.user_id = u.id where u.id = $1 and not ${DELETED}`, [id]);
   if (!r) throw notFound('Rider not found');
   res.json({ ...r, documents: await many('select id, type, status, created_at from rider_documents where user_id = $1 order by type', [id]), orders: await many('select id, no, status, total, rider_fee, created_at from orders where rider_id = $1 order by id desc limit 10', [id]) });
 });
@@ -117,7 +118,7 @@ admin.put('/admin/riders/:id', needAdmin('riders'), async (req, res) => {
   if (b.blocked && (await one(`select 1 from orders where rider_id = $1 and status not in ('delivered','cancelled') limit 1`, [id]))) throw bad('This rider has an active order. Give it to another rider first.');
   await transaction(async (tx) => {
     const old = await one('select verified from riders where user_id = $1 for update', [id], tx);
-    if (!(await one(`update users set name=$2, phone=$3, email=$4, blocked=$5 where id=$1 and role='rider' returning id`, [id, b.name, b.phone, b.email ?? null, b.blocked], tx))) throw notFound('Rider not found');
+    if (!(await one(`update users u set name=$2, phone=$3, email=$4, blocked=$5 where id=$1 and role='rider' and not ${DELETED} returning id`, [id, b.name, b.phone, b.email ?? null, b.blocked], tx))) throw notFound('Rider not found');
     await tx.query('update riders set vehicle=$2, plate=$3, city=$4, verified=$5, online = online and $5 and not $6 where user_id=$1', [id, b.vehicle, b.plate, b.city, b.verified, b.blocked]);
     if (b.blocked) { await tx.query('delete from sessions where user_id = $1', [id]); tx.after(() => dropUser(id)); }
     else if (b.verified !== old.verified) { await notify(tx, id, b.verified ? 'rider_verified' : 'rider_on_hold'); tx.after(() => emit(`user:${id}`, 'account')); }
@@ -154,8 +155,8 @@ admin.post('/admin/riders/:id/cash', needAdmin('wallet'), async (req, res) => {
 
 // ---------- restaurants ----------
 admin.get('/admin/restaurants', needAdmin('restaurants'), async (req, res) => {
-  const f: Record<string, string> = { open: 'restaurant_open(r)', closed: 'not restaurant_open(r)', waiting: 'not r.approved' };
-  res.json(await list(req, `select r.id, r.code, r.name, r.logo, r.phone, r.city, r.address, r.state, r.pincode, r.lat, r.lng, r.cuisines, r.approved, r.is_open, restaurant_open(r) open_now, r.commission_pct, r.gstin, r.fssai, u.name owner_name, u.phone owner_phone, (select round(avg(food),1) from restaurant_ratings x where x.restaurant_id = r.id) rating,
+  const f: Record<string, string> = { open: 'restaurant_open(r)', closed: 'not restaurant_open(r)', waiting: `not r.approved and not ${DELETED}` };
+  res.json(await list(req, `select r.id, r.code, r.name, r.logo, r.phone, r.city, r.address, r.state, r.pincode, r.lat, r.lng, r.cuisines, r.approved, r.is_open, restaurant_open(r) open_now, r.commission_pct, r.gstin, r.fssai, u.name owner_name, u.phone owner_phone, ${DELETED} owner_left, (select round(avg(food),1) from restaurant_ratings x where x.restaurant_id = r.id) rating,
       (select count(*)::int from order_parts p where p.restaurant_id = r.id and p.status = 'delivered') orders, (select coalesce(sum(amount),0)::float from ledger l where l.restaurant_id = r.id) balance, count(*) over()::int as "full"
     from restaurants r join users u on u.id = r.owner_id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or r.name ilike $1 or r.code ilike $1 or r.city ilike $1 or u.phone ilike $1 or u.name ilike $1) order by r.id desc`, [search(req.query.q)]));
 });
@@ -187,16 +188,16 @@ admin.put('/admin/restaurants/:id', needAdmin('restaurants'), async (req, res) =
 // ---------- customers ----------
 admin.get('/admin/customers', needAdmin('customers'), async (req, res) => {
   res.json(await list(req, `select u.id, u.name, u.phone, u.email, u.photo, u.blocked, u.created_at, (select count(*)::int from orders o where o.user_id = u.id and o.status = 'delivered') orders, (select coalesce(sum(total),0)::float from orders o where o.user_id = u.id and o.status = 'delivered') spent, (select coalesce(sum(points),0)::int from points_ledger p where p.user_id = u.id) points, count(*) over()::int as "full"
-    from users u where u.role = 'customer' and ${req.query.status === 'blocked' ? 'u.blocked' : 'true'} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or u.email ilike $1) order by u.id desc`, [search(req.query.q)]));
+    from users u where u.role = 'customer' and ${req.query.status === 'blocked' ? 'u.blocked' : 'true'} and not ${DELETED} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or u.email ilike $1) order by u.id desc`, [search(req.query.q)]));
 });
 admin.get('/admin/customers/:id', needAdmin('customers'), async (req, res) => {
-  const id = pid(req.params.id), u = await one(`select id, name, phone, email, photo, blocked, created_at from users where id = $1 and role = 'customer'`, [id]);
+  const id = pid(req.params.id), u = await one(`select id, name, phone, email, photo, blocked, created_at from users u where id = $1 and role = 'customer' and not ${DELETED}`, [id]);
   if (!u) throw notFound('Customer not found');
   res.json({ ...u, addresses: await many('select label, line, city, pincode from addresses where user_id = $1 and not deleted', [id]), orders: await many('select id, no, status, total, created_at from orders where user_id = $1 order by id desc limit 15', [id]) });
 });
 admin.post('/admin/customers/:id/block', needAdmin('customers'), async (req, res) => {
   const id = pid(req.params.id), blocked = Boolean(req.body?.blocked);
-  const u = await one(`update users set blocked = $2 where id = $1 and role = 'customer' returning name, phone`, [id, blocked]);
+  const u = await one(`update users u set blocked = $2 where id = $1 and role = 'customer' and not ${DELETED} returning name, phone`, [id, blocked]);
   if (!u) throw notFound('Customer not found');
   if (blocked) { await pool.query('delete from sessions where user_id = $1', [id]); dropUser(id); }
   await log(req, 'user', `Customer ${u.name || u.phone} ${blocked ? 'blocked' : 'unblocked'}`);

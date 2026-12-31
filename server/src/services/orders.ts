@@ -46,7 +46,9 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
 
     const cod = method.type === 'cod', free = !cod && cart.bill.total < 100; // Razorpay takes ₹1 or more: a bill covered by a coupon needs no payment
     // Locked in one fixed order: two customers with the same restaurants must never wait for each other in a circle.
-    await tx.query('select id from restaurants where id = any($1) order by id for no key update', [cart.groups.map((g) => g.restaurant.id)]);
+    const shops = await many('select name, approved from restaurants where id = any($1) order by id for no key update', [cart.groups.map((g) => g.restaurant.id)], tx);
+    const gone = shops.find((r) => !r.approved); // it left Burpsly while this order was waiting for its turn
+    if (gone) throw bad(`${gone.name} is closed now`);
     let customerNo: string;
     do customerNo = 'SHC' + (1 + Math.floor(Math.random() * 9)) + digits(8); while (await one('select 1 from orders where customer_no = $1', [customerNo], tx));
     const o = await one(`insert into orders (customer_no, user_id, status, address, instructions, item_total, delivery_fee, delivery_saving, packaging_fee, discount, total, coupon_id, coupon_code,
@@ -401,9 +403,9 @@ async function completeDelivery(tx: Tx, o: any) {
     if (o.total) await tx.query(`insert into ledger (rider_id, order_id, kind, amount, note) values ($1,$2,'cash_collected',$3,$4)`, [o.rider_id, o.id, o.total, `Order #${o.no}`]);
   }
   // Referral: both people get points after the new customer's first delivered order.
-  const u = await one('select referred_by from users where id = $1', [o.user_id], tx);
+  const u = await one('select u.referred_by, f.referral_code is null friend_left from users u left join users f on f.id = u.referred_by where u.id = $1', [o.user_id], tx);
   if (u.referred_by && !(await one(`select 1 from orders where user_id = $1 and status = 'delivered' and id <> $2`, [o.user_id, o.id], tx)))
-    for (const id of [o.user_id, u.referred_by]) {
+    for (const id of u.friend_left ? [o.user_id] : [o.user_id, u.referred_by]) {
       await tx.query('insert into points_ledger (user_id, points, reason, order_id) values ($1,$2,$3,$4)', [id, s.points_referral, 'Invite reward', o.id]);
       await notify(tx, id, 'points', { points: s.points_referral }, { screen: 'points' });
     }
@@ -519,8 +521,11 @@ export async function tick() {
   } finally { running = false; }
 }
 
+/** What Burpsly owes a rider, and the customer cash that the rider still has to hand in. */
+export const riderWallet = (id: number, db?: Db) => one(`select coalesce(sum(amount) filter (where kind in ('delivery_earning','bonus','payout','payout_reversal')),0)::float balance, coalesce(sum(amount) filter (where kind in ('cash_collected','cash_deposit')),0)::float cash from ledger where rider_id = $1`, [id], db);
+
 /** One payout is at most 2 crore rupees (the column is an int). What is left follows with the next settlement. */
-const MAX_PAYOUT = 2_000_000_000;
+export const MAX_PAYOUT = 2_000_000_000;
 
 /** Every day at the settlement hour: moves each restaurant's balance into a payout for Finance to send. */
 export async function settle(force = false) {

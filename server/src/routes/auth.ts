@@ -2,21 +2,14 @@ import { Router } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import { bearer, createSession, need } from '../auth.ts';
 import { config } from '../config.ts';
-import { many, one, pool, transaction } from '../db/pool.ts';
+import { one, pool } from '../db/pool.ts';
 import { AppError, bad, checkPassword, countTry, clearTries, digits, hashPassword, parse, safeEqual, sha, token, untry } from '../lib.ts';
 import { dropAdmin } from '../live.ts';
 import { schemas } from '../schemas.ts';
+import { askCode, checkCode, RESEND_SECONDS, stopGuessing } from '../services/codes.ts';
 import { sendCode, sendWhatsAppCode } from '../services/messages.ts';
 
 export const auth = Router();
-const RESEND_SECONDS = 25;
-/** Wrong codes one number may enter in 24 hours. The restaurant code has only 4 digits, so it allows fewer. */
-const WRONG_PER_DAY = { owner: 20, customer: 100, rider: 100 };
-const stopGuessing = async (phone: string, role: keyof typeof WRONG_PER_DAY) => {
-  if (config.demo) return; // the codes of the trial server are public
-  const { wrong } = await one(`select coalesce(sum(least(attempts, 5) - used::int), 0)::int wrong from otps where phone = $1 and role = $2 and created_at > now() - interval '24 hours'`, [phone, role]);
-  if (wrong > WRONG_PER_DAY[role]) throw new AppError(429, 'Too many wrong codes today. Please try again tomorrow or contact support.');
-};
 const fromAddress = (req: any) => `otp:${ipKeyGenerator(req.ip ?? '')}`;
 
 export const me = async (id: number) => {
@@ -46,31 +39,13 @@ auth.post('/otp', async (req, res) => {
   await stopGuessing(phone, role);
   // Stops someone who asks for codes for number after number. Many people on mobile data share one address, so a login that works takes its code off the count.
   if (!config.demo) countTry(fromAddress(req), config.otpPerAddress, 60 * 60_000, 'Too many OTP requests. Please try again after one hour.');
-  const size = role === 'owner' ? 4 : 6, code = config.demo ? '123456'.slice(0, size) : digits(size);
-  // The code is saved before it is sent, one request at a time per number. Otherwise requests that arrive together would all be sent.
-  const { id } = await transaction(async (tx) => {
-    await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`otp:${role}:${phone}`]);
-    const recent = await many(`select extract(epoch from now() - created_at)::int age from otps where phone = $1 and role = $2 and created_at > now() - interval '1 hour' order by created_at desc`, [phone, role], tx);
-    if (recent[0]?.age < RESEND_SECONDS) throw new AppError(429, 'Please wait before asking for a new OTP');
-    if (recent.length >= 6) throw new AppError(429, 'Too many OTP requests. Please try again after one hour.');
-    return one(`insert into otps (phone, role, code_hash, expires_at) values ($1,$2,$3, now() + interval '5 minutes') returning id`, [phone, role, sha(`${phone}:${role}:${code}`)], tx);
-  });
-  try { await (channel === 'whatsapp' ? sendWhatsAppCode(phone, code) : sendCode(phone, code, 'login')); } catch (e) {
-    await pool.query('delete from otps where id = $1', [id]); // nothing was sent, so the next try may follow at once
-    throw e;
-  }
+  await askCode(phone, role, role === 'owner' ? 4 : 6, (code) => (channel === 'whatsapp' ? sendWhatsAppCode(phone, code) : sendCode(phone, code, 'login')));
   res.json({ resendIn: RESEND_SECONDS });
 });
 
 auth.post('/otp/verify', async (req, res) => {
   const { phone, role, code } = parse(schemas.verify, req.body);
-  // Counting and checking happen in one statement, so parallel guesses are all counted.
-  const o = await one(`update otps set attempts = attempts + 1 where id = (select id from otps where phone = $1 and role = $2 order by created_at desc limit 1) and not used and expires_at > now() returning *`, [phone, role]);
-  if (!o) throw bad('This OTP has expired. Please ask for a new one.');
-  if (o.attempts > 5) throw new AppError(429, 'Too many wrong attempts. Please ask for a new OTP.');
-  await stopGuessing(phone, role);
-  if (!safeEqual(o.code_hash, sha(`${phone}:${role}:${code}`))) throw bad('Wrong OTP. Please check and try again.', 'WRONG_CODE');
-  if (!(await one('update otps set used = true where id = $1 and not used returning id', [o.id]))) throw bad('This OTP was already used');
+  await checkCode(phone, role, code);
   untry(fromAddress(req));
   let isNew = false, user;
   if (role === 'customer') ({ user, isNew } = await findOrCreateCustomer({ phone }));
