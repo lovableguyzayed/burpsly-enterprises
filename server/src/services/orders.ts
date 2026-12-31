@@ -41,6 +41,7 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
     if (!cart.groups.length) throw bad('Your cart is empty');
     const problem = cart.groups.flatMap((g) => [g.problem, ...g.lines.map((l: any) => l.problem)]).find(Boolean);
     if (problem) throw bad(problem);
+    if (cart.bill.itemTotal > 1_000_000_000) throw bad('This order is too big. Please remove some items.'); // 1 crore rupees; the database ends at 2.14
     if (cart.bill.total !== input.expectedTotal) throw new AppError(409, 'Prices have changed. Please check your cart again.', 'PRICE_CHANGED');
 
     const cod = method.type === 'cod', free = !cod && cart.bill.total < 100; // Razorpay takes ₹1 or more: a bill covered by a coupon needs no payment

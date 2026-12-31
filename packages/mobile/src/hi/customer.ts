@@ -55,6 +55,7 @@ Remove ({n}) | हटाएँ ({n})
 Place Order | ऑर्डर करें
 Secure Payments. 100% Safe. | सुरक्षित पेमेंट। 100% सेफ़।
 Your cart is empty | आपका कार्ट खाली है
+This order is too big. Please remove some items. | यह ऑर्डर बहुत बड़ा है। कृपया कुछ आइटम हटाएँ।
 Add something tasty from a restaurant near you. | पास के रेस्टोरेंट से कुछ स्वादिष्ट चुनें।
 Find food | खाना खोजें
 Home | होम

@@ -888,3 +888,21 @@ test('after the delivery the office can still call the rider, the customer and t
   assert.equal((await ok(cust('GET', `/orders/${o.id}`))).rider.phone, null);
   assert.equal((await ok(ownerA('GET', `/partner/${A}/orders/${o.part}`))).rider?.phone ?? null, null);
 });
+
+test('a restaurant that earns more than 2.14 crore in a year can open its yearly earnings', async () => {
+  try { // what came in was paid out as well, so the balance stays small
+    await pool.query(`insert into ledger (restaurant_id, kind, amount, note, created_at) select $1, k.kind, k.sign * 100000000, 'big year', date_trunc('year', now()) + n * interval '1 minute' from generate_series(1, 30) n, (values ('order_earning', 1), ('payout', -1)) k(kind, sign)`, [A]);
+    const year = await ok(ownerA('GET', `/partner/${A}/earnings/analysis?by=yearly`));
+    assert.ok(year.total >= 3_000_000_000 && year.bars[0].amount >= 3_000_000_000, `3 crore rupees are shown: ${year.total}`);
+    await ok(ownerA('GET', `/partner/${A}/earnings`));
+  } finally { await pool.query(`delete from ledger where note = 'big year'`); }
+});
+
+test('an order that is too big gets a clear answer, not a server error', async () => {
+  const { id } = await one(`insert into items (restaurant_id, category_id, name, price, prep_minutes, is_veg) select restaurant_id, category_id, 'Gold plate', 10000000, 15, true from items where id = $1 returning id`, [itemA]);
+  try {
+    await ok(cust('DELETE', '/cart')); for (let n = 1; n <= 12; n++) await ok(cust('POST', '/cart/items', { itemId: id, qty: 20, note: `Table ${n}` }));
+    const c = await ok(cust('GET', '/cart')); assert.equal(c.bill.itemTotal, 2_400_000_000);
+    await fails(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }), 400, /too big/);
+  } finally { await ok(cust('DELETE', '/cart')); await pool.query('delete from items where id = $1', [id]); }
+});
