@@ -11,7 +11,7 @@ const Who = ({ src, name, sub }: { src?: string | null; name: string; sub: strin
 
 // ---------- orders ----------
 /** Lists that only the dashboard opens. */
-const FROM_DASHBOARD: [string, string][] = [['pending', 'Pending'], ['delayed', 'Delayed']];
+const FROM_DASHBOARD: [string, string][] = [['needs_rider', 'Without a rider'], ['late', 'Late']];
 export function Orders() {
   const [open, setOpen] = useOpen(), [n, setN] = useState(0), [sp] = useSearchParams();
   return <><Head title="Orders" sub="Find an order, give it to a rider or cancel it" /><List path="/admin/orders" refresh={n} search="Order, customer, phone or restaurant" filters={[...FROM_DASHBOARD.filter(([k]) => k === sp.get('status')), ['active', 'Active'], ['no_rider', 'No rider yet'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['payment_pending', 'Payment pending']]} onRow={(r) => setOpen(r.id)}

@@ -377,7 +377,7 @@ test('every read page answers', async () => {
   for (const p of ['/home', '/restaurants?category=Pizza&sort=rating&rating=1', `/restaurants/${A}`, `/restaurants/${A}/reviews`, `/items/${itemA}`, '/offers', '/orders?tab=completed&q=dosa&days=30', '/orders/counts', '/favorites', '/searches', '/points', '/notifications', '/tickets', '/config', '/route?points=12.9,77.6;12.95,77.61']) await ok(cust('GET', p));
   for (const p of ['dashboard', 'insights', 'orders', 'report', 'menu', 'offers', 'earnings', 'earnings/analysis?by=daily', 'earnings/analysis?by=weekly', 'earnings/analysis?by=monthly', 'earnings/analysis?by=yearly', 'transactions?kind=orders', 'payouts', 'settings', `items/${itemA}`]) await ok(ownerA('GET', `/partner/${A}/${p}`));
   for (const p of ['/rider/earnings?by=day', '/rider/earnings?by=week', '/rider/earnings?by=month', '/rider/orders', '/rider/wallet', '/rider/profile']) await ok(rider('GET', p));
-  for (const p of ['me', 'dashboard', 'badges', 'activity', 'orders?q=ORD1&status=active&city=Bengaluru', 'orders/1', 'riders?status=free&q=one', `riders/${riderId}`, 'restaurants?q=al&status=open', 'customers?q=test', `customers/${custId}`, 'menu?status=veg&q=do', 'payments', 'payouts', 'refunds?status=done', 'cash', 'offers', 'inbox', 'campaigns', 'tickets?status=open', 'reports', 'settings', 'users', 'dashboard/range?days=7', 'dashboard/range?days=30&city=Bengaluru']) await ok(boss('GET', `/admin/${p}`));
+  for (const p of ['me', 'dashboard', 'badges', 'activity', 'orders?q=ORD1&status=active&city=Bengaluru', 'orders/1', 'riders?status=free&q=one', `riders/${riderId}`, 'restaurants?q=al&status=open', 'customers?q=test', `customers/${custId}`, 'menu?status=veg&q=do', 'payments', 'payouts', 'refunds?status=done', 'cash', 'offers', 'inbox', 'campaigns', 'tickets?status=open', 'reports', 'settings', 'users', 'dashboard?city=Bengaluru']) await ok(boss('GET', `/admin/${p}`));
   assert.equal((await ok(boss('GET', '/admin/dashboard'))).now.orders > 0, true);
 });
 test('settings: wrong values are refused, right ones are used', async () => {
@@ -512,7 +512,7 @@ test('a refund whose answer got lost is not sent twice', async () => {
 
 test('impossible dates and numbers never end in a server error', async () => {
   for (const p of ['/orders?days=1.5', '/orders?days=99999999999', '/orders?before=1.5', '/orders?q=%00']) assert.ok((await cust('GET', p)).status < 500, p);
-  for (const p of ['dashboard?date=2026-13-45', 'dashboard/range?date=2026-02-31', 'orders?date=2026-13-45', 'orders?page=99999999999999999999', 'orders?page=1.5']) assert.ok((await boss('GET', `/admin/${p}`)).status < 500, p);
+  for (const p of ['dashboard?date=2026-13-45', 'dashboard?date=2026-02-31', 'orders?date=2026-13-45', 'orders?page=99999999999999999999', 'orders?page=1.5']) assert.ok((await boss('GET', `/admin/${p}`)).status < 500, p);
   for (const p of ['orders?before=1.5', 'transactions?before=1.5', 'earnings/analysis?by=daily&date=2026-13-45']) assert.ok((await ownerA('GET', `/partner/${A}/${p}`)).status < 500, p);
   assert.ok((await rider('GET', '/rider/orders?before=1.5')).status < 500);
   assert.equal((await ok(cust('PUT', '/me', { name: 'Test\u0000 Customer' }))).name, 'Test Customer');
@@ -747,15 +747,41 @@ test('a rider who gets an order from the admin is told about it, once', async ()
   await onDuty();
 });
 
-test('admin: the numbers "Pending" and "Delayed" on the dashboard have a list of the same orders', async () => {
-  const [late, fresh] = [await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]])], list = (status: string) => ok(boss('GET', `/admin/orders?status=${status}`)), ids = async (status: string) => (await list(status)).rows.map((o: any) => o.id);
+test('admin: every number under "Needs your attention" has a list of exactly the same entries', async () => {
+  const [late, fresh, lonely, asked] = [await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]])];
+  const list = (path: string) => ok(boss('GET', `/admin/${path}`)), ids = async (path: string) => (await list(path)).rows.map((o: any) => o.id), todo = async () => (await ok(boss('GET', '/admin/dashboard'))).todo;
   await pool.query(`update orders set confirmed_at = now() - interval '5 hours' where id = $1`, [late]);
-  const { now } = await ok(boss('GET', '/admin/dashboard')), delayed = await ids('delayed'), pending = await ids('pending');
-  assert.ok(delayed.includes(late) && !delayed.includes(fresh), 'only the late order');
-  assert.ok(pending.includes(late) && pending.includes(fresh));
-  assert.equal((await list('delayed')).total, now.delayed); assert.equal((await list('pending')).total, now.pending);
-  for (const id of [late, fresh]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
-  assert.ok(!(await ids('delayed')).includes(late), 'a cancelled order is not late');
+  // The restaurant said yes to these two: one waits for a rider since six minutes, one since a moment.
+  await pool.query(`update order_parts set status = 'accepted', accepted_at = now() - case when order_id = $1 then interval '6 minutes' else interval '1 minute' end where order_id in ($1,$2)`, [lonely, asked]);
+  const complaint = (await ok(cust('POST', '/tickets', { subject: 'One item was missing', body: 'The roti was missing', kind: 'complaint' }))).id, thanks = (await ok(cust('POST', '/tickets', { subject: 'Nice', body: 'I like it', kind: 'feedback' }))).id;
+  const refund = (await one(`insert into refunds (order_id, amount, reason, status) values ($1, 100, 'Test', 'failed') returning id`, [late])).id;
+  const now = await todo(), l = await ids('orders?status=late'), r = await ids('orders?status=needs_rider'), c = await ids('tickets?status=complaints');
+  assert.ok(l.includes(late) && !l.includes(fresh), 'only the late order');
+  assert.ok(r.includes(lonely) && !r.includes(asked) && !r.includes(fresh), 'only the order that waits for long');
+  assert.ok(c.includes(complaint) && !c.includes(thanks), 'praise needs no answer');
+  assert.deepEqual([now.late, now.riders, now.complaints, now.refunds], await Promise.all(['orders?status=late', 'orders?status=needs_rider', 'tickets?status=complaints', 'refunds?status=failed'].map(async (p) => (await list(p)).total)));
+  await pool.query('delete from refunds where id = $1', [refund]); await ok(boss('POST', `/admin/tickets/${complaint}/reply`, { body: 'We are sorry' }));
+  for (const id of [late, fresh, lonely, asked]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  const after = await todo();
+  assert.deepEqual([after.late, after.riders, after.complaints, after.refunds], [now.late - 1, now.riders - 1, now.complaints - 1, now.refunds - 1], 'what is done goes away');
+});
+
+test('admin: the dashboard compares today with yesterday up to the same time, and knows how fast the riders are', async () => {
+  const get = (q = '') => ok(boss('GET', `/admin/dashboard${q}`)), before = await get(), made = [await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]])];
+  // Yesterday: one an hour earlier than now, one later than now. Today: one delivered in 20 minutes, one three hours late.
+  const at = (id: number, created: string, minutes: number | null) => pool.query(`update orders set created_at = ${created}, confirmed_at = ${created}, eta_max = 30, status = case when $2::int is null then 'cancelled' else 'delivered' end, delivered_at = ${created} + $2::int * interval '1 minute' where id = $1`, [id, minutes]);
+  const total = (await one('select total from orders where id = $1', [made[0]])).total, { h, day } = await one(`select extract(hour from now())::int h, (current_date - 1)::text as day`);
+  await at(made[0], `now() - interval '1 day 2 minutes'`, 1); await at(made[1], `now() - interval '1 day' + interval '2 minutes'`, 20);
+  const x = await get();
+  if (h > 0 && h < 23) { assert.equal(x.before.orders, before.before.orders + 1, 'only the order before this time of yesterday'); assert.equal(x.before.revenue, before.before.revenue + total); assert.equal((await get(`?date=${day}`)).now.orders - x.before.orders >= 1, true, 'the page of yesterday has both'); }
+  assert.equal(x.hours.length, h + 1, 'no hour that has not come yet'); assert.equal((await get(`?date=${day}`)).hours.length, 24);
+  await at(made[2], `now() - interval '20 minutes'`, 20);
+  const y = await get();
+  if (h > 0) { assert.equal(y.speed.delivered, x.speed.delivered + 1); assert.equal(y.speed.on_time, x.speed.on_time + 1); }
+  await pool.query(`update orders set confirmed_at = now() - interval '4 hours' where id = $1`, [made[2]]);
+  const z = await get();
+  if (h > 0) { assert.equal(z.speed.on_time, x.speed.on_time, 'four hours are not on time'); assert.ok(z.speed.minutes > y.speed.minutes); }
+  for (const id of made) await pool.query(`update orders set status = 'cancelled', delivered_at = null, cancelled_at = now() where id = $1`, [id]);
 });
 
 test('a word that every object knows is not a filter', async () => {

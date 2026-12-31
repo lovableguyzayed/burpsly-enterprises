@@ -243,6 +243,10 @@ export function minutesTo(rider: { lat: number | null; lng: number | null } | nu
 const ASK_AGAIN_MINUTES = 5;
 /** Admin is told when an order has waited this long for a rider. */
 const NO_RIDER_MINUTES = 5;
+/** Every restaurant has answered, and no rider has the order. */
+const waiting = `o.rider_id is null and o.status in ('confirmed','preparing') and not exists (select 1 from order_parts p where p.order_id = o.id and p.status = 'new')`;
+/** The same, for so long that an admin has to choose a rider. */
+export const needsRider = `${waiting} and (select max(accepted_at) from order_parts p where p.order_id = o.id) < now() - interval '${NO_RIDER_MINUTES} minutes'`;
 /** The app of a rider on duty sends its place every 10 seconds. After this time the app is probably closed. */
 const QUIET_MINUTES = 2;
 
@@ -507,10 +511,9 @@ export async function tick() {
       tx.after(() => emit(`user:${f.rider_id}`, 'offer'));
       if (!o.rider_id && !['delivered', 'cancelled'].includes(o.status)) await offerNext(tx, o);
     }));
-    const waiting = `o.rider_id is null and o.status in ('confirmed','preparing') and not exists (select 1 from order_parts p where p.order_id = o.id and p.status = 'new')`;
     await each('rider search', many(`select o.id from orders o where ${waiting} and not exists (select 1 from rider_offers f where f.order_id = o.id and f.status = 'offered') order by random() limit 50`),
       (w) => transaction(async (tx) => { const o = await lockOrder(tx, w.id); if (!o.rider_id && ['confirmed', 'preparing'].includes(o.status)) await offerNext(tx, o); }));
-    await each('no rider alert', many(`select o.id, o.no from orders o where ${waiting} and (select max(accepted_at) from order_parts p where p.order_id = o.id) < now() - interval '${NO_RIDER_MINUTES} minutes'
+    await each('no rider alert', many(`select o.id, o.no from orders o where ${needsRider}
         and not exists (select 1 from notifications n where n.user_id is null and n.link->>'alert' = 'no_rider' and n.link->>'id' = o.id::text) limit 100`),
       (o) => transaction((tx) => notifyAdmin(tx, 'No rider found', `Order #ORD${o.no} is waiting for a rider. Please choose one.`, { page: 'orders', id: o.id, alert: 'no_rider' })));
   } finally { running = false; }

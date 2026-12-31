@@ -51,7 +51,7 @@ export function Notifications() {
 // ---------- support ----------
 const ROLE: Record<string, string> = { customer: 'Customer', owner: 'Restaurant', rider: 'Rider' };
 /** Lists that only the dashboard opens. */
-const FROM_DASHBOARD: [string, string][] = [['complaints', 'Complaints'], ['rider_issues', 'Rider issues']];
+const FROM_DASHBOARD: [string, string][] = [['complaints', 'Open complaints']];
 export function Support() {
   const [open, setOpen] = useOpen(), [n, setN] = useState(0), [sp] = useSearchParams();
   return <><Head title="Support & Disputes" sub="Questions, complaints and feedback" /><List path="/admin/tickets" refresh={n} search="Subject, name, phone or order" filters={[...FROM_DASHBOARD.filter(([k]) => k === sp.get('status')), ['open', 'Open'], ['answered', 'Answered'], ['resolved', 'Resolved']]} onRow={(r) => setOpen(r.id)} empty="No requests yet" columns={[{ h: 'Request', c: (r) => <><b>{r.subject}</b><small className="clip">{r.last}</small></> }, { h: 'From', c: (r) => <><b>{r.name}</b><small>{ROLE[r.role]}</small></> }, { h: 'Kind', c: (r) => <Chip tone={r.kind === 'complaint' ? 'red' : r.kind === 'feedback' ? 'violet' : 'blue'}>{r.kind === 'complaint' ? 'Complaint' : r.kind === 'feedback' ? 'Feedback' : 'Help'}</Chip> }, { h: 'Order', c: (r) => (r.order_no ? `#ORD${r.order_no}` : '–') }, { h: 'Updated', c: (r) => dateTime(r.updated_at) }, { h: 'Status', c: (r) => <Status s={r.status} /> }]} />{open ? <Ticket key={open} id={open} onClose={() => setOpen(null)} onChange={() => setN((k) => k + 1)} /> : null}</>;
