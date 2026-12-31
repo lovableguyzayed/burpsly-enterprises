@@ -18,7 +18,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
   - **Issue 49** (Google login sirf pakke email par).
 - Samples 11 aur 14 ka code `docs/ui-samples/proposal.patch` me hai. Ek hi lagana ho to: 14 ke liye `git apply --include=packages/mobile/src/shell.tsx docs/ui-samples/proposal.patch`, 11 ke liye `--include=apps/restaurant/src/auth.tsx`.
 - Automatic tests: 80 me se 80 pass (32 purane, 48 naye). Type check saaf. Charon web apps bane.
-- Ye sab abhi sirf is branch par hai. Trial server aur phone ke apps me tab aayega jab user branch ko trial par daalega.
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026) par ye saare badlav usme mila diye. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -81,7 +81,7 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 9. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya.
 10. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 11. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-12. Fixes ko trial par daalna: branch `claude/gracious-keller-33dj4h` me milana, phir Render par "Manual Deploy".
+12. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Code trial branch me pahunch chuka hai.
 
 ### Zaroori nahi, sirf sujhav
 
@@ -291,6 +291,8 @@ User ne "IMPLEMENT KARO" likha. Samples 1 se 10, 12 aur 13 app me banaye, har sc
 | 13 | Rider: naya order, dono button neeche tike | Browser: 4 phone size, 1 se 4 restaurants |
 
 Aakhir me: naye apps se poora order (galat code, double tap, rating, admin tak) pass; purane apps (`492c159`) naye server ke saath poora order pass; 80 me se 80 test pass.
+
+**Trial ka update, pehle yahin chala kar dekha:** purane version (`492c159`) se sample data aur ek chalu order banaya, phir usi database par naya version Render wali hi commands aur Node 22.18.0 ke saath chalaya. Data wahi raha, purane login chalte rahe, purane version par shuru hua order naye par deliver hua, phone ke teeno updates bane aur unka code APK 1.0.3 ke engine se mel khata hai. Asli trial server ko haath nahi lagaya. Update ke baad admin ko purane atke hue orders ke liye ek-ek baar "No rider found" ki khabar aayegi, ye sahi hai.
 
 ## Sample se chhote farak
 
