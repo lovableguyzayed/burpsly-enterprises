@@ -3,18 +3,13 @@ import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cartApi, choice, nearQuery, needLogin, useCart } from './parts';
+import { CartBar, cartApi, choice, nearQuery, needLogin, useCart } from './parts';
 
 const FloatBtn = ({ icon, onPress, label, on }: { icon: string; onPress: () => void; label: string; on?: boolean }) => <Tap onPress={onPress} label={label} selected={on} style={[x.center, { width: 38, height: 38, borderRadius: 19, backgroundColor: '#fff' }]}><Icon name={icon} size={23} c={on ? 'error' : 'text'} /></Tap>;
 const back = () => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs'));
 export const shortCount = (n: number) => (n >= 1000 ? `${Math.floor(n / 100) / 10}K` : String(n));
 
-function CartBar({ cart }: { cart: any }) {
-  const { bottom } = useSafeAreaInsets();
-  if (!cart?.count) return null;
-  return <View style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><Tap label="View Cart" onPress={() => backTo('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
-    <View style={[x.center, { minWidth: 22, height: 22, borderRadius: 4, backgroundColor: '#fff', paddingHorizontal: 4 }]}><Txt raw v="smallB" c="primary">{String(cart.count)}</Txt></View><Txt v="bodyM" c="white" style={x.flex}>{t(cart.count === 1 ? '{n} Item added' : '{n} Items added', { n: cart.count })}  |  {rs(cart.bill.itemTotal)}</Txt><View style={{ width: 1, height: 20, backgroundColor: 'rgba(255,255,255,0.5)' }} /><Txt v="bodyM" c="white" style={{ marginLeft: 10 }}>View Cart</Txt><Icon name="arrow-right" size={19} c="white" /></Tap></View>;
-}
+const CartBelow = ({ cart }: { cart: any }) => { const { bottom } = useSafeAreaInsets(); return <View pointerEvents="box-none" style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><CartBar cart={cart} /></View>; };
 
 export function Restaurant() {
   const { id } = useRoute<any>().params, c = choice.use(), { top } = useSafeAreaInsets(), { width } = useWindowDimensions();
@@ -38,7 +33,7 @@ export function Restaurant() {
           {r.categories.map((k: any) => { const l = list.filter((i: any) => i.category_id === k.id); return l.length ? <View key={k.id}><Txt v="bodyB">{k.name}</Txt>{l.map((i: any, n: number) => row(i, n === l.length - 1))}</View> : null; })}
           {best.length ? <View><Txt v="bodyB">Bestsellers</Txt>{best.map((i: any, n: number) => row(i, n === best.length - 1))}</View> : null}{!list.length ? <Empty icon="silverware" title="No items to show" /> : null}</> : tab === 'reviews' ? <Reviews id={r.id} /> : <Info r={r} />}
       </View></View></ScrollView>
-    <View pointerEvents="box-none" style={[x.abs, x.between, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><FloatBtn icon={r.favorite ? 'heart' : 'heart-outline'} on={r.favorite} label="Favorite" onPress={like} /></View><CartBar cart={cart.data} /></>; }}</Load>
+    <View pointerEvents="box-none" style={[x.abs, x.between, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><FloatBtn icon={r.favorite ? 'heart' : 'heart-outline'} on={r.favorite} label="Favorite" onPress={like} /></View><CartBelow cart={cart.data} /></>; }}</Load>
     {!r ? <View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View> : null}</View>;
 }
 function Reviews({ id }: { id: number }) {

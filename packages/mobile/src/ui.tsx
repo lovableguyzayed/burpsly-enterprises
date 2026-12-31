@@ -189,7 +189,7 @@ export const Load = ({ from, children }: { from: Loaded; children: () => ReactNo
 
 export const SectionHead = ({ title, action, onAction, v = 'sub' }: { title: string; action?: string; onAction?: () => void; v?: Variant }) => <View style={x.between}><Txt v={v} style={{ flexShrink: 1 }}>{title}</Txt>{action ? <LinkText title={action} onPress={onAction!} /> : null}</View>;
 export const Tabs = ({ tabs, value, onChange, style }: { tabs: [string, string][]; value: string; onChange: (v: string) => void; style?: StyleProp<ViewStyle> }) => (
-  <View style={[x.row, x.bb, style]} accessibilityRole="tablist">{tabs.map(([k, label]) => <Tap key={k} role="tab" selected={k === value} label={label} onPress={() => onChange(k)} style={[x.center, { flex: 1, paddingVertical: 12, borderBottomWidth: 2.4, borderColor: k === value ? color.primary : 'transparent' }]}><Txt v={k === value ? 'bodyB' : 'body'} c={k === value ? 'primary' : 'text2'} n={1} style={x.textC}>{label}</Txt></Tap>)}</View>
+  <View style={[x.row, x.bb, style]} accessibilityRole="tablist">{tabs.map(([k, label]) => <Tap key={k} role="tab" selected={k === value} label={label} onPress={() => onChange(k)} style={[x.center, { flex: 1, paddingVertical: 12, borderBottomWidth: 2.4, borderColor: k === value ? color.primary : 'transparent' }]}><Txt v={k === value ? 'bodyB' : 'body'} c={k === value ? 'primary' : 'text2'} n={1} style={[x.textC, { fontSize: 13 }]}>{label}</Txt></Tap>)}</View>
 );
 /** One line of a settings list. */
 export const MenuRow = ({ icon, title, body, onPress, c = 'primary', bg = 'tint', right, last, children }: { icon: IconName; title: string; body?: string; onPress?: () => void; c?: Color; bg?: Color; right?: ReactNode; last?: boolean; children?: ReactNode }) => (

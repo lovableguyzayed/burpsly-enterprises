@@ -1,6 +1,7 @@
 import { backTo, Badge, Btn, cache, call, Card, color, createStore, dateTime, del, Icon, info, items as itemsText, Line, mins, nav, Note, openTab, Pair, patch, Photo, Pic, post, Round, rs, Seal, session, share, t, Tap, time, toast, Txt, useData, x, type Color, type IconName } from '@burpsly/mobile';
 import React from 'react';
 import { useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Address and payment method chosen for this order. Empty means the default ones. */
 export const choice = createStore<{ address: any | null; methodId: number | null }>({ address: null, methodId: null });
@@ -47,7 +48,7 @@ export function Timeline({ order }: { order: any }) {
     <View key={k} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
       {i > 0 ? <View style={{ position: 'absolute', top: 14, left: '-28%', width: '56%', borderTopWidth: 1.6, borderStyle: 'dashed', borderColor: done ? color.success : '#D3D9DC' }} /> : null}
       <Round size={29} icon={i < at || (i === 0 && done) ? 'check-bold' : icon} iconSize={16} c={done ? 'white' : 'text2'} bg={done ? 'bright' : 'grey'} />
-      <Txt v={i === at ? 'tiny' : 'tiny'} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 9.5 }}>{time(order.times[k])}</Txt> : null}
+      <Txt v={i === at ? 'tiny' : 'tiny'} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 11 }}>{time(order.times[k])}</Txt> : null}
     </View>); })}</View>;
 }
 
@@ -102,3 +103,12 @@ export const TABS = [
   { name: 'Offers', label: 'Offers', icon: 'tag-outline', activeIcon: 'tag' },
   { name: 'Profile', label: 'Profile', icon: 'account-outline', activeIcon: 'account' },
 ];
+
+/** The cart in one line, one tap away. */
+export const CartBar = ({ cart }: { cart: any }) => !cart?.count ? null : <Tap label="View Cart" onPress={() => backTo('Cart')} style={[x.row, x.g10, { backgroundColor: color.cta, borderRadius: 9, paddingHorizontal: 14, minHeight: 48 }]}>
+  <View style={[x.center, { minWidth: 22, height: 22, borderRadius: 4, backgroundColor: '#fff', paddingHorizontal: 4 }]}><Txt raw v="smallB" c="primary">{String(cart.count)}</Txt></View><Txt v="bodyM" c="white" style={x.flex}>{t(cart.count === 1 ? '{n} Item added' : '{n} Items added', { n: cart.count })}  |  {rs(cart.bill.itemTotal)}</Txt><View style={{ width: 1, height: 20, backgroundColor: 'rgba(255,255,255,0.5)' }} /><Txt v="bodyM" c="white" style={{ marginLeft: 10 }}>View Cart</Txt><Icon name="arrow-right" size={19} c="white" /></Tap>;
+/** Pages where food is looked for keep the cart in sight, so a dish of a second restaurant can be added. tab: the tab bar follows below. */
+export function WithCart({ children, tab }: { children: React.ReactNode; tab?: boolean }) {
+  const { data } = useCart(), { bottom } = useSafeAreaInsets();
+  return <View style={x.page}>{children}{data?.count ? <View style={[x.limit, { paddingHorizontal: 12, paddingTop: 8, paddingBottom: tab ? 8 : Math.max(bottom, 12) }]}><CartBar cart={data} /></View> : null}</View>;
+}

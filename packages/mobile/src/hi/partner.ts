@@ -507,6 +507,7 @@ Chat with the restaurant | रेस्टोरेंट से चैट
 Your earnings | आपकी कमाई
 Paid online | ऑनलाइन पेमेंट
 Pickup | पिकअप
+Pickup {n} | पिकअप {n}
 Drop | ड्रॉप
 {n} mins | {n} मिनट
 ETA | समय

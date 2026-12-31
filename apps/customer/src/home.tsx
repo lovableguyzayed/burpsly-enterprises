@@ -3,7 +3,7 @@ import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { choice, nearQuery, needLogin, reorder } from './parts';
+import { choice, nearQuery, needLogin, reorder, WithCart } from './parts';
 
 // ---------- offers ----------
 export const offerLines = (c: any) => ({
@@ -34,7 +34,7 @@ const OfferCard = ({ c, wide }: { c: any; wide?: boolean }) => { const l = offer
 
 export function OffersTab() {
   const { address } = choice.use(), d = useData<any[]>(`/offers?near=1&${nearQuery(address)}`);
-  return <Screen safeBottom={false} header={<Header title="Offers" back={false} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => d.data!.length ? <><Txt c="text2">Tap an offer to copy its code. Then paste it in your cart.</Txt>{d.data!.map((c) => <OfferCard key={c.id} c={c} wide />)}</> : <Empty icon="tag-outline" title="No offers right now" body="Please look again later." />}</Load></Screen>;
+  return <WithCart tab><Screen safeBottom={false} header={<Header title="Offers" back={false} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => d.data!.length ? <><Txt c="text2">Tap an offer to copy its code. Then paste it in your cart.</Txt>{d.data!.map((c) => <OfferCard key={c.id} c={c} wide />)}</> : <Empty icon="tag-outline" title="No offers right now" body="Please look again later." />}</Load></Screen></WithCart>;
 }
 
 // ---------- restaurants ----------
@@ -50,7 +50,7 @@ export function HomeTab() {
   const [filter, setFilter] = useState(false);
   const { busy, run } = useAction();
   useEffect(() => { if (d.data) unread.set(d.data.unread); }, [d.data]);
-  return <Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ paddingTop: top + 14, gap: 14 }}><Bar />
+  return <WithCart tab><Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ paddingTop: top + 14, gap: 14 }}><Bar />
     <View style={x.between}><View style={x.flex}><Txt c="text2">{user?.name ? t('Hi {name}! 👋', { name: user.name.split(' ')[0] }) : 'Hi! 👋'}</Txt><Txt v="title">{t('What would you\nlike to eat today?')}</Txt></View>
       <View style={[x.row, x.g12]}>{token ? <><Bell /><Tap label="GreenPoints" onPress={() => nav.navigate('Points')} style={[x.row, x.g8, { backgroundColor: color.tint, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 }]}><Seal size={26} /><View style={x.center}><Txt raw v="bodyB" c="primary">{String(d.data?.user?.points ?? user?.points ?? 0)}</Txt><Txt v="tiny" c="primary">GreenPoints</Txt></View></Tap></> : <Btn small title="Sign in" onPress={() => nav.navigate('Login')} />}</View></View>
     <View style={[x.row, x.g8]}><Tap label="Search" onPress={() => openTab('Search', { focus: Date.now() })} style={[x.row, x.g10, x.flex, { borderWidth: 1, borderColor: color.border, borderRadius: 9, paddingHorizontal: 12, minHeight: 42, backgroundColor: '#fff' }]}><Icon name="magnify" size={20} c="text2" /><Txt c="text2" n={1} style={x.flex}>Search for “Pizza”, “Biryani”, “Burger”...</Txt></Tap><Tap label="Filter" onPress={() => setFilter(true)} style={[x.center, { width: 42, height: 42, borderWidth: 1, borderColor: color.border, borderRadius: 9, backgroundColor: '#fff' }]}><Icon name="tune-variant" size={20} /></Tap></View>
@@ -63,7 +63,7 @@ export function HomeTab() {
       {h.restaurants.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -PAD }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 14 }}>{h.restaurants.map((r: any) => <RestaurantCard key={r.id} r={r} />)}</ScrollView> : <Empty icon="store-outline" title="No restaurants here yet" body="No restaurant delivers to this address. Try another address." action="Change address" onAction={() => { if (needLogin()) nav.navigate('Addresses'); }} />}
     </>; }}</Load>
     <Filter open={filter} onClose={() => setFilter(false)} value={{}} onApply={(f) => nav.navigate('Browse', { filter: f })} />
-  </Screen>;
+  </Screen></WithCart>;
 }
 
 // ---------- search and filter ----------
@@ -91,7 +91,7 @@ const FilterBtn = ({ f, onPress }: { f: F; onPress: () => void }) => { const n =
 export function Browse() {
   const p = useRoute<any>().params ?? {};
   const [f, setF] = useState<F>(p.filter ?? {}), [open, setOpen] = useState(false);
-  return <Screen header={<Header title={p.category || 'All restaurants'} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar /><Results category={p.category} filter={f} /><Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} /></Screen>;
+  return <WithCart><Screen header={<Header title={p.category || 'All restaurants'} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar /><Results category={p.category} filter={f} /><Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} /></Screen></WithCart>;
 }
 export function SearchTab() {
   const p = useRoute<any>().params ?? {}, { token } = session.use();
@@ -100,11 +100,11 @@ export function SearchTab() {
   useEffect(() => { if (p.term) setQ(p.term); }, [p.term, p.at]);
   const recent = useData<string[]>(token ? '/searches' : null);
   const active = Boolean(term) || Object.values(f).some(Boolean);
-  return <Screen safeBottom={false} header={<Header title="Search" back={false} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar />
+  return <WithCart tab><Screen safeBottom={false} header={<Header title="Search" back={false} right={<FilterBtn f={f} onPress={() => setOpen(true)} />} />}><Bar />
     <SearchBox value={q} onChange={setQ} placeholder="Search for “Pizza”, “Biryani”, “Burger”..." />
     {active ? <Results q={term} filter={f} /> : <>
       {recent.data?.length ? <><SectionHead title="Recent Searches" action="Clear" onAction={() => del('/searches').then(recent.reload, (e) => toast(e.message, 'error'))} /><View style={[x.row, x.wrap, x.g8]}>{recent.data.map((s) => <Pill key={s} text={s} onPress={() => setQ(s)} />)}</View></> : null}
       <Txt v="sub">Popular categories</Txt><View style={[x.row, x.wrap, x.g8]}>{CATS.map(([k, art, l]) => <Card key={k} pad={10} onPress={() => nav.navigate('Browse', { category: k })} style={[x.row, x.g8]}><Pic name={art} w={28} h={28} /><Txt v="bodyM">{l}</Txt></Card>)}</View></>}
     <Filter open={open} onClose={() => setOpen(false)} value={f} onApply={setF} />
-  </Screen>;
+  </Screen></WithCart>;
 }

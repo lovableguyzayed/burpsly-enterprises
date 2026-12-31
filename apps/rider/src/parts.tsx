@@ -48,6 +48,14 @@ export function Stops({ pickups, drop, pickupKm, dropKm, dark, colors, notes }: 
   const row = (label: string, names: string[], n: number, colour: string, note?: string) => <View style={[x.top, x.g16]}><Icon name="map-marker" size={28} style={{ color: colour, marginLeft: -4, marginTop: 4 }} /><View style={[x.flex, x.g2]}><Txt c={dark ? 'white' : 'text2'}>{label}</Txt>{names.map((s) => <Txt raw key={s} v="big" c={c} style={{ fontSize: 16 }}>{s}</Txt>)}{note ? <Txt raw c={c} style={{ lineHeight: 21 }}>{note}</Txt> : null}</View><Txt raw v={dark ? 'bodyM' : 'body'} c={dark ? 'white' : 'text2'} style={{ marginTop: dark ? 10 : 20 }}>{km(n)}</Txt></View>;
   return <View><View style={{ position: 'absolute', left: 9.5, top: 36, height: Math.max(0, h - 32), borderLeftWidth: 1, borderStyle: 'dashed', borderColor: dark ? '#7E8A93' : '#B9BDC9' }} /><View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ paddingBottom: dark ? 30 : 20 }}>{row('Pickup', pickups, pickupKm, colors[0], notes?.[0])}</View>{row('Drop', [drop], dropKm, colors[1], notes?.[1])}</View>;
 }
+/** The way of a new order: every restaurant with its own address, then the customer. */
+export function Way({ pickups, drop, address, pickupKm, dropKm }: { pickups: { name: string; address: string }[]; drop: string; address: string; pickupKm: number; dropKm: number }) {
+  const stops = [...pickups.map((p, i) => ({ ...p, label: pickups.length > 1 ? t('Pickup {n}', { n: i + 1 }) : t('Pickup'), km: i ? null : pickupKm, c: '#F9A51A' })), { name: drop, address, label: t('Drop'), km: dropKm, c: '#EF4A2F' }];
+  return <View>{stops.map((s, i) => <View key={i} style={[x.top, x.g16, { paddingBottom: i < stops.length - 1 ? 16 : 0 }]}>
+    {i < stops.length - 1 ? <View style={{ position: 'absolute', left: 9.5, top: 34, bottom: -2, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: '#7E8A93' }} /> : null}
+    <Icon name="map-marker" size={28} style={{ color: s.c, marginLeft: -4, marginTop: 4 }} />
+    <View style={[x.flex, x.g2]}><View style={x.between}><Txt raw c="darkText">{s.label}</Txt>{s.km != null ? <Txt raw v="bodyM" c="white">{`${s.km} km`}</Txt> : null}</View><Txt raw v="big" c="white" n={1} style={{ fontSize: 16 }}>{s.name}</Txt><Txt raw c="white" n={2} style={{ lineHeight: 20 }}>{s.address}</Txt></View></View>)}</View>;
+}
 export const TwoFacts = ({ km }: { km: number }) => <View style={x.row}>{[[`${km} km`, 'Distance'], [t('{n} mins', { n: Math.max(1, Math.round(km * 3 + 1)) }), 'ETA']].map(([a, b], i) => <View key={b} style={[x.center, x.g6, { flex: 1 }, i > 0 && { borderLeftWidth: 1, borderColor: color.border }]}><Txt raw v="bigB">{a}</Txt><Txt c="text2">{b}</Txt></View>)}</View>;
 export function openRiderLink(l: any) {
   if (l.screen === 'order' && l.id) nav.navigate('OrderInfo', { id: l.id });

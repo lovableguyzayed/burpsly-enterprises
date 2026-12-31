@@ -2,22 +2,25 @@ import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 /** Every colour, size and shadow of the three apps. Colours were measured in the supplied screenshots. */
 export const color = {
-  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', action: '#0B8040', open: '#0AA61E', header: '#025D30', splash: '#034E32',
-  orange: '#FE8609', orangeDeep: '#F0641E', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
+  primary: '#076C3C', cta: '#05683A', bright: '#047A3E', action: '#0B8040', open: '#08801C', header: '#025D30', splash: '#034E32',
+  orange: '#FE8609', orangeDeep: '#C2410C', bg: '#FAFCFC', surface: '#FFFFFF', tint: '#E6F2EA', tintSoft: '#F1F8F3', cream: '#FEF7E9', creamSoft: '#FFF4EA', violet: '#6B2FD6', violetSoft: '#F2ECFD',
   blue: '#2563EB', blueSoft: '#E7F0FE', pinkSoft: '#FDE8E8', yellowSoft: '#FEF6DD', grey: '#F4F6F6',
-  text: '#12181D', text2: '#5B6472', text3: '#8A929D', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
-  success: '#0A8A48', warning: '#F08A12', error: '#D92D20', white: '#FFFFFF', black: '#000000',
+  text: '#12181D', text2: '#5B6472', text3: '#626C78', line: '#E9EDEC', border: '#DADFE3', star: '#FDB022', starOff: '#B9BDC9',
+  success: '#087F42', warning: '#A84B08', error: '#C4261A', white: '#FFFFFF', black: '#000000',
   dark: '#111A21', darkCard: '#1B2730', darkLine: '#2C3A44', darkText: '#AEB9C2', overlay: 'rgba(10,20,16,0.5)',
 } as const;
 export type Color = keyof typeof color;
 
 /** Text gets a little smaller on phones narrower than 380. */
 const shrink = Math.max(0.86, Math.min(1, (Dimensions.get('window').width || 380) / 380)), px = (n: number) => Math.round(n * shrink * 10) / 10;
-const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: Math.max(10, px(size)), lineHeight: Math.round(px(size) * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
+/** A very narrow phone. No text is smaller than 12, on these phones 11. */
+export const narrow = (Dimensions.get('window').width || 380) < 345;
+const MIN = narrow ? 11 : 12;
+const f = (size: number, w: '400' | '500' | '600' | '700', ls = 0) => ({ fontSize: Math.max(MIN, px(size)), lineHeight: Math.round(Math.max(MIN, px(size)) * 1.42), fontFamily: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' }[w], letterSpacing: ls });
 export const type = StyleSheet.create({
   hero: f(28, '700', -0.6), h1: f(24, '700', -0.4), h2: f(20, '700', -0.3), title: f(17.5, '600', -0.2), sub: f(14.5, '600', -0.1),
-  body: f(13, '400'), bodyM: f(13, '500'), bodyB: f(13, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),
-  small: f(11.5, '400'), smallM: f(11.5, '500'), smallB: f(11.5, '600'), tiny: f(10.5, '500'),
+  body: f(14, '400'), bodyM: f(14, '500'), bodyB: f(14, '600'), big: f(15.5, '500'), bigB: f(15.5, '600'),
+  small: f(12.5, '400'), smallM: f(12.5, '500'), smallB: f(12.5, '600'), tiny: f(12, '500'),
 });
 export type Variant = keyof typeof type;
 
