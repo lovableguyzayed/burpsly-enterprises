@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { config } from '../config.ts';
 import { many, one, transaction, type Tx } from '../db/pool.ts';
 import { AppError, bad, inr, notFound, safeEqual } from '../lib.ts';
-import { confirmOrder, pushOrder } from './orders.ts';
+import { closeIfUnpaid, confirmOrder, pushOrder } from './orders.ts';
 import { notify } from './messages.ts';
 
 export const onlineEnabled = () => Boolean(config.razorpay.id && config.razorpay.secret);
@@ -17,9 +17,14 @@ async function razorpay(path: string, body?: object) {
       headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(`${r.id}:${r.secret}`).toString('base64') },
       body: body && JSON.stringify(body),
     });
-  } catch { throw new AppError(502, 'Payment service is not reachable. Please try again.'); }
+  } catch { throw new AppError(502, 'Payment service is not reachable. Please try again.', 'NO_ANSWER'); }
   const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) { console.error('Razorpay', path, res.status, data?.error?.description); throw new AppError(502, 'The payment service refused the request. Please try again.'); }
+  if (!res.ok) {
+    console.error('Razorpay', path, res.status, data?.error?.description);
+    // Broken, busy or a wrong key: that says nothing about the payment itself.
+    if (res.status >= 500 || [401, 403, 429].includes(res.status)) throw new AppError(502, 'Payment service is not reachable. Please try again.', 'NO_ANSWER');
+    throw new AppError(502, 'The payment service refused the request. Please try again.');
+  }
   return data;
 }
 
@@ -30,7 +35,9 @@ export async function startPayment(userId: number, orderId: number) {
   if (!o) throw notFound('Order not found');
   if (o.status !== 'payment_pending') throw bad('This order does not need a payment');
   let rid = o.provider_order_id;
-  if (!rid) {
+  // Tapped again: perhaps the first payment went through and only the report of it was lost.
+  if (rid) await findPayment(orderId).catch((e) => console.error('Payment check', orderId, e.message));
+  else {
     rid = (await razorpay('/orders', { amount: o.amount, currency: 'INR', receipt: o.customer_no })).id;
     await one('update payments set provider_order_id = $2 where order_id = $1 and provider_order_id is null returning id', [orderId, rid]);
     rid = (await one('select provider_order_id from payments where order_id = $1', [orderId])).provider_order_id;
@@ -41,11 +48,30 @@ export async function startPayment(userId: number, orderId: number) {
 export const validSignature = (payload: string, signature: string, secret: string) =>
   safeEqual(crypto.createHmac('sha256', secret).update(payload).digest('hex'), String(signature || ''));
 
+/**
+ * Reads the payment at Razorpay, and takes the money when it is only reserved ("authorized").
+ * A signature proves who sent the report, not that the money was taken. Reserved money goes back to the customer after some days.
+ */
+async function takeMoney(providerOrderId: string, paymentId: string, amount: number) {
+  const read = () => razorpay(`/payments/${encodeURIComponent(paymentId)}`);
+  let p = await read();
+  if (p.order_id === providerOrderId && p.currency === 'INR' && p.amount >= amount) {
+    // The page and the webhook can both get here. The one that comes second is refused and reads what the first one did.
+    if (p.status === 'authorized') p = await razorpay(`/payments/${encodeURIComponent(paymentId)}/capture`, { amount: p.amount, currency: 'INR' }).catch(async (e) => { const now = await read(); if (now.status === 'captured') return now; throw e; });
+    if (p.status === 'captured') return;
+  }
+  console.error('Payment not accepted:', paymentId, 'for', providerOrderId, p.status, p.amount, 'expected', amount);
+  throw bad('The payment could not be verified');
+}
+
 /** Marks a verified payment as paid. Safe to call twice (page and webhook both report). */
 export async function paymentReceived(providerOrderId: string, paymentId: string) {
+  const known = await one('select status, amount from payments where provider_order_id = $1', [providerOrderId]);
+  if (!known) throw notFound('Payment not found');
+  if (known.status === 'paid') return;
+  await takeMoney(providerOrderId, paymentId, known.amount);
   await transaction(async (tx) => {
     const row = await one('select order_id from payments where provider_order_id = $1', [providerOrderId], tx);
-    if (!row) throw notFound('Payment not found');
     const order = await one('select * from orders where id = $1 for update', [row.order_id], tx);
     const pay = await one('select * from payments where order_id = $1 for update', [row.order_id], tx);
     if (pay.status === 'paid') return;
@@ -54,6 +80,31 @@ export async function paymentReceived(providerOrderId: string, paymentId: string
     else await addRefund(tx, order.id, pay.amount, 'Payment arrived after the order was closed');
     await pushOrder(tx, order.id);
   });
+}
+
+/** Asks Razorpay whether an order was paid without anybody reporting it: the page was closed too early, or the webhook is late. */
+export async function findPayment(orderId: number): Promise<boolean> {
+  const p = await one('select status, provider_order_id from payments where order_id = $1', [orderId]);
+  if (!p?.provider_order_id || p.status === 'paid' || !onlineEnabled()) return false;
+  const hit = (await razorpay(`/orders/${p.provider_order_id}/payments`)).items?.find((x: any) => ['captured', 'authorized'].includes(x.status));
+  if (!hit) return false;
+  await paymentReceived(p.provider_order_id, hit.id);
+  return true;
+}
+
+let closing = false;
+/** Closes orders nobody paid for within 30 minutes. Runs apart from the other background work, because Razorpay may answer slowly. */
+export async function closeUnpaid() {
+  if (closing) return;
+  closing = true;
+  try {
+    for (const o of await many(`select id from orders where status = 'payment_pending' and created_at < now() - interval '30 minutes' order by id desc limit 100`)) {
+      try {
+        // Without an answer the order stays open and is asked again next time: closing a paid order would be worse.
+        if (!(await findPayment(o.id).catch((e) => { if (e.code === 'NO_ANSWER') throw e; return false; }))) await closeIfUnpaid(o.id);
+      } catch (e: any) { console.error('Unpaid order', o.id, e.message); if (e.code === 'NO_ANSWER') break; }
+    }
+  } finally { closing = false; }
 }
 
 export async function addRefund(tx: Tx, orderId: number, amount: number, reason: string) {

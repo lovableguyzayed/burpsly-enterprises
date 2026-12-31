@@ -6,7 +6,7 @@ import { airKm, bad, digits, notFound, parse, roadKm, token, whole } from '../li
 import { id as idSchema, schemas } from '../schemas.ts';
 import { checkOptions, couponProblem, loadCart } from '../services/cart.ts';
 import { cancelOrder, orderView, placeOrder } from '../services/orders.ts';
-import { onlineEnabled, startPayment } from '../services/payments.ts';
+import { findPayment, onlineEnabled, startPayment } from '../services/payments.ts';
 import { eta } from '../services/pricing.ts';
 import { getSettings } from '../services/settings.ts';
 import { me } from './auth.ts';
@@ -188,6 +188,8 @@ customer.get('/orders/:id', only, async (req, res) => { res.json(await orderView
 customer.post('/orders/:id/pay', only, async (req, res) => { res.json(await startPayment(req.user.id, pid(req.params.id))); });
 customer.post('/orders/:id/cancel', only, async (req, res) => {
   const o = await own(req);
+  // Paid a moment ago, but not reported yet? Then the money is booked first, so that it is given back.
+  if (o.status === 'payment_pending') await findPayment(o.id).catch((e) => console.error('Payment check', o.id, e.message));
   await cancelOrder(o.id, 'customer', parse(schemas.reason, req.body).reason, req.user.id);
   res.json(await orderView(o.id, 'customer'));
 });
@@ -197,15 +199,18 @@ customer.post('/orders/:id/reorder', only, async (req, res) => {
   const items = await many('select i.* from order_items i join order_parts p on p.id = i.part_id where p.order_id = $1 and ($2::bigint is null or p.restaurant_id = $2) order by i.id', [o.id, part]);
   const skipped: string[] = [];
   let added = 0;
-  for (const i of items) {
-    const live = i.item_id && (await one('select i.id from items i join restaurants r on r.id = i.restaurant_id where i.id = $1 and i.active and not i.deleted and r.approved', [i.item_id]));
-    const ids = live ? await checkOptions(i.item_id, i.option_ids).catch(() => null) : null;
-    if (!ids) { skipped.push(i.name); continue; }
-    const same = await one('select id from cart_items where user_id = $1 and item_id = $2 and option_ids = $3 and note = $4', [req.user.id, i.item_id, ids, i.note]);
-    if (same) await pool.query('update cart_items set qty = least(20, qty + $2) where id = $1', [same.id, i.qty]);
-    else await pool.query('insert into cart_items (user_id, item_id, option_ids, note, qty) values ($1,$2,$3,$4,$5)', [req.user.id, i.item_id, ids, i.note, i.qty]);
-    added++;
-  }
+  await transaction(async (tx) => {
+    await tx.query('select id from users where id = $1 for update', [req.user.id]); // two taps at once must not add every item twice as a new line
+    for (const i of items) {
+      const live = i.item_id && (await one('select i.id from items i join restaurants r on r.id = i.restaurant_id where i.id = $1 and i.active and not i.deleted and r.approved', [i.item_id], tx));
+      const ids = live ? await checkOptions(i.item_id, i.option_ids, tx).catch(() => null) : null;
+      if (!ids) { skipped.push(i.name); continue; }
+      const same = await one('select id from cart_items where user_id = $1 and item_id = $2 and option_ids = $3 and note = $4', [req.user.id, i.item_id, ids, i.note], tx);
+      if (same) await tx.query('update cart_items set qty = least(20, qty + $2) where id = $1', [same.id, i.qty]);
+      else await tx.query('insert into cart_items (user_id, item_id, option_ids, note, qty) values ($1,$2,$3,$4,$5)', [req.user.id, i.item_id, ids, i.note, i.qty]);
+      added++;
+    }
+  });
   if (!added) throw bad('These items are not available now');
   res.json({ added, skipped });
 });

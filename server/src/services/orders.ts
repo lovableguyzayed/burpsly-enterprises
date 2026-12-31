@@ -41,7 +41,7 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
     if (problem) throw bad(problem);
     if (cart.bill.total !== input.expectedTotal) throw new AppError(409, 'Prices have changed. Please check your cart again.', 'PRICE_CHANGED');
 
-    const cod = method.type === 'cod';
+    const cod = method.type === 'cod', free = !cod && cart.bill.total < 100; // Razorpay takes ₹1 or more: a bill covered by a coupon needs no payment
     const customerNo = 'SHC' + (1 + Math.floor(Math.random() * 9)) + digits(8);
     const o = await one(`insert into orders (customer_no, user_id, status, address, instructions, item_total, delivery_fee, delivery_saving, packaging_fee, discount, total, coupon_id, coupon_code,
         payment_type, payment_label, delivery_code, distance_km, eta_min, eta_max, share_token)
@@ -58,9 +58,9 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
         [part.id, l.itemId, l.name, l.subtitle, l.photo, l.isVeg, l.unitPrice, l.qty, l.optionIds, l.options, l.note]);
     }
     if (cart.coupon) await tx.query('insert into coupon_uses (coupon_id, user_id, order_id) values ($1,$2,$3)', [cart.coupon.id, userId, o.id]);
-    await tx.query('insert into payments (order_id, provider, amount, status) values ($1,$2,$3,$4)', [o.id, cod ? 'cod' : 'razorpay', cart.bill.total, cod ? 'cod_due' : 'created']);
-    if (cod) await confirmOrder(tx, o);
-    return { id: o.id, needsPayment: !cod };
+    await tx.query('insert into payments (order_id, provider, amount, status) values ($1,$2,$3,$4)', [o.id, cod ? 'cod' : 'razorpay', free ? 0 : cart.bill.total, cod ? 'cod_due' : free ? 'paid' : 'created']);
+    if (cod || free) await confirmOrder(tx, o);
+    return { id: o.id, needsPayment: !cod && !free };
   });
 }
 
@@ -107,6 +107,12 @@ export const cancelOrder = (id: number, by: 'customer' | 'admin', reason: string
   await closeOrder(tx, o, by, reason);
 });
 
+/** For orders whose payment never came. */
+export const closeIfUnpaid = (id: number) => transaction(async (tx) => {
+  const o = await lockOrder(tx, id);
+  if (o.status === 'payment_pending') await closeOrder(tx, o, 'system', 'Payment was not completed.');
+});
+
 // ---------- restaurant ----------
 /** Locks the order first and then the part, always in that order, so two actions can never block each other. */
 async function lockPart(tx: Tx, partId: number, ownerId: number | null) {
@@ -140,7 +146,7 @@ export const rejectPart = (partId: number, ownerId: number | null, reason: strin
   await tx.query('update orders set item_total=$2, delivery_fee=$3, delivery_saving=$4, packaging_fee=$5, discount=$6, total=$7 where id=$1',
     [order.id, next.item_total, next.delivery_fee, next.delivery_saving, next.packaging_fee, next.discount, next.total]);
   const pay = await one('select * from payments where order_id = $1', [order.id], tx);
-  if (pay.status === 'paid') await addRefund(tx, order.id, refund, `${part.name} could not accept the order`);
+  if (pay.status === 'paid') await addRefund(tx, order.id, Math.min(refund, pay.amount), `${part.name} could not accept the order`);
   else await tx.query('update payments set amount = $2 where id = $1', [pay.id, next.total]);
   await notify(tx, order.user_id, 'part_rejected', { name: part.name, no: order.customer_no }, { screen: 'order', id: order.id });
   // The rider was only waiting for this part: with everything else collected, the delivery can start.
@@ -475,8 +481,6 @@ export async function tick() {
     await each('no rider alert', many(`select o.id, o.no from orders o where ${waiting} and (select max(accepted_at) from order_parts p where p.order_id = o.id) < now() - interval '${NO_RIDER_MINUTES} minutes'
         and not exists (select 1 from notifications n where n.user_id is null and n.link->>'alert' = 'no_rider' and n.link->>'id' = o.id::text) limit 100`),
       (o) => transaction((tx) => notifyAdmin(tx, 'No rider found', `Order #ORD${o.no} is waiting for a rider. Please choose one.`, { page: 'orders', id: o.id, alert: 'no_rider' })));
-    await each('unpaid order', many(`select id from orders where status = 'payment_pending' and created_at < now() - interval '30 minutes' order by id desc limit 100`),
-      (o) => transaction(async (tx) => { const y = await lockOrder(tx, o.id); if (y.status === 'payment_pending') await closeOrder(tx, y, 'system', 'Payment was not completed.'); }));
   } finally { running = false; }
 }
 

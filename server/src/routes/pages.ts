@@ -44,7 +44,7 @@ function secure(res: Response) {
   res.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'nonce-${nonce}' https://checkout.razorpay.com; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.razorpay.com; frame-src https://*.razorpay.com; base-uri 'none'`);
   return nonce;
 }
-const box = `<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAFCFC;font-family:Inter,system-ui,sans-serif;color:#111A21}main{max-width:360px;padding:24px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#5B6670;line-height:1.5}button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#076C3C;color:#fff;font:600 16px Inter,system-ui;padding:16px;margin-top:16px;cursor:pointer}</style>`;
+const box = `<style>[hidden]{display:none!important}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAFCFC;font-family:Inter,system-ui,sans-serif;color:#111A21}main{max-width:360px;padding:24px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#5B6670;line-height:1.5}button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#076C3C;color:#fff;font:600 16px Inter,system-ui;padding:16px;margin-top:16px;cursor:pointer}</style>`;
 pages.get('/pay/:id', async (req, res) => {
   const p = await one(`select p.amount, p.status, p.provider_order_id, o.customer_no, o.status order_status, o.payment_type, u.name, u.phone, u.email from payments p join orders o on o.id = p.order_id join users u on u.id = o.user_id where p.provider_order_id = $1`, [req.params.id]);
   if (!p || !config.razorpay.id) throw notFound('Payment not found');
@@ -69,7 +69,9 @@ export async function webhook(req: any, res: Response) {
   const raw = Buffer.isBuffer(req.body) ? req.body.toString() : '';
   if (!config.razorpay.webhookSecret || !validSignature(raw, String(req.headers['x-razorpay-signature'] ?? ''), config.razorpay.webhookSecret)) throw bad('Wrong signature');
   const e = JSON.parse(raw), p = e.payload?.payment?.entity;
-  if (['payment.captured', 'order.paid'].includes(e.event) && p?.order_id && (await one('select 1 from payments where provider_order_id = $1', [p.order_id]))) await paymentReceived(p.order_id, p.id);
+  if (['payment.authorized', 'payment.captured', 'order.paid'].includes(e.event) && p?.order_id && (await one('select 1 from payments where provider_order_id = $1', [p.order_id])))
+    // Razorpay repeats a report that ends in an error, and stops the webhook after a day of errors. A payment that does not fit will not fit later either.
+    await paymentReceived(p.order_id, p.id).catch((err) => { if (err.status !== 400) throw err; });
   res.json({ ok: true });
 }
 
