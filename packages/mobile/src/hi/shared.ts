@@ -275,6 +275,7 @@ This offer was already used. Switch it off instead. | यह ऑफ़र इस
 The smallest withdrawal is {n} | कम से कम {n} निकाल सकते हैं
 You can withdraw at most ₹2 crore at a time | एक बार में ज़्यादा से ज़्यादा ₹2 करोड़ निकाल सकते हैं
 Please choose a bank account | कृपया बैंक खाता चुनें
+Please add a bank account first | कृपया पहले बैंक खाता जोड़ें
 A payout to this account is still pending | इस खाते का एक पेआउट अभी बाकी है
 Your documents are being checked. You can go online after approval. | दस्तावेज़ों की जाँच हो रही है। मंज़ूरी के बाद ऑनलाइन हो सकते हैं।
 Please allow location to go online | ऑनलाइन होने के लिए लोकेशन की अनुमति दें

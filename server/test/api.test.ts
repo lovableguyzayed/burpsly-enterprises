@@ -1103,7 +1103,7 @@ const sendPhoto = async (key: string, at: string) => { const f = new FormData();
 const onDisk = async (file: string) => readFile(path.join(config.uploadDir, file)).then(() => true, () => false);
 
 test('a restaurant compares a running day, week, month and year with the time before up to the same moment', async () => {
-  const { id } = await ok(boss('POST', '/admin/restaurants', { owner_name: 'Delta', owner_phone: '9000000013', name: 'Delta', phone: '9000000013', address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: true })), owner = (await login('9000000013', 'owner')).api, get = (p: string) => ok(owner('GET', `/partner/${id}/${p}`));
+  const { id } = await ok(boss('POST', '/admin/restaurants', { owner_name: 'Compare Owner', owner_phone: '9000000013', name: 'Compare Kitchen', phone: '9000000013', address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: true })), owner = (await login('9000000013', 'owner')).api, get = (p: string) => ok(owner('GET', `/partner/${id}/${p}`));
   const book = (at: string, amount: number) => pool.query(`insert into ledger (restaurant_id, kind, amount, note, created_at) values ($1, 'bonus', $2, 'Bonus', ${at})`, [id, amount]);
   const { calm } = await one('select extract(hour from now()) between 1 and 22 as calm');
   for (const [unit, by] of [['day', 'daily'], ['week', 'weekly'], ['month', 'monthly'], ['year', 'yearly']]) {

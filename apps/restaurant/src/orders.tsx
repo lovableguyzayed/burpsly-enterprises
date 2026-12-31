@@ -69,9 +69,9 @@ export function OrdersTab() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null); // stay while another tab loads
   useEffect(() => { if (d.data) setCounts(d.data.counts); }, [d.data]);
   useEffect(() => setCounts(null), [base]);
-  const { busy, run } = useSteps();
+  const { busy, run } = useSteps(), older = useAction(); // older orders load on their own, the buttons of the orders stay ready
   if (!outlet) return <NoOutlet d={outlets} />;
-  const load = () => { if (extra.next && !busy) run('more', async () => { const r = await get(`${path}&before=${extra.next}`); setMore({ path, list: [...extra.list, ...r.orders], next: r.next }); }); };
+  const load = () => { if (extra.next && !older.busy) older.run('more', async () => { const r = await get(`${path}&before=${extra.next}`); setMore({ path, list: [...extra.list, ...r.orders], next: r.next }); }); };
   const act = (o: any, k: string, done: string) => run(`${k}${o.id}`, async () => { await post(`${base}/orders/${o.id}/${k}`); toast(done); await d.reload(); });
   const reject = (o: any) => run(`reject${o.id}`, async () => { if (await rejectOrder(base!, o.id)) await d.reload(); });
   const next = (o: any) => {
@@ -89,7 +89,7 @@ export function OrdersTab() {
     {search ? <SearchBox value={q} onChange={setQ} placeholder="Order number or customer" autoFocus /> : counts ?? d.data ? <Segments value={tab} counts={counts ?? d.data.counts} onChange={setTab} /> : d.error ? null : <View style={{ backgroundColor: color.white, borderWidth: 1, borderColor: color.edge, borderRadius: 12, height: 56, padding: 4, justifyContent: 'center' }}><Skel h={22} /></View>}
     <Load from={d} page wait={<Waiting />} offline="Your orders are safe. Please check the connection and try again.">{() => { const list = [...d.data.orders, ...extra.list.filter((o) => !d.data.orders.some((y: any) => y.id === o.id))]; return <>
       {list.length ? list.map(card) : <Empty page icon={none[0]} title={none[1]} body={none[2]} />}
-      {extra.next ? <Btn kind="plain" title="Show more" busy={busy === 'more'} onPress={load} /> : null}
+      {extra.next ? <Btn kind="plain" title="Show more" busy={Boolean(older.busy)} onPress={load} /> : null}
       {tab === 'completed' && !term ? <View style={x.center}><LinkText title="Report of the last 7 days" v="bodyB" onPress={() => nav.navigate('Report')} /></View> : null}</>; }}</Load>
   </GreenPage><PickupCode part={verify} base={base!} onClose={() => setVerify(null)} onDone={() => { setVerify(null); d.reload(); }} /></>;
 }
