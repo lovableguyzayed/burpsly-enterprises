@@ -35,6 +35,8 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
     const method = await one('select * from payment_methods where id = $1 and user_id = $2', [input.paymentMethodId, userId], tx);
     if (!method) throw bad('Please choose a payment method');
     if (method.type !== 'cod' && !onlineEnabled()) throw new AppError(503, 'Online payment is not set up yet. Please choose Cash on Delivery.', 'PAYMENT_OFF');
+    // The last use of a limited coupon goes to one customer: the second one waits here and then reads that it is used up.
+    await tx.query('select id from coupons where id = (select coupon_id from carts where user_id = $1) for no key update', [userId]);
     const cart = await loadCart(userId, address, tx);
     if (!cart.groups.length) throw bad('Your cart is empty');
     const problem = cart.groups.flatMap((g) => [g.problem, ...g.lines.map((l: any) => l.problem)]).find(Boolean);
@@ -42,7 +44,10 @@ export async function placeOrder(userId: number, input: { addressId: number; pay
     if (cart.bill.total !== input.expectedTotal) throw new AppError(409, 'Prices have changed. Please check your cart again.', 'PRICE_CHANGED');
 
     const cod = method.type === 'cod', free = !cod && cart.bill.total < 100; // Razorpay takes ₹1 or more: a bill covered by a coupon needs no payment
-    const customerNo = 'SHC' + (1 + Math.floor(Math.random() * 9)) + digits(8);
+    // Locked in one fixed order: two customers with the same restaurants must never wait for each other in a circle.
+    await tx.query('select id from restaurants where id = any($1) order by id for no key update', [cart.groups.map((g) => g.restaurant.id)]);
+    let customerNo: string;
+    do customerNo = 'SHC' + (1 + Math.floor(Math.random() * 9)) + digits(8); while (await one('select 1 from orders where customer_no = $1', [customerNo], tx));
     const o = await one(`insert into orders (customer_no, user_id, status, address, instructions, item_total, delivery_fee, delivery_saving, packaging_fee, discount, total, coupon_id, coupon_code,
         payment_type, payment_label, delivery_code, distance_km, eta_min, eta_max, share_token)
       values ($1,$2,'payment_pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning *`,
@@ -68,8 +73,12 @@ export async function confirmOrder(tx: Tx, o: any) {
   const s = await getSettings();
   await tx.query(`update orders set status = 'confirmed', confirmed_at = now() where id = $1`, [o.id]);
   await tx.query(`update order_parts set expires_at = now() + $2 * interval '1 minute' where order_id = $1`, [o.id, s.accept_minutes]);
-  await tx.query('delete from cart_items where user_id = $1', [o.user_id]);
-  await tx.query('delete from carts where user_id = $1', [o.user_id]);
+  // Only what was ordered leaves the cart: a dish added while the payment page was open stays.
+  const ordered = `(select i.item_id, i.option_ids, i.note, sum(i.qty)::int qty from order_items i join order_parts p on p.id = i.part_id where p.order_id = $2 group by 1, 2, 3) o
+    where c.user_id = $1 and c.item_id = o.item_id and c.option_ids = o.option_ids and c.note = o.note`;
+  await tx.query(`delete from cart_items c using ${ordered} and c.qty <= o.qty`, [o.user_id, o.id]);
+  await tx.query(`update cart_items c set qty = c.qty - o.qty from ${ordered}`, [o.user_id, o.id]);
+  await tx.query('delete from carts t where user_id = $1 and (coupon_id is not distinct from $2 or not exists (select 1 from cart_items c where c.user_id = t.user_id))', [o.user_id, o.coupon_id]);
   await notify(tx, o.user_id, 'order_confirmed', { no: o.customer_no }, { screen: 'order', id: o.id });
   for (const p of await partsOf(tx, o.id))
     await notify(tx, p.owner_id, 'new_order', { no: p.no, amount: inr(p.item_total + p.packaging_fee + p.delivery_fee - p.discount) }, { screen: 'order', id: p.id });
@@ -255,12 +264,19 @@ async function assign(tx: Tx, o: any, riderId: number, fee: number) {
   await pushOrder(tx, o.id);
 }
 
+/** One order at a time. The rider's row stays locked, so an accepted offer and a choice of the admin at the same moment can never both win. */
+async function freeRider(tx: Tx, riderId: number, orderId: number) {
+  await tx.query('select 1 from riders where user_id = $1 for update', [riderId]);
+  return !(await one(`select 1 from orders where rider_id = $1 and id <> $2 and status not in ('delivered','cancelled')`, [riderId, orderId], tx));
+}
+
 export const answerOffer = (offerId: number, riderId: number, accept: boolean) => transaction(async (tx) => {
   const ref = await one('select order_id from rider_offers where id = $1 and rider_id = $2', [offerId, riderId], tx);
   if (!ref) throw notFound('Order not found');
   const o = await lockOrder(tx, ref.order_id);
+  const free = await freeRider(tx, riderId, o.id);
   const f = await one('select *, expires_at < now() as late from rider_offers where id = $1 for update', [offerId], tx);
-  if (f.status !== 'offered' || (accept && f.late)) throw bad('This order is no longer available', 'OFFER_GONE');
+  if (f.status !== 'offered' || (accept && (f.late || !free))) throw bad('This order is no longer available', 'OFFER_GONE');
   await tx.query('update rider_offers set status = $2 where id = $1', [offerId, accept ? 'accepted' : 'rejected']);
   if (accept) {
     if (o.rider_id || ['delivered', 'cancelled'].includes(o.status)) throw bad('This order is no longer available', 'OFFER_GONE');
@@ -276,10 +292,12 @@ export const assignRider = (orderId: number, riderId: number) => transaction(asy
   if (['delivered', 'cancelled', 'payment_pending'].includes(o.status)) throw bad('This order is not active');
   if (parts.some((p) => p.status === 'new')) throw bad('Wait until every restaurant has answered');
   if (parts.some((p) => p.status === 'picked_up' || p.arrived_at)) throw bad('The current rider is already at the restaurant');
-  const r = await one(`select r.* from riders r join users u on u.id = r.user_id where r.user_id = $1 and r.verified and not u.blocked for update of r`, [riderId], tx);
+  const free = await freeRider(tx, riderId, orderId);
+  const r = await one(`select r.* from riders r join users u on u.id = r.user_id where r.user_id = $1 and r.verified and not u.blocked`, [riderId], tx);
   if (!r) throw bad('This rider is not verified');
-  if (await one(`select 1 from orders where rider_id = $1 and id <> $2 and status not in ('delivered','cancelled')`, [riderId, orderId], tx)) throw bad('This rider is busy with another order');
-  await tx.query(`update rider_offers set status = 'expired' where order_id = $1 and status = 'offered'`, [orderId]);
+  if (!free) throw bad('This rider is busy with another order');
+  // What this rider was just asked about ends too. The search below offers that order to the next rider within a second.
+  await tx.query(`update rider_offers set status = 'expired' where (order_id = $1 or rider_id = $2) and status = 'offered'`, [orderId, riderId]);
   if (o.rider_id && o.rider_id !== riderId) await notify(tx, o.rider_id, 'rider_order_cancelled', { no: o.no });
   const stops = route(r.lat == null ? here(parts[0]) : here(r), parts);
   const km = stops.reduce((n, p) => n + p.km, 0) + roadKm(stops.at(-1), o.address);
@@ -494,13 +512,17 @@ export async function settle(force = false) {
     if (!force && (await one(`select 1 from settings where key = 'last_settlement' and value #>> '{}' = current_date::text`, [], tx))) return 0;
     // "Settle now" is extra: the daily settlement still runs at its hour.
     if (!force) await tx.query(`insert into settings (key, value) values ('last_settlement', to_jsonb(current_date::text)) on conflict (key) do update set value = excluded.value`);
-    const rows = await many(`select r.id, r.owner_id, r.name, sum(l.amount)::int balance, (select b.id from bank_accounts b where b.user_id = r.owner_id and not b.deleted order by b.is_default desc, b.id limit 1) bank
-      from restaurants r join ledger l on l.restaurant_id = r.id group by r.id having sum(l.amount) > 0`, [], tx);
+    const rows = await many(`select r.id, r.owner_id, (select b.id from bank_accounts b where b.user_id = r.owner_id and not b.deleted order by b.is_default desc, b.id limit 1) bank
+      from restaurants r join ledger l on l.restaurant_id = r.id group by r.id having sum(l.amount) > 0 order by r.id`, [], tx);
     let n = 0;
     for (const r of rows) {
       if (!r.bank) continue; // stays in the balance until the owner adds an account
-      await createPayout(tx, { restaurant_id: r.id }, r.bank, r.balance, 'settlement');
-      await notify(tx, r.owner_id, 'settlement', { amount: inr(r.balance) }, { screen: 'payouts' });
+      // The owner may be taking the money out at this very moment: wait for that, then count again.
+      await tx.query('select id from restaurants where id = $1 for no key update', [r.id]);
+      const { balance } = await one('select sum(amount)::int balance from ledger where restaurant_id = $1', [r.id], tx);
+      if (balance <= 0) continue;
+      await createPayout(tx, { restaurant_id: r.id }, r.bank, balance, 'settlement');
+      await notify(tx, r.owner_id, 'settlement', { amount: inr(balance) }, { screen: 'payouts' });
       n++;
     }
     if (n) { await logActivity(tx, 'payout', `Settlement created for ${n} restaurants`); await notifyAdmin(tx, 'Settlement ready', `${n} payouts are waiting to be paid`, { page: 'payments' }); }

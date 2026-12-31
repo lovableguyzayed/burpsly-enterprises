@@ -33,16 +33,24 @@ async function restaurantCards(req: any, where = 'true', values: any[] = []) {
 }
 const byPopular = (a: any, b: any) => Number(b.open_now) - Number(a.open_now) || b.orders - a.orders || (b.rating ?? 0) - (a.rating ?? 0);
 
-const visibleCoupons = (userId: number | null, restaurantId: number | null = null) => many(`select c.id, c.code, c.title, c.type, c.value, c.max_discount, c.min_order, c.first_order, c.restaurant_id, c.ends_at, c.user_id is not null personal, r.name restaurant_name from coupons c left join restaurants r on r.id = c.restaurant_id
+/** Restaurants that deliver to this place. Null: the place is not known, so nothing is left out. */
+async function inReach(req: any): Promise<number[] | null> {
+  const at = await place(req);
+  return at && (await many('select id, lat, lng, radius_km from restaurants where approved')).filter((r) => airKm(at, r) <= r.radius_km).map((r) => r.id);
+}
+
+/** Only offers this person can use now. reach: the restaurants of inReach. */
+const visibleCoupons = (userId: number | null, restaurantId: number | null = null, reach: number[] | null = null) => many(`select c.id, c.code, c.title, c.type, c.value, c.max_discount, c.min_order, c.first_order, c.restaurant_id, c.ends_at, c.user_id is not null personal, r.name restaurant_name from coupons c left join restaurants r on r.id = c.restaurant_id
   where c.active and c.starts_at <= now() and (c.ends_at is null or c.ends_at > now()) and (c.user_id is null or c.user_id = $1) and ($2::bigint is null or c.restaurant_id = $2)
-    and (r.id is null or r.approved) and (select count(*) from coupon_uses u where u.coupon_id = c.id and u.user_id = $1) < c.per_user_limit
+    and (r.id is null or r.approved) and (r.id is null or $3::bigint[] is null or r.id = any($3)) and (select count(*) from coupon_uses u where u.coupon_id = c.id and u.user_id = $1) < c.per_user_limit
+    and (c.usage_limit is null or (select count(*) from coupon_uses u where u.coupon_id = c.id) < c.usage_limit)
     and (not c.first_order or $1::bigint is null or not exists (select 1 from orders o where o.user_id = $1 and o.status not in ('cancelled','payment_pending')))
-  order by c.user_id is not null desc, c.first_order desc, c.id`, [userId, restaurantId]);
+  order by c.user_id is not null desc, c.first_order desc, c.id`, [userId, restaurantId, reach]);
 
 customer.get('/home', optional, async (req, res) => {
   const uid = req.user?.id ?? null;
   const [restaurants, offers, recent, unread] = await Promise.all([
-    restaurantCards(req), visibleCoupons(uid),
+    restaurantCards(req), inReach(req).then((reach) => visibleCoupons(uid, null, reach)),
     uid ? many(`select o.id, o.delivered_at, p.restaurant_id, r.name, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, (select sum(qty)::int from order_items i where i.part_id = p.id) items, (select photo from order_items i where i.part_id = p.id and photo is not null order by id limit 1) photo
       from orders o join order_parts p on p.order_id = o.id join restaurants r on r.id = p.restaurant_id where o.user_id = $1 and p.status = 'delivered' order by o.delivered_at desc, p.id limit 2`, [uid]) : [],
     uid ? one('select count(*)::int n from notifications where user_id = $1 and not read', [uid]) : { n: 0 },
@@ -111,7 +119,8 @@ customer.get('/items/:id', optional, async (req, res) => {
   const groups = await many(`select g.id, g.name, g.required, g.multiple, (select coalesce(json_agg(json_build_object('id',o.id,'name',o.name,'price',o.price) order by o.position, o.id),'[]') from options o where o.group_id = g.id) options from option_groups g where g.item_id = $1 order by g.position, g.id`, [i.id]);
   res.json({ ...i, groups });
 });
-customer.get('/offers', optional, async (req, res) => { res.json(await visibleCoupons(req.user?.id ?? null)); });
+/** The Offers page asks with near=1. Without it every offer is sent: the cart picks those of its own restaurants. */
+customer.get('/offers', optional, async (req, res) => { res.json(await visibleCoupons(req.user?.id ?? null, null, req.query.near ? await inReach(req) : null)); });
 
 // ---------- cart ----------
 const cartFor = async (req: any) => {

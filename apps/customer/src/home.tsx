@@ -33,7 +33,7 @@ const OfferCard = ({ c, wide }: { c: any; wide?: boolean }) => { const l = offer
   <Pic name={k.art} w={wide ? k.w * 1.3 : k.w * 0.72} h={wide ? k.h * 1.3 : k.h * 0.72} style={{ position: 'absolute', right: wide ? 12 : 5, bottom: 8 }} />{l.flat ? <Txt v="smallB">{l.flat}</Txt> : null}<Txt v={wide ? 'title' : 'bodyB'}>{l.big}</Txt>{l.upTo ? <Txt v="tiny" c="text2">{l.upTo}</Txt> : null}<Txt v="tiny" c="text2" style={{ maxWidth: '78%' }}>{l.rule}</Txt>{wide || c.type === 'FLAT' ? <View style={x.mt4}><Code code={c.code} /></View> : null}</Tap>; };
 
 export function OffersTab() {
-  const d = useData<any[]>('/offers');
+  const { address } = choice.use(), d = useData<any[]>(`/offers?near=1&${nearQuery(address)}`);
   return <Screen safeBottom={false} header={<Header title="Offers" back={false} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => d.data!.length ? <><Txt c="text2">Tap an offer to copy its code. Then paste it in your cart.</Txt>{d.data!.map((c) => <OfferCard key={c.id} c={c} wide />)}</> : <Empty icon="tag-outline" title="No offers right now" body="Please look again later." />}</Load></Screen>;
 }
 

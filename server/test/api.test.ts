@@ -9,7 +9,7 @@ import { config } from '../src/config.ts';
 import { many, one, pool, transaction } from '../src/db/pool.ts';
 import { createIndexes } from '../src/db/indexes.ts';
 import { createSchema } from '../src/db/reset.ts';
-import { clearTries, hashPassword } from '../src/lib.ts';
+import { clearTries, hashPassword, sha } from '../src/lib.ts';
 import { settle, tick } from '../src/services/orders.ts';
 import { closeUnpaid } from '../src/services/payments.ts';
 import { ipKeyGenerator } from 'express-rate-limit';
@@ -703,4 +703,114 @@ test('an older database gets the missing indexes when the server starts', async 
   await pool.query('drop index order_items_part, orders_open');
   await createIndexes();
   assert.deepEqual(await names(), all);
+});
+
+// ---------- found when the code was read once more, 31 December 2026 ----------
+/** Holds rows of a table back, so that two actions meet at a point the test chooses. */
+const hold = async (sql: string, values: any[]) => { const c = await pool.connect(); await c.query('begin'); await c.query(sql, values); return async () => { await c.query('commit'); c.release(); }; };
+const waiting = async (n: number) => { for (let i = 0; i < 100; i++) { if ((await one('select count(*)::int n from pg_locks where not granted')).n >= n) return; await new Promise((r) => setTimeout(r, 20)); } throw new Error('Nobody is waiting'); };
+
+test('a rider has one order at a time, also when the admin gives one while an offer for another is open', async () => {
+  await onDuty();
+  const offered = await place(cod, [[itemA, 1]]);
+  await ok(act(ownerA, A, (await partOf(offered, A)).id, 'accept'));
+  const { offer } = await ok(rider('GET', '/rider/home'));
+  assert.ok(offer);
+  const given = await place(cod, [[itemB, 1]]);
+  await ok(act(ownerB, B, (await partOf(given, B)).id, 'accept'));
+  await ok(boss('POST', `/admin/orders/${given}/rider`, { riderId }));
+  await fails(rider('POST', `/rider/offers/${offer.id}/accept`), 400, /no longer/);
+  const home = await ok(rider('GET', '/rider/home'));
+  assert.equal(home.offer, null, 'the open offer has ended');
+  assert.equal(home.active.order.id, given);
+  assert.equal((await one('select rider_id from orders where id = $1', [offered])).rider_id, null);
+  await ok(rider2('POST', '/rider/location', { lat: 12.96, lng: 77.62 })); await ok(rider2('POST', '/rider/online', { online: true }));
+  await tick();
+  assert.ok((await ok(rider2('GET', '/rider/home'))).offer, 'the other order goes to the next rider');
+  for (const id of [offered, given]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  await onDuty();
+});
+
+test('two customers who order from the same two restaurants at the same moment do not block each other', async () => {
+  // Made by hand: the test before this one has used up the logins of this address.
+  const friend = (await one(`insert into users (role, phone) values ('customer','9000000031') returning id`)).id, api = client('friend');
+  await pool.query(`insert into sessions (token_hash, user_id, expires_at) values ($1,$2,now() + interval '1 hour')`, [sha('friend'), friend]);
+  const cash = (await one(`insert into payment_methods (user_id, type, label, is_default) values ($1,'cod','Cash on Delivery',true) returning id`, [friend])).id;
+  const at = (await ok(api('POST', '/addresses', { label: 'Home', line: 'Line 2', city: 'Bengaluru', pincode: '560034', lat: 12.935, lng: 77.625 }))).id;
+  let mine: any, theirs: any;
+  await ok(cust('DELETE', '/cart'));
+  for (const itemId of [itemA, itemB]) mine = await ok(cust('POST', '/cart/items', { itemId, qty: 1 }));
+  for (const itemId of [itemB, itemA]) theirs = await ok(api('POST', '/cart/items', { itemId, qty: 1 }));
+  const release = await hold('select id from restaurants where id = $1 for update', [A]);
+  const first = cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: mine.bill.total });
+  await waiting(1);
+  const second = api('POST', '/orders', { addressId: at, paymentMethodId: cash, expectedTotal: theirs.bill.total });
+  await waiting(2).finally(release);
+  const [x, y] = await Promise.all([ok(first), ok(second)]);
+  for (const id of [x.id, y.id]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+});
+
+test('a withdrawal while the settlement runs is not paid twice', async () => {
+  await ok(ownerB('POST', '/bank-accounts', { type: 'upi', upi_id: 'beta@upi' }));
+  const all = [{ api: ownerA, r: A }, { api: ownerB, r: B }].map((x) => ({ ...x, balance: async () => (await ok(x.api('GET', `/partner/${x.r}/payouts`))).balance }));
+  await settle(true);
+  // The settlement stops at one restaurant, and the other owner takes the money out in that moment. Then the other way round.
+  for (const [held, other] of [all, [...all].reverse()]) {
+    await pool.query(`insert into ledger (restaurant_id, kind, amount, note) values ($1,'bonus',20000,'Test'), ($2,'bonus',20000,'Test')`, [A, B]);
+    const release = await hold('select id from restaurants where id = $1 for update', [held.r]);
+    const settling = settle(true);
+    await waiting(1);
+    const taking = other.api('POST', `/partner/${other.r}/withdraw`, { amount: 20000, bank_account_id: (await ok(other.api('GET', '/bank-accounts')))[0].id });
+    await new Promise((r) => setTimeout(r, 300));
+    await release();
+    await Promise.all([settling, taking]);
+    assert.deepEqual([await held.balance(), await other.balance()], [0, 0], 'nobody gets more than the balance');
+  }
+});
+
+test('offers that nobody can use here are not shown: used up, or of a restaurant that does not deliver here', async () => {
+  const codes = async (o: Api, q = '') => (await ok(o('GET', `/offers${q}`))).map((x: any) => x.code);
+  await ok(boss('POST', '/admin/offers', { code: 'ONLYONE', title: 'One', type: 'FLAT', value: 5000, usage_limit: 1 }));
+  assert.ok((await codes(guest)).includes('ONLYONE'));
+  await fill([[itemA, 1]]);
+  const c = await ok(cust('POST', '/cart/coupon', { code: 'ONLYONE' }));
+  const { id } = await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }));
+  assert.equal((await codes(guest)).includes('ONLYONE'), false, 'used up');
+  await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'x' }));
+  assert.ok((await codes(guest)).includes('ONLYONE'), 'free again after a cancelled order');
+  assert.ok((await codes(guest, '?near=1&lat=12.935&lng=77.625')).includes('ALPHA'));
+  const far = await codes(guest, '?near=1&lat=12.3&lng=76.6');
+  assert.equal(far.includes('ALPHA'), false, 'this restaurant does not deliver there'); assert.ok(far.includes('ONLYONE'), 'offers for every restaurant stay');
+  assert.equal((await ok(guest('GET', '/home?lat=12.3&lng=76.6'))).offers.some((x: any) => x.code === 'ALPHA'), false);
+});
+
+test('the last use of a coupon goes to one of two customers', async () => {
+  const friend = (await one(`select id from users where phone = '9000000031'`)).id, api = client('friend');
+  const at = (await one('select id from addresses where user_id = $1', [friend])).id, cash = (await one('select id from payment_methods where user_id = $1', [friend])).id;
+  const { id: coupon } = await ok(boss('POST', '/admin/offers', { code: 'LASTONE', title: 'Last', type: 'FLAT', value: 5000, usage_limit: 1 }));
+  await fill([[itemA, 1]]); await ok(api('DELETE', '/cart')); await ok(api('POST', '/cart/items', { itemId: itemA, qty: 1 }));
+  const mine = await ok(cust('POST', '/cart/coupon', { code: 'LASTONE' })), theirs = await ok(api('POST', '/cart/coupon', { code: 'LASTONE' }));
+  const release = await hold('select id from coupons where id = $1 for update', [coupon]);
+  const both = [cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: mine.bill.total }), api('POST', '/orders', { addressId: at, paymentMethodId: cash, expectedTotal: theirs.bill.total })];
+  await waiting(2).finally(release);
+  const r = await Promise.all(both);
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 409], 'the second one sees the new price first');
+  assert.equal((await one('select count(*)::int n from coupon_uses where coupon_id = $1', [coupon])).n, 1);
+  await ok(boss('POST', `/admin/orders/${r.find((x) => x.status === 200)!.body.id}/cancel`, { reason: 'Test' }));
+  await ok(cust('DELETE', '/cart')); await ok(api('DELETE', '/cart'));
+});
+
+test('a dish added while the payment page was open stays in the cart', async () => {
+  const id = await place(upi, [[itemA, 2]]);
+  await ok(cust('POST', '/cart/items', { itemId: itemB, qty: 1 })); await ok(cust('POST', '/cart/items', { itemId: itemA, qty: 1 })); await ok(cust('POST', '/cart/items', { itemId: itemA, qty: 1, note: 'No onion' }));
+  await ok(guest('POST', '/payments/verify', await payAt(id, 'pay_cart')));
+  assert.equal(await orderStatus(id), 'confirmed');
+  const lines = (await ok(cust('GET', '/cart'))).groups.flatMap((g: any) => g.lines).map((l: any) => [l.itemId, l.qty, l.note]);
+  assert.deepEqual(lines, [[itemA, 1, ''], [itemA, 1, 'No onion'], [itemB, 1, '']]);
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' })); await ok(cust('DELETE', '/cart'));
+  // Paid in cash: the whole cart was ordered, so it is empty.
+  const cash = await place();
+  assert.equal((await ok(cust('GET', '/cart'))).count, 0);
+  assert.equal(await one('select 1 from carts where user_id = $1', [custId]), undefined);
+  await ok(boss('POST', `/admin/orders/${cash}/cancel`, { reason: 'Test' }));
 });
