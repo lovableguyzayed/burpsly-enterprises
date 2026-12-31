@@ -11,7 +11,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 
 - STEP 1, 2, 3: poore. Critical 1 aur High 7, sab theek. Automatic tests: 42 me se 42 pass (10 naye).
 - STEP 4: samples `docs/ui-samples/index.html` me. **User ke "IMPLEMENT KARO" ka intezaar hai. Tab tak UI mat badlo.**
-- STEP 5: UI lagne ke baad poora re-audit.
+- STEP 5 / Round 2: theek kiye hue code ki dobara, gehri jaanch ho gayi. 28 naye issues mile (24 se 51, sabse neeche). Ab ye theek kiye ja rahe hain, Critical se Low.
 - Hindi: teeno apps ke 15 main screens dekhe, anuvaad poora hai.
 
 ### Aage kya chahiye (user se)
@@ -99,3 +99,68 @@ Nakli (sirf dikhne wala) button ya feature nahi mila. Admin me sample data hone 
 | 20 | Medium | Design | Apps ke kai screens | Bahut likhai 10–11 px ki; Kamai ke upar ke dabbe tang | Padhne me mushkil | Sample taiyar, manzoori baaki |
 | 21 | Medium | Design | Admin dashboard 1366 px | Chhota graph "vs yesterday" par chadh jata hai; city ke naam "N.", "Be…" | Padha nahi jata | Sample taiyar, manzoori baaki |
 | 22 | Low | Design | Customer home 320 px | Offer ka text khane ki photo par chadhta hai | Chhote phone par kharab | Sample taiyar, manzoori baaki |
+
+---
+
+# Round 2: gehri jaanch (31 Dec 2026)
+
+Round 1 me jo nahi dekha tha wahi is baar dekha: bahari services ke nakli version (SMS, Google, Razorpay, mail), 2 lakh orders ka database, ek saath 40 log, naya restaurant aur naya rider shuru se approval tak, har andar wala page Hindi me, web apps tablet aur computer par, admin panel phone aur tablet par, aur README se bilkul nayi installation.
+
+## Faisla (round 2 ke waqt)
+
+**Abhi bhi trial ke liye theek, asli grahakon ke liye ready nahi.** Sabse badi baatein: database ka connection tootne par poora server band ho jata tha, web app se photo upload nahi hoti thi, aur zyada data par app bahut dheemi ho jati thi.
+
+## Feature table (round 2 ke waqt)
+
+| Feature | Kya hona chahiye | Asal me | Status | Saboot |
+|---|---|---|---|---|
+| Naya restaurant: admin banaye, owner login kare, menu banaye, approve ho, customer ko dikhe | Shuru se ant tak chale | Chala; par item ka form category chunte hi khaali ho jata hai, approve hone ki khabar nahi milti, customer ko "₹0 for one" dikhta hai | Adhura | Browser; issues 32, 38, 46 |
+| Naya rider: admin banaye, documents bheje, approve ho, online jaye | Shuru se ant tak chale | Web app me document upload hi nahi hota | Toota hua | Browser; issue 26 |
+| Photo upload (web): profile, logo, item, documents | Photo lage | "Failed to fetch" | Toota hua | Browser; issue 26 |
+| Online payment: cart se "order placed" tak | Paisa pakka hone par hi order | Nakli Razorpay ke saath poora chala; par sirf roka hua (authorized) paisa bhi "paid" maan liya | Adhura | Browser + API; issues 29, 37, 39, 40. Asli Razorpay: Test nahi ho paya |
+| OTP ka SMS (MSG91) | Ek baar me ek SMS, galti ho to saaf message | Slow service par 12 SMS gaye; MSG91 ki galti par bhi "OTP sent" | Adhura | Nakli SMS service; issues 33, 34, 35 |
+| Zyada data par speed | Har screen 1 second ke andar | Dashboard 3 se 5 second; 40 log ek saath: restaurant page 13 second | Toota hua | Naap; issue 28 |
+| Admin roles (Ops, Finance, Support) | Apne hi pages | Har role ke saare pages khule, koi error nahi | Kaam karta hai | Browser |
+| Reports aur CSV | Database se milta hisaab | 409 orders, 367 delivered, 27 cancelled, ₹1,00,715: database se barabar | Kaam karta hai | Browser + SQL |
+| Invoice PDF | PDF khule | Bani (13 KB) | Kaam karta hai | API |
+| Hindi: andar ke 40+ pages | Sab Hindi me | "Order #1184" aur graph ki tareekh English me, baaki Hindi me | Adhura | Browser; issue 46 |
+| Web apps tablet aur computer par | Saaf dikhe | Beech me 680 px ka column, kuch kata nahi | Kaam karta hai | Browser 820 aur 1366 px |
+| Admin panel phone aur tablet par | Saaf dikhe | Saaf; tablet par orders table ki "Amount" kinare par 37 px kat jati hai | Adhura | Browser 390 aur 820 px; issue 48 |
+| Browser ka reload | Wahi app khule | Andar ka page khula ho to khaali page (round 1 ke mere fix ki galti) | Toota hua | Browser; issue 25 |
+| Nayi installation (README) | Kadam-kadam chale | install, database aur sample data chale | Kaam karta hai | Alag folder aur database |
+| Phone par vibration ki permission | APK me ho | Teeno APK me VIBRATE hai | Kaam karta hai | APK ki manifest |
+
+## Issues (round 2)
+
+| # | Priority | Type | File / screen | Kya dikkat aur vajah | User par asar | Status |
+|---|---|---|---|---|---|---|
+| 24 | Critical | Backend | `server/src/db/pool.ts` | Database khaali pade connection band kare to error pakda nahi jata aur poora server process band ho jata hai | Sab apps ek saath band | Baaki |
+| 25 | High | Functionality | `packages/mobile/src/webBack.ts` | Reload par `history.go` do baar chalta hai. Ye round 1 ke fix (issue 8) se aaya | Web app se bahar khaali page | Baaki |
+| 26 | High | Functionality | `server/src/app.ts`, `packages/mobile/src/api.ts` | Suraksha niyam (CSP) web app ko chuni hui photo padhne nahi deta | Web se koi photo ya document upload nahi hota, naya rider kaam shuru nahi kar sakta | Baaki |
+| 27 | High | Backend (security) | `server/src/app.ts` | Rider ke niji documents ki rok `/uploads/%70rivate/…` jaise pate se hat jati hai | Bina login document khul sakta hai (file ka naam andaza lagana mushkil hai) | Baaki |
+| 28 | High | Backend (speed) | `server/src/db/schema.sql`, `routes/admin.ts`, `customer.ts`, `partner.ts` | Zaroori indexes nahi hain, har page poora table padhta hai | 2 lakh orders par dashboard 5 second, 40 log ek saath to restaurant page 13 second | Baaki |
+| 29 | High | Backend (payment) | `routes/pages.ts`, `services/payments.ts` | Sirf roka hua (authorized) payment bhi "paid" maan liya jata hai, paisa liya (capture) nahi jata | Order chala jata hai, paisa grahak ko wapas chala jata hai | Baaki |
+| 30 | High | Functionality | Teeno apps: `nav.navigate('Tabs')` | Neeche ki patti dabane par purana page band nahi hota, naya upar khulta hai | 6 order dekhne par 2 ki jagah 20 pages khule, har naye order par 2 ki jagah 14 calls. Din bhar me phone dheema | Baaki |
+| 31 | High | Backend (security) | `routes/auth.ts` | Restaurant ka code 4 ank ka hai aur ek din me lagbhag 720 galat koshish chal jati hain | Koi andaza laga kar restaurant ke account me ghus sakta hai | Baaki |
+| 32 | Medium | Functionality | Restaurant: Add New Item | Category chunne par naya khaali form khulta hai | Likha hua naam, daam sab dobara likhna padta hai | Baaki |
+| 33 | Medium | Backend | `routes/auth.ts` `/otp` | SMS bhejne ke baad hi ginti hoti hai | Ek number par ek saath 12 SMS: kharcha aur pareshani | Baaki |
+| 34 | Medium | Backend | `services/messages.ts` | MSG91 ka "200 + error" jawab safal maan liya jata hai | "OTP sent" dikhta hai, SMS nahi aata | Baaki |
+| 35 | Medium | Backend (security) | `routes/auth.ts` `/otp` | Ek jagah se kitne alag numbers ko OTP ja sakta hai, iski had nahi | SMS ka bill badhaya ja sakta hai | Baaki |
+| 36 | Medium | Backend (security) | `routes/auth.ts` `/admin/reset` | Password badalne par purana live connection chalta rehta hai | Purane login ko khabar milti rehti hai | Baaki |
+| 37 | Medium | Logic | `services/orders.ts`, `payments.ts` | Coupon se bill ₹0 ho aur tarika online ho to payment ban hi nahi sakta | Order "payment pending" me atak kar cancel | Baaki |
+| 38 | Medium | Missing | `routes/admin.ts`, `services/messages.ts` | Restaurant approve, rider verify ya document reject hone par koi khabar nahi | Partner ko pata nahi ki kaam shuru kar sakta hai | Baaki |
+| 39 | Medium | UI | Payment page `/pay` | "Payment received" ke neeche bhi "Pay now" dikhta hai | Lagta hai paisa dobara dena hai | Baaki |
+| 40 | Medium | Functionality | `apps/customer/src/cart.tsx`, `device.ts` (web) | Browser nayi window roke to kuch nahi hota, message bhi nahi | Payment ya bill nahi khulta | Baaki |
+| 41 | Medium | Logic | `routes/admin.ts` | Order deliver hone ke baad rider ne "done" na dabaya ho to admin use block nahi kar sakta | Galat rider ko turant rokna mumkin nahi | Baaki |
+| 42 | Low | Functionality | Admin: Edit restaurant | Owner ka naam badalne par "Saved", par badalta nahi | Galat jaankari | Baaki |
+| 43 | Low | Backend | `routes/auth.ts` Google | Google na mile ya link purana ho to browser me code jaisa error (JSON) | Samajh nahi aata | Baaki |
+| 44 | Low | Backend | `routes/admin.ts` | Activity log me order ka andar wala number (411) likha hai, asli (12755) nahi | Order dhundhna mushkil | Baaki |
+| 45 | Low | Backend | `routes/customer.ts` reorder | Ek saath do requests par cart me do lines | Sirf API se, button pehle se surakshit | Baaki |
+| 46 | Low | UI | Kai screens | "₹0 for one" (restaurant ne daam nahi bhara), Hindi me "Order #1184" aur "25 Dec", document ka jawab bina refresh nahi dikhta | Chhoti galtiyan | Baaki |
+| 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | Sample, phir manzoori |
+| 48 | Low | Design | Admin orders, tablet 820 px | Table 37 px chaudi, "Amount" kinare par kat jata hai (khisakta hai) | Rakam dekhne ko khiskana padta hai | Sample, phir manzoori |
+| 49 | Medium | Backend (security) | `routes/auth.ts` Google | Google login usi account me le jata hai jisme kisi ne wahi email sirf likh diya ho | Abhi asar nahi, Google login band hai. Login ka tarika badalna hai, isliye faisla chahiye | User ka faisla |
+| 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | Sample, phir manzoori |
+| 51 | Low | Backend (security) | `routes/admin.ts` | Admin apna password badle to uske doosre login chalte rehte hain | Password chori hone par badalna kaafi nahi | Baaki |
+
+Jaanch me theek nikle: galat payment signature ruka; 3 baar ek saath "Pay" par ek hi payment; ek item 6 baar ek saath jodne par ek hi line; SMS service band ho to saaf message; CSV me formula ka khatra nahi.
