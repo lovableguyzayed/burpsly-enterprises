@@ -78,7 +78,7 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 6. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
 7. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
 8. Faisla: account delete karke usi number se naya account banane par pehle order ka offer, coupon aur invite ke points dobara mil sakte hain. Rokna ho to delete ke baad bhi number ki ek pehchaan rakhni padegi. Abhi nahi rakhte.
-9. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya.
+9. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
 10. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 11. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
 12. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Code trial branch me pahunch chuka hai.
