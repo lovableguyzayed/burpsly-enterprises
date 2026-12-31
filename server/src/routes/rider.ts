@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { need } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { airKm, bad, inr, notFound, parse, whole } from '../lib.ts';
+import { airKm, bad, countTry, inr, notFound, parse, whole } from '../lib.ts';
 import { emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { notifyAdmin } from '../services/messages.ts';
@@ -123,6 +123,7 @@ rider.put('/rider/vehicle', async (req, res) => {
 rider.post('/rider/documents/:type', async (req, res) => {
   const type = String(req.params.type);
   if (!['licence', 'rc', 'aadhaar', 'insurance'].includes(type)) throw notFound();
+  countTry(`upload:${req.user.id}`, 200, 60 * 60_000, 'Too many photos. Please try again after one hour.');
   await receive(req, res);
   const name = await store(req.file?.buffer, 'private');
   await pool.query(`insert into rider_documents (user_id, type, file) values ($1,$2,$3) on conflict (user_id, type) do update set file = $3, status = 'pending', created_at = now()`, [req.user.id, type, name]);

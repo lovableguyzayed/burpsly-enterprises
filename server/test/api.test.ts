@@ -10,6 +10,7 @@ import { many, one, pool, transaction } from '../src/db/pool.ts';
 import { createIndexes } from '../src/db/indexes.ts';
 import { createSchema } from '../src/db/reset.ts';
 import { clearTries, hashPassword, sha } from '../src/lib.ts';
+import { setIo } from '../src/live.ts';
 import { settle, tick } from '../src/services/orders.ts';
 import { closeUnpaid } from '../src/services/payments.ts';
 import { ipKeyGenerator } from 'express-rate-limit';
@@ -813,4 +814,18 @@ test('a dish added while the payment page was open stays in the cart', async () 
   assert.equal((await ok(cust('GET', '/cart'))).count, 0);
   assert.equal(await one('select 1 from carts where user_id = $1', [custId]), undefined);
   await ok(boss('POST', `/admin/orders/${cash}/cancel`, { reason: 'Test' }));
+});
+
+test('requests are counted for each login: people behind one address do not block each other', async () => {
+  const before = process.env.RATE_LIMIT;
+  process.env.RATE_LIMIT = '3';
+  const small = createApp();
+  process.env.RATE_LIMIT = before; setIo(io);
+  await new Promise<void>((r) => small.server.listen(4997, r));
+  try {
+    const call = async (token?: string) => (await fetch('http://localhost:4997/api/config', { headers: token ? { authorization: `Bearer ${token}` } : {} })).status;
+    for (const who of ['friend', 'neighbour', undefined]) { for (let n = 0; n < 3; n++) assert.equal(await call(who), 200); assert.equal(await call(who), 429); }
+    for (let n = 0; n < 40; n++) await call(`x${n}`);
+    assert.equal(await call('somebody new'), 429, 'one address can still not send without end');
+  } finally { small.io.close(); small.server.close(); }
 });

@@ -3,7 +3,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { Server } from 'socket.io';
 import { readToken } from './auth.ts';
@@ -49,9 +49,12 @@ export function createApp() {
   // PostgreSQL text cannot hold the character NUL, so it never gets past this point.
   app.use((req, _res, next) => next(/%00/.test(req.url) ? new AppError(400, 'The request could not be read') : undefined));
   app.use(express.json({ limit: '200kb', reviver: (_k: string, v: unknown) => (typeof v === 'string' ? v.replaceAll('\0', '') : v) }));
-  const limit = (max: number) => rateLimit({ windowMs: 60_000, limit: Number(process.env.RATE_LIMIT || max), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please wait a minute.' } });
-  app.use('/api/auth', limit(40));
-  app.use('/api', limit(600));
+  const limit = (max: number, caller?: (req: Request) => string) => rateLimit({ windowMs: 60_000, limit: max, ...(caller && { keyGenerator: caller }), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please wait a minute.' } });
+  const each = Number(process.env.RATE_LIMIT) || 600;
+  // Signed-in people are counted one by one: on a mobile network a whole town can share one address.
+  const person = (req: Request) => (req.headers.authorization ? sha(req.headers.authorization) : ipKeyGenerator(req.ip ?? ''));
+  app.use('/api/auth', limit(Number(process.env.RATE_LIMIT) || 40));
+  app.use('/api', limit(each * 10), limit(each, person));
   app.use('/api/auth', auth);
   app.use('/api', common, customer, partner, bank, rider, admin);
   app.use(pages);
