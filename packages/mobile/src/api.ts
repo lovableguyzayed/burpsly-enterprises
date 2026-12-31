@@ -55,6 +55,9 @@ const key = (k: string) => `${appId.prefix}.${k}`;
 const caches = new Map<string, unknown>();
 export const cache = { get: <T>(k: string) => caches.get(k) as T | undefined, set: (k: string, v: unknown) => { caches.set(k, v); }, clear: () => caches.clear() };
 
+/** A choice that is still there after the app was closed. */
+export const remember = { get: (k: string) => AsyncStorage.getItem(key(k)), set: (k: string, v: string) => AsyncStorage.setItem(key(k), v) };
+
 export async function saveSession(token: string, user: User) {
   cache.clear();
   await secure.set(key('token'), token);

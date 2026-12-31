@@ -14,14 +14,14 @@ const texts = {
   order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled. {reason}'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया। {reason}'] },
   part_rejected: { en: ['A restaurant could not accept', '{name} could not accept its part of order #{no}. The amount was removed from your bill.'], hi: ['एक रेस्टोरेंट ऑर्डर नहीं ले सका', '{name} ऑर्डर #{no} का अपना हिस्सा नहीं ले सका। वह रकम बिल से हटा दी गई है।'] },
   refund_done: { en: ['Refund sent', '{amount} for order #{no} has been refunded.'], hi: ['रिफंड भेज दिया गया', 'ऑर्डर #{no} के {amount} वापस कर दिए गए हैं।'] },
-  new_order: { en: ['New order received!', 'Order #{no} for {amount}. Please accept it in time.'], hi: ['नया ऑर्डर मिला!', 'ऑर्डर #{no}, {amount}। कृपया समय पर स्वीकार करें।'] },
-  part_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
-  part_expired: { en: ['Order missed', 'Order #{no} was not accepted in time and was rejected.'], hi: ['ऑर्डर छूट गया', 'ऑर्डर #{no} समय पर स्वीकार नहीं हुआ, इसलिए रिजेक्ट हो गया।'] },
-  partner_rider: { en: ['Rider assigned', '{name} will collect order #{no}.'], hi: ['राइडर मिल गया', '{name} ऑर्डर #{no} लेने आएँगे।'] },
-  partner_arrived: { en: ['Rider has arrived', '{name} is here for order #{no}.'], hi: ['राइडर पहुँच गया', '{name} ऑर्डर #{no} लेने आ गए हैं।'] },
-  settlement: { en: ['Settlement created', '{amount} will be sent to your account.'], hi: ['सेटलमेंट बन गया', '{amount} आपके खाते में भेजे जाएँगे।'] },
-  payout_paid: { en: ['Payout sent', '{amount} was sent. Reference: {ref}'], hi: ['पैसे भेज दिए गए', '{amount} भेज दिए गए। रेफरेंस: {ref}'] },
-  payout_rejected: { en: ['Payout rejected', '{amount} was returned to your balance. {reason}'], hi: ['पेआउट रिजेक्ट हुआ', '{amount} आपके बैलेंस में वापस आ गए। {reason}'] },
+  new_order: { en: ['New order received!{at}', 'Order #{no} for {amount}. Please accept it in time.'], hi: ['नया ऑर्डर मिला!{at}', 'ऑर्डर #{no}, {amount}। कृपया समय पर स्वीकार करें।'] },
+  part_cancelled: { en: ['Order cancelled{at}', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया{at}', 'ऑर्डर #{no} कैंसल हो गया।'] },
+  part_expired: { en: ['Order missed{at}', 'Order #{no} was not accepted in time and was rejected.'], hi: ['ऑर्डर छूट गया{at}', 'ऑर्डर #{no} समय पर स्वीकार नहीं हुआ, इसलिए रिजेक्ट हो गया।'] },
+  partner_rider: { en: ['Rider assigned{at}', '{name} will collect order #{no}.'], hi: ['राइडर मिल गया{at}', '{name} ऑर्डर #{no} लेने आएँगे।'] },
+  partner_arrived: { en: ['Rider has arrived{at}', '{name} is here for order #{no}.'], hi: ['राइडर पहुँच गया{at}', '{name} ऑर्डर #{no} लेने आ गए हैं।'] },
+  settlement: { en: ['Settlement created{at}', '{amount} will be sent to your account.'], hi: ['सेटलमेंट बन गया{at}', '{amount} आपके खाते में भेजे जाएँगे।'] },
+  payout_paid: { en: ['Payout sent{at}', '{amount} was sent. Reference: {ref}'], hi: ['पैसे भेज दिए गए{at}', '{amount} भेज दिए गए। रेफरेंस: {ref}'] },
+  payout_rejected: { en: ['Payout rejected{at}', '{amount} was returned to your balance. {reason}'], hi: ['पेआउट रिजेक्ट हुआ{at}', '{amount} आपके बैलेंस में वापस आ गए। {reason}'] },
   rider_order: { en: ['New order for you', 'Burpsly has given you order #{no}. First stop: {name}.'], hi: ['आपके लिए नया ऑर्डर', 'Burpsly ने आपको ऑर्डर #{no} दिया है। सबसे पहले {name} जाएँ।'] },
   rider_order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
   order_ready: { en: ['Order is ready', '{name} has order #{no} ready.'], hi: ['ऑर्डर तैयार है', '{name} पर ऑर्डर #{no} तैयार है।'] },
@@ -44,6 +44,11 @@ export async function notify(tx: Tx, userId: number | null, key: keyof typeof te
   const n = { title: fill(title, vars), body: fill(body, vars).trim(), link };
   await tx.query('insert into notifications (user_id, title, body, link) values ($1,$2,$3,$4)', [userId, n.title, n.body, link]);
   tx.after(() => emit(`user:${userId}`, 'notification', { ...n, kind: key }));
+}
+/** A message for the owner of a restaurant. With more than one restaurant the title says which one it is about, and the link opens that one. */
+export async function notifyOwner(tx: Tx, restaurantId: number, key: keyof typeof texts, vars: Record<string, any>, link: object) {
+  const r = await one('select owner_id, name, (select count(*)::int from restaurants x where x.owner_id = r.owner_id) n from restaurants r where id = $1', [restaurantId], tx);
+  await notify(tx, r.owner_id, key, { ...vars, at: r.n > 1 ? ` (${r.name})` : '' }, { ...link, outlet: restaurantId });
 }
 export async function notifyAdmin(tx: Tx, title: string, body: string, link: object | null = null) {
   await tx.query('insert into notifications (user_id, title, body, link) values (null,$1,$2,$3)', [title, body, link]);

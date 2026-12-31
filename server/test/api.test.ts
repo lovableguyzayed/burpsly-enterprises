@@ -860,3 +860,24 @@ test('requests are counted for each login: people behind one address do not bloc
     assert.equal(await call('somebody new'), 429, 'one address can still not send without end');
   } finally { small.io.close(); small.server.close(); }
 });
+
+test('an owner with two restaurants reads for which one a message is, and the link leads there', async () => {
+  const owner = (await one(`insert into users (role, name, phone) values ('owner','Gamma','9000000041') returning id`)).id, api = client('gamma');
+  await pool.query(`insert into sessions (token_hash, user_id, expires_at) values ($1,$2,now() + interval '1 hour')`, [sha('gamma'), owner]);
+  const add = async (name: string) => {
+    const { id } = await ok(boss('POST', '/admin/restaurants', { owner_name: 'Gamma', owner_phone: '9000000041', name, phone: '9000000041', address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: true }));
+    await pool.query(`update opening_hours set opens = '00:00', closes = '00:00' where restaurant_id = $1`, [id]); await ok(api('POST', `/partner/${id}/open`, { open: true }));
+    const c = await ok(api('POST', `/partner/${id}/categories`, { name: 'Main' }));
+    return { id, item: (await ok(api('POST', `/partner/${id}/items`, { category_id: c.id, name: `Rice of ${name}`, price: 20000, prep_minutes: 15, is_veg: true, groups: [] }))).id };
+  };
+  const news = async () => (await ok(api('GET', '/notifications')))[0], east = await add('Gamma East');
+  const first = await place(cod, [[east.item, 1]]);
+  assert.equal((await news()).title, 'New order received!', 'one restaurant: no name needed');
+  const west = await add('Gamma West'), second = await place(cod, [[west.item, 1]]), n = await news(), part = await partOf(second, west.id);
+  assert.equal(n.title, 'New order received! (Gamma West)');
+  assert.deepEqual(n.link, { screen: 'order', id: part.id, outlet: west.id });
+  assert.equal((await ok(api('GET', `/partner/${n.link.outlet}/orders/${n.link.id}`))).part.id, part.id, 'the link leads to the order');
+  for (const id of [first, second]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  const last = await ok(api('GET', '/notifications'));
+  assert.deepEqual(last.slice(0, 2).map((x: any) => [x.title, x.link.outlet]), [['Order cancelled (Gamma West)', west.id], ['Order cancelled (Gamma East)', east.id]]);
+});

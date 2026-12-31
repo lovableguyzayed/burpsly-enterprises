@@ -2,7 +2,7 @@ import { many, one, transaction, type Db, type Tx } from '../db/pool.ts';
 import { AppError, bad, clearTries, countTry, digits, inr, notFound, roadKm, safeEqual, token } from '../lib.ts';
 import { emit } from '../live.ts';
 import { loadCart } from './cart.ts';
-import { logActivity, notify, notifyAdmin, sendCode } from './messages.ts';
+import { logActivity, notify, notifyAdmin, notifyOwner, sendCode } from './messages.ts';
 import { addRefund, onlineEnabled } from './payments.ts';
 import { removePart, restaurantEarning, riderFee } from './pricing.ts';
 import { getSettings } from './settings.ts';
@@ -81,7 +81,7 @@ export async function confirmOrder(tx: Tx, o: any) {
   await tx.query('delete from carts t where user_id = $1 and (coupon_id is not distinct from $2 or not exists (select 1 from cart_items c where c.user_id = t.user_id))', [o.user_id, o.coupon_id]);
   await notify(tx, o.user_id, 'order_confirmed', { no: o.customer_no }, { screen: 'order', id: o.id });
   for (const p of await partsOf(tx, o.id))
-    await notify(tx, p.owner_id, 'new_order', { no: p.no, amount: inr(p.item_total + p.packaging_fee + p.delivery_fee - p.discount) }, { screen: 'order', id: p.id });
+    await notifyOwner(tx, p.restaurant_id, 'new_order', { no: p.no, amount: inr(p.item_total + p.packaging_fee + p.delivery_fee - p.discount) }, { screen: 'order', id: p.id });
   await logActivity(tx, 'order', `New order #ORD${o.no} received`);
   await pushOrder(tx, o.id);
 }
@@ -100,7 +100,7 @@ async function closeOrder(tx: Tx, o: any, by: string, reason: string) {
   } else await tx.query(`update payments set status = 'void' where id = $1`, [pay.id]);
   if (o.status !== 'payment_pending') {
     await notify(tx, o.user_id, 'order_cancelled', { no: o.customer_no, reason }, { screen: 'order', id: o.id });
-    for (const p of parts) if (LIVE_PART.includes(p.status)) await notify(tx, p.owner_id, 'part_cancelled', { no: p.no }, { screen: 'order', id: p.id });
+    for (const p of parts) if (LIVE_PART.includes(p.status)) await notifyOwner(tx, p.restaurant_id, 'part_cancelled', { no: p.no }, { screen: 'order', id: p.id });
     await notify(tx, o.rider_id, 'rider_order_cancelled', { no: o.no });
     await logActivity(tx, 'order', `Order #ORD${o.no} was cancelled`);
   }
@@ -147,7 +147,7 @@ export const rejectPart = (partId: number, ownerId: number | null, reason: strin
   if (!['new', 'accepted'].includes(part.status)) throw bad('This order can no longer be rejected');
   if (part.arrived_at) throw bad('The rider is already here, so the order cannot be rejected');
   await tx.query(`update order_parts set status = 'rejected', reject_reason = $2 where id = $1`, [partId, reason]);
-  if (expired) await notify(tx, part.owner_id, 'part_expired', { no: part.no }, { screen: 'order', id: part.id });
+  if (expired) await notifyOwner(tx, part.restaurant_id, 'part_expired', { no: part.no }, { screen: 'order', id: part.id });
   const left = (await partsOf(tx, order.id)).filter((p) => LIVE_PART.includes(p.status));
   if (!left.length) { await closeOrder(tx, order, 'restaurant', 'The restaurant could not accept the order.'); return; }
   const coupon = order.coupon_id ? await one('select restaurant_id, type from coupons where id = $1', [order.coupon_id], tx) : null;
@@ -259,7 +259,7 @@ async function assign(tx: Tx, o: any, riderId: number, fee: number) {
   const rider = await one('select name from users where id = $1', [riderId], tx);
   await tx.query('update orders set rider_id = $2, rider_assigned_at = now(), rider_fee = $3, rider_done = false where id = $1', [o.id, riderId, fee]);
   await notify(tx, o.user_id, 'rider_assigned', { name: rider.name, no: o.customer_no }, { screen: 'track', id: o.id });
-  for (const p of await partsOf(tx, o.id)) if (LIVE_PART.includes(p.status)) await notify(tx, p.owner_id, 'partner_rider', { name: rider.name, no: p.no }, { screen: 'order', id: p.id });
+  for (const p of await partsOf(tx, o.id)) if (LIVE_PART.includes(p.status)) await notifyOwner(tx, p.restaurant_id, 'partner_rider', { name: rider.name, no: p.no }, { screen: 'order', id: p.id });
   await logActivity(tx, 'rider', `Rider ${rider.name} accepted order #ORD${o.no}`);
   await pushOrder(tx, o.id);
 }
@@ -324,7 +324,7 @@ export const riderArrived = (orderId: number, riderId: number, partId: number) =
   await tx.query('update order_parts set arrived_at = now() where id = $1', [partId]);
   if (['confirmed', 'preparing'].includes(o.status)) await tx.query(`update orders set status = 'on_the_way', on_the_way_at = now(), preparing_at = coalesce(preparing_at, now()) where id = $1`, [orderId]);
   const rider = await one('select name from users where id = $1', [riderId], tx);
-  await notify(tx, part.owner_id, 'partner_arrived', { name: rider.name, no: part.no }, { screen: 'order', id: part.id });
+  await notifyOwner(tx, part.restaurant_id, 'partner_arrived', { name: rider.name, no: part.no }, { screen: 'order', id: part.id });
   await pushOrder(tx, orderId);
 });
 
@@ -524,7 +524,7 @@ export async function settle(force = false) {
       const { balance } = await one('select sum(amount)::int balance from ledger where restaurant_id = $1', [r.id], tx);
       if (balance <= 0) continue;
       await createPayout(tx, { restaurant_id: r.id }, r.bank, balance, 'settlement');
-      await notify(tx, r.owner_id, 'settlement', { amount: inr(balance) }, { screen: 'payouts' });
+      await notifyOwner(tx, r.id, 'settlement', { amount: inr(balance) }, { screen: 'payouts' });
       n++;
     }
     if (n) { await logActivity(tx, 'payout', `Settlement created for ${n} restaurants`); await notifyAdmin(tx, 'Settlement ready', `${n} payouts are waiting to be paid`, { page: 'payments' }); }

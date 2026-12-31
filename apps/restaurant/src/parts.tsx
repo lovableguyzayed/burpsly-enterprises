@@ -1,14 +1,16 @@
-import { askReason, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, PAD, post, ring, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
+import { askReason, cache, Chip, color, createStore, Empty, Header, Icon, info, Loader, logout, nav, openTab, PAD, post, remember, ring, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
 import React, { useEffect, useRef, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Restaurant that is open in the app. Owners with more than one can change it on the home page. */
-export const chosen = createStore<number | null>(null);
+const chosen = createStore<number | null>(null);
+export const choose = (id: number) => { chosen.set(id); remember.set('outlet', String(id)).catch(() => {}); };
+const pickFrom = (list: any[] | undefined, id: number | null) => list?.find((o) => o.id === id) ?? list?.[0] ?? null;
 export function useOutlets() {
   const { token } = session.use(), id = chosen.use();
   const d = useData<any[]>(token ? '/partner/outlets' : null, { live: ['account'] });
-  const outlet = d.data?.find((o) => o.id === id) ?? d.data?.[0] ?? null;
+  const outlet = pickFrom(d.data, id);
   return { d, outlet, base: outlet ? `/partner/${outlet.id}` : null };
 }
 /** Data of the open restaurant. */
@@ -17,7 +19,7 @@ export function useOutlet(path: string, options?: { live?: string[]; every?: num
 /** A new order rings three times, so it is noticed in a busy kitchen. */
 export function Watch() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => { remember.get('outlet').then((id) => { if (id && !chosen.get()) chosen.set(Number(id)); }).catch(() => {}); return () => timers.current.forEach(clearTimeout); }, []);
   useLive('notification', (n) => { if (n.kind !== 'new_order') return; timers.current.forEach(clearTimeout); timers.current = [0, 3000, 6000].map((ms) => setTimeout(ring, ms)); });
   return null;
 }
@@ -54,7 +56,9 @@ const TX: Record<string, [string, string, string, Color, Color]> = { order_earni
 export const TxRow = ({ r, last, money, when }: { r: any; last: boolean; money: string; when: string }) => { const [title, sub, icon, c, bg] = TX[r.kind] ?? [r.note, '', 'cash', 'primary', 'tint'];
   return <Tap onPress={r.part_id ? () => nav.navigate('Order', { id: r.part_id }) : undefined} label={title} style={[x.row, x.g12, { paddingVertical: 10 }, !last && x.bb]}><Square icon={icon} c={c} bg={bg} /><View style={x.flex}><Txt raw v="bodyM">{r.kind === 'order_earning' && r.note ? t('Order #{no}', { no: r.note.replace(/\D/g, '') }) : t(title)}</Txt><Txt raw v="small" c="text2">{when}</Txt></View><View style={x.end}><Txt raw v="bodyB" c={r.amount < 0 ? 'error' : 'primary'}>{money}</Txt><Txt v="small" c="text2">{sub}</Txt></View></Tap>; };
 export const LiveNow = () => <Chip text="LIVE" dot />;
+/** outlet: the restaurant that a message is about. Every page shows the restaurant that is open, so a change closes the pages of the one before. */
 export function openOwnerLink(l: any) {
+  if (l.outlet && l.outlet !== pickFrom(cache.get('/partner/outlets'), chosen.get())?.id) { choose(l.outlet); openTab(l.screen === 'payouts' ? 'Earnings' : 'Orders'); }
   if (l.screen === 'order') nav.navigate('Order', { id: l.id });
   else if (l.screen === 'payouts') nav.navigate('Payouts');
   else if (l.screen === 'chat') nav.navigate('OrderChat', { id: l.id, title: t('Chat with the rider') });
