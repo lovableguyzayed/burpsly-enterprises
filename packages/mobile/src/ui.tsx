@@ -2,7 +2,7 @@ import Icons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type ImageSourcePropType, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +31,13 @@ type TxtProps = { v?: Variant; c?: Color; n?: number; children: ReactNode; style
 export function Txt({ v = 'body', c = 'text', n, children, style, onPress, raw, testID }: TxtProps) {
   language.use();
   return <Text testID={testID} style={[type[v], { color: color[c] }, style]} numberOfLines={n} onPress={onPress} maxFontSizeMultiplier={1.3} accessibilityRole={onPress ? 'link' : undefined} suppressHighlighting>{typeof children === 'string' && !raw ? t(children) : children}</Text>;
+}
+
+/** An amount that never breaks and is never cut: in a narrow place a long one gets smaller letters. */
+export function Amount({ v = 'h2', c, style, children: s }: { v?: Variant; c?: Color; style?: StyleProp<ViewStyle>; children: string }) {
+  const [room, setRoom] = useState(0), { fontScale } = useWindowDimensions(), size = type[v].fontSize;
+  const need = [...s].reduce((n, q) => n + (q === ',' || q === '.' ? 0.34 : 0.67), 0) * size * Math.min(1.3, fontScale || 1);
+  return <View style={style} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}><Txt raw v={v} c={c} n={1} style={room && need > room ? { fontSize: Math.max(9, (size * room) / need) } : null}>{s}</Txt></View>;
 }
 
 type TapProps = { onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; disabled?: boolean; role?: any; selected?: boolean; checked?: boolean };

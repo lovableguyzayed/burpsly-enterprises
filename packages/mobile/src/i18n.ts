@@ -29,6 +29,8 @@ export function rs(paise: number, decimals = false) {
   const grouped = whole.length > 3 ? whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + whole.slice(-3) : whole;
   return `${paise < 0 ? '-' : ''}₹${grouped}${n % 100 || decimals ? '.' + two(n % 100) : ''}`;
 }
+/** Whole rupees, for charts and narrow places. */
+export const rsWhole = (paise: number) => rs(Math.round(paise / 100) * 100);
 export const phoneText = (p?: string | null) => (p ? `${p.slice(0, 5)} ${p.slice(5)}` : '');
 export const items = (n: number) => t(n === 1 ? '{n} Item' : '{n} Items', { n });
 export const mins = (e: { min: number; max: number }) => t('{a}–{b} mins', { a: e.min, b: e.max });
