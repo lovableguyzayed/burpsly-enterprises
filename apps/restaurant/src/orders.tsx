@@ -1,6 +1,6 @@
 import { Bar, Btn, call, Card, color, day, Empty, get, Header, Icon, Line, Load, MapBox, nav, openTab, Otp, Pair, phoneText, Photo, PickSheet, plainDay, post, Round, rs, Screen, SearchBox, SectionHead, showOnMap, t, TabBar, Tabs, Tap, time, toast, Txt, useAction, useData, useDebounced, useLive, useSecondsTo, Veg, x, type Marker } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GreenPage, NoOutlet, rejectOrder, roadKm, Square, StatusChip, TABS, useOutlets } from './parts';
 
@@ -48,6 +48,7 @@ export function Order() {
   const [pick, setPick] = useState(false), [minutes, setMinutes] = useState<number | null>(null), [code, setCode] = useState(''), [less, setLess] = useState(false), [closed, setClosed] = useState(false), [at, setAt] = useState<any>(null);
   const o = d.data, p = o?.part;
   useLive('rider-location', (m) => { if (o && m.orderId === o.id) setAt(m); });
+  useEffect(() => setAt(null), [o?.rider?.id]); // another rider took over: the last place belongs to the one before
   const act = (k: string, body?: object, done?: string) => run(k, async () => { d.setData(await post(`${base}/orders/${id}/${k}`, body)); if (done) toast(done); });
   const reject = () => run('reject', async () => { const r = await rejectOrder(base!, id); if (r) d.setData(r); });
   const isNew = p?.status === 'new', ready = minutes ?? p?.prepMinutes ?? 20;

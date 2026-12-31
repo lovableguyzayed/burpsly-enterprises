@@ -9,7 +9,7 @@ import { choice, nearQuery, needLogin, reorder } from './parts';
 export const offerLines = (c: any) => ({
   flat: c.type === 'PERCENT' ? t('FLAT') : null, big: c.type === 'PERCENT' ? t('{n}% OFF', { n: c.value }) : c.type === 'FLAT' ? t('{amount} OFF', { amount: rs(c.value) }) : t('FREE DELIVERY'),
   upTo: c.type === 'PERCENT' && c.max_discount ? t('Up to {amount}', { amount: rs(c.max_discount) }) : null,
-  rule: c.first_order ? t('on your first order') : c.min_order ? t('on orders above {amount}', { amount: rs(c.min_order) }) : c.restaurant_name ? t('at {name}', { name: c.restaurant_name }) : t('on every order'),
+  rule: c.first_order ? t(c.restaurant_name ? 'on your first order at {name}' : 'on your first order', { name: c.restaurant_name }) : c.min_order ? t(c.restaurant_name ? 'on orders above {amount} at {name}' : 'on orders above {amount}', { amount: rs(c.min_order), name: c.restaurant_name }) : c.restaurant_name ? t('at {name}', { name: c.restaurant_name }) : t('on every order'),
 });
 const LOOK: { tone: Color; line: string; art: string; w: number; h: number }[] = [{ tone: 'tint', line: '#BFE0CC', art: 'offerBag', w: 50, h: 54 }, { tone: 'cream', line: '#F5D9A0', art: 'offerCoin', w: 42, h: 44 }, { tone: 'violetSoft', line: '#D6C8F7', art: 'offerScooter', w: 56, h: 50 }];
 const look = (c: any) => LOOK[c.type === 'PERCENT' ? 0 : c.type === 'FLAT' ? 1 : 2];

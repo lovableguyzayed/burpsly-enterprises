@@ -30,6 +30,8 @@ Apply | लगाएँ
 Free delivery | फ़्री डिलीवरी
 on your first order | आपके पहले ऑर्डर पर
 on orders above {amount} | {amount} से ऊपर के ऑर्डर पर
+on your first order at {name} | {name} से आपके पहले ऑर्डर पर
+on orders above {amount} at {name} | {name} के {amount} से ऊपर के ऑर्डर पर
 at {name} | {name} पर
 Your Cart | आपका कार्ट
 Please sign in | कृपया लॉगिन करें

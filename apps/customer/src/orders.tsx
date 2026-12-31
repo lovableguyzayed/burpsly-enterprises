@@ -1,6 +1,6 @@
 import { askReason, Badge, Bar, Btn, call, Card, Chip, color, dateTime, Empty, Field, get, Header, Icon, info, items as itemsText, Line, LinkText, Load, MapBox, mins, nav, Note, openTab, openUrl, Pair, Photo, Pic, Pill, post, put, Round, rs, Screen, SearchBox, Sheet, Stars, t, TabBar, Tabs, Tap, toast, Txt, useAction, useData, useDebounced, useLive, Veg, x, type Marker } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { allCount, Bill, CodeCard, count, HEADLINE, isOpen, liveParts, METHOD, needLogin, OrderTop, PART, PartnerCard, PartRow, reorder, restaurantsText, signedIn, STATUS, TABS, Timeline, Together } from './parts';
 
@@ -70,6 +70,7 @@ export function Track() {
   const { id } = useRoute<any>().params, d = useOrder(id), o = d.data;
   const [centre, setCentre] = useState(0), [at, setAt] = useState<any>(null);
   useLive('rider-location', (m) => { if (m.orderId === id) setAt(m); });
+  useEffect(() => setAt(null), [o?.rider?.id]); // another rider took over: the last place belongs to the one before
   const rider = o?.rider && isOpen(o) ? (at ?? (o.rider.lat != null ? o.rider : null)) : null;
   const marks: Marker[] = o ? [...liveParts(o).map((p: any) => ({ id: `r${p.id}`, kind: 'restaurant', lat: p.restaurant.lat, lng: p.restaurant.lng, label: p.restaurant.name })), { id: 'home', kind: 'home', lat: o.address.lat, lng: o.address.lng, label: t(o.address.label) }, ...(rider ? [{ id: 'rider', kind: 'rider', lat: rider.lat, lng: rider.lng }] : [])] as Marker[] : [];
   const stops = o ? liveParts(o).map((p: any) => p.restaurant) : [];

@@ -29,7 +29,9 @@ function Order({ id, onClose, onChange }: { id: number; onClose: () => void; onC
 }
 
 // ---------- riders ----------
-const VEHICLE: [string, string][] = [['Bike', 'Bike'], ['Scooter', 'Scooter'], ['Bicycle', 'Bicycle']], digits = (v: string) => v.replace(/\D/g, '').slice(-10);
+const VEHICLE: [string, string][] = [['Bike', 'Bike'], ['Scooter', 'Scooter'], ['Bicycle', 'Bicycle']];
+/** Cuts +91 or 0 in front, as the apps do. A digit too many at the end is left out, it never pushes out the first one. */
+const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length > 10 && d.startsWith('91') ? d.slice(2) : d.length > 10 && d.startsWith('0') ? d.slice(1) : d).slice(0, 10); };
 export function Riders() {
   const [open, setOpen] = useOpen(), [add, setAdd] = useState(false), [n, setN] = useState(0), again = () => setN((k) => k + 1);
   return <><Head title="Riders" sub="Delivery partners, their documents and cash" /><List path="/admin/riders" refresh={n} search="Name, phone, plate or city" filters={[['online', 'Online'], ['offline', 'Offline'], ['unverified', 'Not verified'], ['blocked', 'Blocked']]} onRow={(r) => setOpen(r.id)} extra={can('riders', true) ? <Btn icon={mdiPlus} onClick={() => setAdd(true)}>Add rider</Btn> : null}

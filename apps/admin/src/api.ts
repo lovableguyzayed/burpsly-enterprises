@@ -52,7 +52,7 @@ export function connect() {
   disconnect();
   socket = io({ auth: { token: session.get() } });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const fire = () => { clearTimeout(timer); timer = setTimeout(() => live.forEach((f) => f()), 400); };
+  const fire = () => { timer ??= setTimeout(() => { timer = undefined; live.forEach((f) => f()); }, 400); }; // at most every 400 ms, and never held back by the next event
   for (const e of ['connect', 'activity', 'order', 'notification', 'ticket']) socket.on(e, fire);
 }
 export function disconnect() { socket?.disconnect(); socket = null; }
