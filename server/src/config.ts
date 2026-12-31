@@ -10,6 +10,8 @@ export const config = {
   publicUrl: (e.PUBLIC_URL || e.RENDER_EXTERNAL_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
   webOrigins: list(e.WEB_ORIGINS),
   trustProxy: Number(e.TRUST_PROXY || 0),
+  /** Login codes one internet address may ask for in an hour without using them. */
+  otpPerAddress: Number(e.OTP_PER_ADDRESS || 60),
   uploadDir: e.UPLOAD_DIR || new URL('../uploads', import.meta.url).pathname,
   sms: { provider: e.SMS_PROVIDER || 'log', msg91Key: e.MSG91_AUTH_KEY, msg91Template: e.MSG91_TEMPLATE_ID, twilioSid: e.TWILIO_ACCOUNT_SID, twilioToken: e.TWILIO_AUTH_TOKEN, twilioFrom: e.TWILIO_FROM },
   whatsapp: { token: e.WHATSAPP_TOKEN, phoneId: e.WHATSAPP_PHONE_ID, template: e.WHATSAPP_TEMPLATE || 'login_otp' },

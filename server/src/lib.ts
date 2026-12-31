@@ -58,11 +58,13 @@ export const roadKm = (a: Point, b: Point) => Math.round(airKm(a, b) * 13) / 10;
 
 /** In-memory counter for wrong codes. Throws when the limit is passed. */
 const tries = new Map<string, { n: number; until: number }>();
-export function countTry(key: string, max = 5, windowMs = 5 * 60_000) {
+export function countTry(key: string, max = 5, windowMs = 5 * 60_000, message = 'Too many wrong attempts. Please wait 5 minutes.') {
   const now = Date.now();
   if (tries.size > 10_000) for (const [k, v] of tries) if (v.until < now) tries.delete(k);
   const t = tries.get(key);
   if (!t || t.until < now) { tries.set(key, { n: 1, until: now + windowMs }); return; }
-  if (++t.n > max) throw new AppError(429, 'Too many wrong attempts. Please wait 5 minutes.');
+  if (++t.n > max) throw new AppError(429, message);
 }
 export const clearTries = (key: string) => { tries.delete(key); };
+/** Takes one try back that turned out to be fine. */
+export const untry = (key: string) => { const t = tries.get(key); if (t?.n) t.n--; };

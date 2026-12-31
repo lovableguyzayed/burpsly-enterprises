@@ -24,6 +24,11 @@ const texts = {
   payout_rejected: { en: ['Payout rejected', '{amount} was returned to your balance. {reason}'], hi: ['पेआउट रिजेक्ट हुआ', '{amount} आपके बैलेंस में वापस आ गए। {reason}'] },
   rider_order_cancelled: { en: ['Order cancelled', 'Order #{no} was cancelled.'], hi: ['ऑर्डर कैंसल हो गया', 'ऑर्डर #{no} कैंसल हो गया।'] },
   order_ready: { en: ['Order is ready', '{name} has order #{no} ready.'], hi: ['ऑर्डर तैयार है', '{name} पर ऑर्डर #{no} तैयार है।'] },
+  restaurant_approved: { en: ['Your restaurant is approved', '{name} can take orders now. Open it with the switch on the home page.'], hi: ['आपका रेस्टोरेंट मंज़ूर हो गया', '{name} अब ऑर्डर ले सकता है। होम पेज के स्विच से इसे खोलें।'] },
+  restaurant_on_hold: { en: ['Your restaurant is on hold', '{name} cannot take new orders right now. Please contact support.'], hi: ['आपका रेस्टोरेंट रोका गया है', '{name} अभी नए ऑर्डर नहीं ले सकता। कृपया सपोर्ट से संपर्क करें।'] },
+  rider_verified: { en: ['You are verified', 'You can go online and deliver orders now.'], hi: ['आपका खाता मंज़ूर हो गया', 'अब आप ऑनलाइन होकर ऑर्डर पहुँचा सकते हैं।'] },
+  rider_on_hold: { en: ['Your account is on hold', 'You cannot take new orders right now. Please contact support.'], hi: ['आपका खाता रोका गया है', 'आप अभी नए ऑर्डर नहीं ले सकते। कृपया सपोर्ट से संपर्क करें।'] },
+  document_rejected: { en: ['A document was not accepted', 'Please open Documents and upload a clear photo again.'], hi: ['एक दस्तावेज़ मंज़ूर नहीं हुआ', 'कृपया दस्तावेज़ पेज खोलकर साफ़ फ़ोटो दोबारा भेजें।'] },
   points: { en: ['You earned GreenPoints', '{points} GreenPoints were added.'], hi: ['आपको GreenPoints मिले', '{points} GreenPoints जोड़े गए।'] },
   chat: { en: ['Message from {name}', '{body}'], hi: ['{name} का संदेश', '{body}'] },
   ticket_reply: { en: ['Support replied', '{body}'], hi: ['सपोर्ट का जवाब आया', '{body}'] },
@@ -48,10 +53,12 @@ export async function logActivity(tx: { query: Tx['query'] }, kind: string, text
   emit('admin', 'activity');
 }
 
-async function post(url: string, init: RequestInit, service: string) {
-  let res: Response;
-  try { res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }); } catch { throw new AppError(502, `${service} is not reachable. Please try again.`); }
-  if (!res.ok) { console.error(service, res.status, (await res.text()).slice(0, 300)); throw new AppError(502, `${service} could not send the message. Please try again.`); }
+/** refused: reads the answer of services that report an error with the status 200. */
+async function post(url: string, init: RequestInit, service: string, refused: (answer: any) => boolean = () => false) {
+  let res: Response, text: string, answer: any = null;
+  try { res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }); text = await res.text(); } catch { throw new AppError(502, `${service} is not reachable. Please try again.`); }
+  try { answer = JSON.parse(text); } catch { /* not JSON: only the status counts */ }
+  if (!res.ok || refused(answer)) { console.error(service, res.status, text.slice(0, 300)); throw new AppError(502, `${service} could not send the message. Please try again.`); }
 }
 
 /** Sends a short code by SMS. "log" prints it in this terminal and is for development only. */
@@ -63,7 +70,7 @@ export async function sendCode(phone: string, code: string, purpose: 'login' | '
     return post('https://control.msg91.com/api/v5/flow/', {
       method: 'POST', headers: { authkey: s.msg91Key, 'content-type': 'application/json' },
       body: JSON.stringify({ template_id: s.msg91Template, recipients: [{ mobiles: `91${phone}`, otp: code, purpose }] }),
-    }, 'SMS service');
+    }, 'SMS service', (answer) => answer?.type === 'error');
   }
   if (s.provider === 'twilio') {
     if (!s.twilioSid || !s.twilioToken || !s.twilioFrom) throw new AppError(503, 'SMS is not set up yet');

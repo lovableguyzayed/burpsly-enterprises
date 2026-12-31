@@ -9,7 +9,7 @@ import { Server } from 'socket.io';
 import { readToken } from './auth.ts';
 import { config } from './config.ts';
 import { one, pool } from './db/pool.ts';
-import { AppError } from './lib.ts';
+import { AppError, sha } from './lib.ts';
 import { setIo } from './live.ts';
 import { admin } from './routes/admin.ts';
 import { auth } from './routes/auth.ts';
@@ -58,9 +58,10 @@ export function createApp() {
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'Not found')));
 
   // ---------- files ----------
-  // Private documents live in uploads/private and are only sent by checked routes.
-  app.use('/uploads/private', (_req, _res, next) => next(new AppError(404, 'Not found')));
-  app.use('/uploads', express.static(config.uploadDir, { index: false, maxAge: '30d', dotfiles: 'deny' }));
+  // Public photos are plain file names. Private documents live in the folder uploads/private and are only sent by checked routes.
+  // The address is tested as it was sent, so no other way to write a folder (%70rivate, //private, x/../private) gets through.
+  const photos = express.static(config.uploadDir, { index: false, maxAge: '30d', dotfiles: 'deny' });
+  app.use('/uploads', (req, res, next) => (/^\/[\w-]+\.\w+$/.test(req.path) ? photos(req, res, next) : next(new AppError(404, 'Not found'))));
   app.use('/public', express.static(path.join(root, 'server/public')));
   app.use('/leaflet', express.static(path.join(path.dirname(createRequire(import.meta.url).resolve('leaflet/package.json')), 'dist'), { maxAge: '30d' }));
   const spa = (at: string, dir: string) => {
@@ -89,7 +90,7 @@ export function createApp() {
     try {
       const who = await readToken(socket.handshake.auth?.token);
       if (who?.user) await socket.join(`user:${who.user.id}`);
-      else if (who?.admin) await socket.join(['admin', `admin:${who.admin.id}`]);
+      else if (who?.admin) await socket.join(['admin', `admin:${who.admin.id}`, `session:${sha(socket.handshake.auth.token)}`]);
       else return next(new Error('SIGN_IN'));
       next();
     } catch { next(new Error('Please try again')); }

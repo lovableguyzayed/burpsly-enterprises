@@ -54,7 +54,7 @@ export async function store(buffer: Buffer | undefined, folder = '') {
 }
 export const receive = (req: any, res: any) => new Promise<void>((ok, no) => upload(req, res, (e: any) => (e ? no(bad(e.code === 'LIMIT_FILE_SIZE' ? 'The photo must be smaller than 5 MB' : 'The photo could not be uploaded')) : ok())));
 common.post('/uploads', need(), async (req, res) => {
-  countTry(`upload:${req.user.id}`, 60, 60 * 60_000);
+  countTry(`upload:${req.user.id}`, 200, 60 * 60_000, 'Too many photos. Please try again after one hour.');
   await receive(req, res);
   res.json({ url: '/uploads/' + (await store(req.file?.buffer)) });
 });
