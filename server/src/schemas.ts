@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { realDay } from './lib.ts';
 
 const text = (max: number, what: string, min = 1) => z.string({ error: `Please enter ${what}` }).trim().min(min, `Please enter ${what}`).max(max, `Please shorten ${what}`);
 const opt = (max: number) => z.string().trim().max(max, 'This text is too long').default('');
@@ -59,7 +60,7 @@ export const schemas = {
     code: z.string({ error: 'Please enter a code' }).trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, 'The code must have 3 to 20 letters or numbers'), title: text(60, 'a title'),
     type: z.enum(['FLAT', 'PERCENT', 'FREE_DELIVERY']), value: money('the value').default(0), max_discount: money('the highest discount').nullish(), min_order: money('the lowest order').default(0),
     first_order: z.boolean().default(false), usage_limit: z.coerce.number().int().positive().nullish(), per_user_limit: z.coerce.number().int().min(1).max(100).default(1),
-    ends_at: z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'Use a date like 2026-12-31').nullish(), active: z.boolean().default(true), restaurant_id: id.nullish(),
+    ends_at: z.string().refine((s) => realDay(s.slice(0, 10)), 'Use a date like 2026-12-31').nullish(), active: z.boolean().default(true), restaurant_id: id.nullish(),
   }).refine((c) => c.type !== 'PERCENT' || (c.value >= 1 && c.value <= 100), 'The percentage must be 1 to 100').refine((c) => c.type !== 'FLAT' || c.value > 0, 'Please enter the discount'),
   location: z.object({ lat, lng }),
   online: z.object({ online: z.boolean() }),

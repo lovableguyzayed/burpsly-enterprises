@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { need } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { airKm, bad, inr, notFound, parse } from '../lib.ts';
+import { airKm, bad, inr, notFound, parse, whole } from '../lib.ts';
 import { emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { notifyAdmin } from '../services/messages.ts';
@@ -79,7 +79,7 @@ rider.get('/rider/earnings', async (req, res) => {
   res.json({ by, bars, ...s, rows: await many(`select l.id, l.amount, l.note, l.created_at, o.distance_km from ledger l left join orders o on o.id = l.order_id where l.rider_id = $1 and l.kind = 'delivery_earning' order by l.id desc limit 30`, [req.user.id]) });
 });
 rider.get('/rider/orders', async (req, res) => {
-  const before = Number(req.query.before) || null;
+  const before = whole(req.query.before);
   const rows = await many(`select o.id, o.no, o.status, o.created_at, o.delivered_at, o.rider_fee, o.total, o.payment_type, coalesce(nullif(u.name,''),'Customer') customer, o.address->>'city' city,
       (select string_agg(r.name, ', ' order by p.id) from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id and p.status <> 'rejected') restaurants
     from orders o join users u on u.id = o.user_id where o.rider_id = $1 and ($2::bigint is null or o.id < $2) order by o.id desc limit 30`, [req.user.id, before]);

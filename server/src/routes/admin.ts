@@ -3,8 +3,8 @@ import { Router } from 'express';
 import { needAdmin, permissions } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { bad, hashPassword, inr, notFound, parse } from '../lib.ts';
-import { dropUser, emit } from '../live.ts';
+import { bad, hashPassword, inr, notFound, parse, realDay, whole } from '../lib.ts';
+import { dropAdmin, dropUser, emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { broadcast, logActivity, notify } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
@@ -14,12 +14,12 @@ import { saveCoupon } from './partner.ts';
 
 export const admin = Router();
 const pid = (v: any) => parse(idSchema, v);
-const day = (v: any) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null);
+const day = realDay;
 const search = (v: any) => '%' + String(v || '').trim().slice(0, 60).replace(/[\\%_#]/g, '') + '%';
 const PAGE = 25;
 /** Adds paging to a list. Every list query has a column count(*) over() named "full". */
 async function list(req: any, sql: string, values: any[]) {
-  const page = Math.max(1, Number(req.query.page) || 1);
+  const page = Math.min(whole(req.query.page) ?? 1, 1_000_000);
   const rows = await many(`${sql} limit ${PAGE} offset ${(page - 1) * PAGE}`, values);
   return { rows: rows.map(({ full, ...r }) => r), total: rows[0]?.full ?? 0, page, pages: Math.max(1, Math.ceil((rows[0]?.full ?? 0) / PAGE)) };
 }
@@ -341,7 +341,7 @@ admin.put('/admin/users/:id', needAdmin('users'), async (req, res) => {
   if (id === req.admin.id && (!b.active || b.role !== 'super_admin')) throw bad('You cannot remove your own access');
   const u = await one('update admins set name=$2, email=$3, username=$4, role=$5, active=$6, password_hash=coalesce($7,password_hash) where id=$1 returning id', [id, b.name, b.email, b.username, b.role, b.active, b.password ? await hashPassword(b.password) : null]).catch(used);
   if (!u) throw notFound('User not found');
-  if ((b.password || !b.active) && id !== req.admin.id) await pool.query('delete from sessions where admin_id = $1', [id]);
+  if ((b.password || !b.active) && id !== req.admin.id) { await pool.query('delete from sessions where admin_id = $1', [id]); dropAdmin(id); }
   res.json(u);
 });
 admin.delete('/admin/users/:id', needAdmin('users'), async (req, res) => {
@@ -351,6 +351,7 @@ admin.delete('/admin/users/:id', needAdmin('users'), async (req, res) => {
     await tx.query('update activity set admin_id = null where admin_id = $1', [id]);
     await tx.query('update campaigns set admin_id = null where admin_id = $1', [id]);
     if (!(await one('delete from admins where id = $1 returning id', [id], tx))) throw notFound('User not found');
+    tx.after(() => dropAdmin(id));
   });
   res.json({ ok: true });
 });

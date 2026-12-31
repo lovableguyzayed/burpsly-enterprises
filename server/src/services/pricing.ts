@@ -42,8 +42,9 @@ export function calculateBill(lines: Line[], fees: Fees[], coupon?: Coupon | nul
 
 /** Amount to give back when one restaurant's part is rejected, and the new order totals. */
 export function removePart(order: { item_total: number; delivery_fee: number; delivery_saving: number; packaging_fee: number; discount: number; total: number },
-  part: { item_total: number; delivery_fee: number; delivery_saving: number; packaging_fee: number; discount: number }, isLast: boolean, restaurantCoupon: boolean) {
-  const share = isLast ? order.discount : restaurantCoupon ? part.discount : Math.round((order.discount * part.item_total) / order.item_total);
+  part: { item_total: number; delivery_fee: number; delivery_saving: number; packaging_fee: number; discount: number }, isLast: boolean, restaurantCoupon: boolean, freeDelivery = false) {
+  // A free-delivery coupon belongs to the delivery fees: what is left of them stays free.
+  const share = isLast ? order.discount : restaurantCoupon ? part.discount : freeDelivery ? order.discount - Math.min(order.discount, order.delivery_fee - part.delivery_fee) : Math.round((order.discount * part.item_total) / order.item_total);
   const next = {
     item_total: order.item_total - part.item_total, delivery_fee: order.delivery_fee - part.delivery_fee, delivery_saving: order.delivery_saving - part.delivery_saving,
     packaging_fee: order.packaging_fee - part.packaging_fee, discount: order.discount - share, total: 0,

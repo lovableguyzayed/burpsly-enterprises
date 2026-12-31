@@ -135,16 +135,23 @@ export const rejectPart = (partId: number, ownerId: number | null, reason: strin
   if (expired) await notify(tx, part.owner_id, 'part_expired', { no: part.no }, { screen: 'order', id: part.id });
   const left = (await partsOf(tx, order.id)).filter((p) => LIVE_PART.includes(p.status));
   if (!left.length) { await closeOrder(tx, order, 'restaurant', 'The restaurant could not accept the order.'); return; }
-  const coupon = order.coupon_id ? await one('select restaurant_id from coupons where id = $1', [order.coupon_id], tx) : null;
-  const { refund, next } = removePart(order, part, false, Boolean(coupon?.restaurant_id));
+  const coupon = order.coupon_id ? await one('select restaurant_id, type from coupons where id = $1', [order.coupon_id], tx) : null;
+  const { refund, next } = removePart(order, part, false, Boolean(coupon?.restaurant_id), coupon?.type === 'FREE_DELIVERY');
   await tx.query('update orders set item_total=$2, delivery_fee=$3, delivery_saving=$4, packaging_fee=$5, discount=$6, total=$7 where id=$1',
     [order.id, next.item_total, next.delivery_fee, next.delivery_saving, next.packaging_fee, next.discount, next.total]);
   const pay = await one('select * from payments where order_id = $1', [order.id], tx);
   if (pay.status === 'paid') await addRefund(tx, order.id, refund, `${part.name} could not accept the order`);
   else await tx.query('update payments set amount = $2 where id = $1', [pay.id, next.total]);
   await notify(tx, order.user_id, 'part_rejected', { name: part.name, no: order.customer_no }, { screen: 'order', id: order.id });
+  // The rider was only waiting for this part: with everything else collected, the delivery can start.
+  if (left.every((p) => p.status === 'picked_up')) await goToCustomer(tx, order);
   await afterAnswer(tx, order.id);
 });
+
+async function goToCustomer(tx: Tx, o: any) {
+  await tx.query(`update orders set status = 'out_for_delivery', out_at = now() where id = $1`, [o.id]);
+  await notify(tx, o.user_id, 'order_out', { no: o.customer_no }, { screen: 'track', id: o.id });
+}
 
 async function afterAnswer(tx: Tx, orderId: number) {
   const parts = await partsOf(tx, orderId);
@@ -206,17 +213,24 @@ export function route(from: { lat: number; lng: number }, parts: any[]) {
   return out;
 }
 
+/** A rider who said no is asked again after this time, when nobody else took the order. */
+const ASK_AGAIN_MINUTES = 5;
+/** Admin is told when an order has waited this long for a rider. */
+const NO_RIDER_MINUTES = 5;
+/** The app of a rider on duty sends its place every 10 seconds. After this time the app is probably closed. */
+const QUIET_MINUTES = 2;
+
 /** Offers the order to the nearest free rider. Returns false when nobody is available right now. */
 export async function offerNext(tx: Tx, o: any): Promise<boolean> {
   const s = await getSettings();
   const parts = (await partsOf(tx, o.id)).filter((p) => LIVE_PART.includes(p.status));
   if (!parts.length || (await one(`select 1 from rider_offers where order_id = $1 and status = 'offered'`, [o.id], tx))) return false;
-  const riders = await many(`select r.* from riders r join users u on u.id = r.user_id
+  const riders = await many(`select r.*, coalesce(r.located_at < now() - interval '${QUIET_MINUTES} minutes', true) quiet from riders r join users u on u.id = r.user_id
     where r.online and r.verified and not u.blocked and r.lat is not null
       and not exists (select 1 from orders x where x.rider_id = r.user_id and x.status not in ('delivered','cancelled'))
-      and not exists (select 1 from rider_offers f where f.rider_id = r.user_id and (f.status = 'offered' or (f.order_id = $1 and (f.status = 'rejected' or f.created_at > now() - interval '60 seconds'))))
+      and not exists (select 1 from rider_offers f where f.rider_id = r.user_id and (f.status = 'offered' or (f.order_id = $1 and f.created_at > now() - case when f.status = 'rejected' then interval '${ASK_AGAIN_MINUTES} minutes' else interval '60 seconds' end)))
     for update of r skip locked`, [o.id], tx);
-  const best = riders.map((r) => ({ r, stops: route(here(r), parts) })).filter((x) => x.stops[0].km <= s.rider_radius_km).sort((a, b) => a.stops[0].km - b.stops[0].km)[0];
+  const best = riders.map((r) => ({ r, stops: route(here(r), parts) })).filter((x) => x.stops[0].km <= s.rider_radius_km).sort((a, b) => Number(a.r.quiet) - Number(b.r.quiet) || a.stops[0].km - b.stops[0].km)[0];
   if (!best) return false;
   const pickupKm = best.stops[0].km;
   const dropKm = Math.round((best.stops.slice(1).reduce((n, p) => n + p.km, 0) + roadKm(best.stops.at(-1), o.address)) * 10) / 10;
@@ -295,10 +309,7 @@ export const riderPicked = (orderId: number, riderId: number, partId: number) =>
   if (!part || part.status === 'picked_up') return;
   if (!part.pickup_verified_at) throw bad('The restaurant must enter your pickup code first', 'NOT_VERIFIED');
   await tx.query(`update order_parts set status = 'picked_up', picked_at = now() where id = $1`, [partId]);
-  if (!parts.some((p) => p.id !== partId && ['accepted', 'preparing', 'ready', 'new'].includes(p.status))) {
-    await tx.query(`update orders set status = 'out_for_delivery', out_at = now() where id = $1`, [orderId]);
-    await notify(tx, o.user_id, 'order_out', { no: o.customer_no }, { screen: 'track', id: orderId });
-  }
+  if (!parts.some((p) => p.id !== partId && ['accepted', 'preparing', 'ready', 'new'].includes(p.status))) await goToCustomer(tx, o);
   await pushOrder(tx, orderId);
 });
 
@@ -439,27 +450,34 @@ function etaNow(o: any, parts: any[], rider: any) {
 
 // ---------- background work, every second ----------
 let running = false;
+/** One order that fails must never stop the work on the others. */
+async function each(what: string, rows: Promise<any[]>, work: (row: any) => Promise<unknown>) {
+  let list: any[] = [];
+  try { list = await rows; } catch (e) { console.error(`Background work failed: ${what}`, e); }
+  for (const row of list) try { await work(row); } catch (e) { console.error(`Background work failed: ${what} ${row.id}`, e); }
+}
 export async function tick() {
   if (running) return;
   running = true;
   try {
-    for (const p of await many(`select p.id from order_parts p join orders o on o.id = p.order_id where p.status = 'new' and p.expires_at < now() and o.status <> 'cancelled' limit 20`))
-      await rejectPart(p.id, null, 'Not accepted in time', true);
-    for (const f of await many(`select id, order_id, rider_id from rider_offers where status = 'offered' and expires_at < now() limit 20`))
-      await transaction(async (tx) => {
-        const o = await lockOrder(tx, f.order_id);
-        const row = await one(`update rider_offers set status = 'expired' where id = $1 and status = 'offered' returning id`, [f.id], tx);
-        if (!row) return;
-        tx.after(() => emit(`user:${f.rider_id}`, 'offer'));
-        if (!o.rider_id && !['delivered', 'cancelled'].includes(o.status)) await offerNext(tx, o);
-      });
-    for (const w of await many(`select o.id from orders o where o.rider_id is null and o.status in ('confirmed','preparing')
-        and not exists (select 1 from order_parts p where p.order_id = o.id and p.status = 'new')
-        and not exists (select 1 from rider_offers f where f.order_id = o.id and f.status = 'offered') order by o.id limit 20`))
-      await transaction(async (tx) => { const o = await lockOrder(tx, w.id); if (!o.rider_id && ['confirmed', 'preparing'].includes(o.status)) await offerNext(tx, o); });
-    for (const o of await many(`select id from orders where status = 'payment_pending' and created_at < now() - interval '30 minutes' limit 20`))
-      await transaction(async (tx) => { const x = await lockOrder(tx, o.id); if (x.status === 'payment_pending') await closeOrder(tx, x, 'system', 'Payment was not completed.'); });
-  } catch (e) { console.error('Background work failed:', e); } finally { running = false; }
+    await each('unanswered order', many(`select p.id from order_parts p join orders o on o.id = p.order_id where p.status = 'new' and p.expires_at < now() and o.status <> 'cancelled' order by p.expires_at desc limit 100`),
+      (p) => rejectPart(p.id, null, 'Not accepted in time', true));
+    await each('rider offer', many(`select id, order_id, rider_id from rider_offers where status = 'offered' and expires_at < now() order by id desc limit 100`), (f) => transaction(async (tx) => {
+      const o = await lockOrder(tx, f.order_id);
+      const row = await one(`update rider_offers set status = 'expired' where id = $1 and status = 'offered' returning id`, [f.id], tx);
+      if (!row) return;
+      tx.after(() => emit(`user:${f.rider_id}`, 'offer'));
+      if (!o.rider_id && !['delivered', 'cancelled'].includes(o.status)) await offerNext(tx, o);
+    }));
+    const waiting = `o.rider_id is null and o.status in ('confirmed','preparing') and not exists (select 1 from order_parts p where p.order_id = o.id and p.status = 'new')`;
+    await each('rider search', many(`select o.id from orders o where ${waiting} and not exists (select 1 from rider_offers f where f.order_id = o.id and f.status = 'offered') order by random() limit 50`),
+      (w) => transaction(async (tx) => { const o = await lockOrder(tx, w.id); if (!o.rider_id && ['confirmed', 'preparing'].includes(o.status)) await offerNext(tx, o); }));
+    await each('no rider alert', many(`select o.id, o.no from orders o where ${waiting} and (select max(accepted_at) from order_parts p where p.order_id = o.id) < now() - interval '${NO_RIDER_MINUTES} minutes'
+        and not exists (select 1 from notifications n where n.user_id is null and n.link->>'alert' = 'no_rider' and n.link->>'id' = o.id::text) limit 100`),
+      (o) => transaction((tx) => notifyAdmin(tx, 'No rider found', `Order #ORD${o.no} is waiting for a rider. Please choose one.`, { page: 'orders', id: o.id, alert: 'no_rider' })));
+    await each('unpaid order', many(`select id from orders where status = 'payment_pending' and created_at < now() - interval '30 minutes' order by id desc limit 100`),
+      (o) => transaction(async (tx) => { const y = await lockOrder(tx, o.id); if (y.status === 'payment_pending') await closeOrder(tx, y, 'system', 'Payment was not completed.'); }));
+  } finally { running = false; }
 }
 
 /** Every day at the settlement hour: moves each restaurant's balance into a payout for Finance to send. */
@@ -470,7 +488,8 @@ export async function settle(force = false) {
   return transaction(async (tx) => {
     await tx.query(`select pg_advisory_xact_lock(77001)`);
     if (!force && (await one(`select 1 from settings where key = 'last_settlement' and value #>> '{}' = current_date::text`, [], tx))) return 0;
-    await tx.query(`insert into settings (key, value) values ('last_settlement', to_jsonb(current_date::text)) on conflict (key) do update set value = excluded.value`);
+    // "Settle now" is extra: the daily settlement still runs at its hour.
+    if (!force) await tx.query(`insert into settings (key, value) values ('last_settlement', to_jsonb(current_date::text)) on conflict (key) do update set value = excluded.value`);
     const rows = await many(`select r.id, r.owner_id, r.name, sum(l.amount)::int balance, (select b.id from bank_accounts b where b.user_id = r.owner_id and not b.deleted order by b.is_default desc, b.id limit 1) bank
       from restaurants r join ledger l on l.restaurant_id = r.id group by r.id having sum(l.amount) > 0`, [], tx);
     let n = 0;

@@ -46,7 +46,9 @@ export function createApp() {
 
   app.get('/health', async (_req, res) => { await pool.query('select 1'); res.json({ ok: true }); });
   app.post('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), webhook);
-  app.use(express.json({ limit: '200kb' }));
+  // PostgreSQL text cannot hold the character NUL, so it never gets past this point.
+  app.use((req, _res, next) => next(/%00/.test(req.url) ? new AppError(400, 'The request could not be read') : undefined));
+  app.use(express.json({ limit: '200kb', reviver: (_k: string, v: unknown) => (typeof v === 'string' ? v.replaceAll('\0', '') : v) }));
   const limit = (max: number) => rateLimit({ windowMs: 60_000, limit: Number(process.env.RATE_LIMIT || max), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please wait a minute.' } });
   app.use('/api/auth', limit(40));
   app.use('/api', limit(600));
@@ -87,7 +89,7 @@ export function createApp() {
     try {
       const who = await readToken(socket.handshake.auth?.token);
       if (who?.user) await socket.join(`user:${who.user.id}`);
-      else if (who?.admin) await socket.join('admin');
+      else if (who?.admin) await socket.join(['admin', `admin:${who.admin.id}`]);
       else return next(new Error('SIGN_IN'));
       next();
     } catch { next(new Error('Please try again')); }

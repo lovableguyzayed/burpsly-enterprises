@@ -7,14 +7,15 @@ import { notify } from './messages.ts';
 
 export const onlineEnabled = () => Boolean(config.razorpay.id && config.razorpay.secret);
 
-async function razorpay(path: string, body: object) {
+/** Without a body it only reads. */
+async function razorpay(path: string, body?: object) {
   const r = config.razorpay;
   let res: Response;
   try {
     res = await fetch(r.api + path, {
-      method: 'POST', signal: AbortSignal.timeout(15_000),
+      method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15_000),
       headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(`${r.id}:${r.secret}`).toString('base64') },
-      body: JSON.stringify(body),
+      body: body && JSON.stringify(body),
     });
   } catch { throw new AppError(502, 'Payment service is not reachable. Please try again.'); }
   const data: any = await res.json().catch(() => ({}));
@@ -71,7 +72,9 @@ export async function sendRefund(id: number) {
   if (!claimed) throw bad('This refund is already being sent');
   try {
     if (!onlineEnabled()) throw new Error('Online payment is not set up');
-    const res = await razorpay(`/payments/${r.provider_payment_id}/refund`, { amount: r.amount, notes: { refund: String(id) } });
+    // An earlier try may have reached Razorpay although its answer got lost. Sending again would refund twice.
+    const sent = r.error ? (await razorpay(`/payments/${r.provider_payment_id}/refunds?count=100`)).items?.find((f: any) => f.notes?.refund === String(id) && f.status !== 'failed') : null;
+    const res = sent ?? await razorpay(`/payments/${r.provider_payment_id}/refund`, { amount: r.amount, notes: { refund: String(id) } });
     await transaction(async (tx) => {
       await tx.query(`update refunds set status = 'done', provider_refund_id = $2, error = null, done_at = now() where id = $1`, [id, res.id]);
       await notify(tx, r.user_id, 'refund_done', { amount: inr(r.amount), no: r.customer_no }, { screen: 'order', id: r.order_id });

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { need, ownOutlet } from '../auth.ts';
 import { many, one, pool, transaction, type Db } from '../db/pool.ts';
-import { bad, inr, notFound, parse } from '../lib.ts';
+import { bad, inr, notFound, parse, realDay, whole } from '../lib.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { logActivity, notifyAdmin } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
@@ -64,7 +64,7 @@ at.get('/insights', async (req, res) => {
 // ---------- orders ----------
 const PART_TABS: Record<string, string> = { new: `p.status = 'new'`, preparing: `p.status in ('accepted','preparing')`, ready: `p.status = 'ready'`, completed: `p.status in ('picked_up','delivered','rejected','cancelled')` };
 at.get('/orders', async (req, res) => {
-  const tab = PART_TABS[String(req.query.tab)] ?? 'true', before = Number(req.query.before) || null;
+  const tab = PART_TABS[String(req.query.tab)] ?? 'true', before = whole(req.query.before);
   const q = '%' + String(req.query.q || '').trim().replace(/[\\%_#]/g, '') + '%';
   const rows = await many(`select p.id, p.no, p.status, p.created_at, p.expires_at, p.ready_by, p.distance_km, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, coalesce(nullif(u.name,''),'Customer') customer,
       case when p.status in ('new','accepted','preparing','ready') then u.phone end phone, o.address->>'line' line, o.address->>'city' city, (select sum(qty)::int from order_items i where i.part_id = p.id) items, o.rider_id is not null has_rider
@@ -224,7 +224,7 @@ at.get('/earnings', async (req, res) => {
 });
 at.get('/earnings/analysis', async (req, res) => {
   const id = req.outlet.id, by = ['daily', 'weekly', 'monthly', 'yearly'].includes(String(req.query.by)) ? String(req.query.by) : 'weekly';
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date)) ? String(req.query.date) : (await one('select current_date d')).d;
+  const day = realDay(req.query.date) ?? (await one('select current_date d')).d;
   const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[by]!, step = { daily: '3 hours', weekly: '1 day', monthly: '1 week', yearly: '1 month' }[by]!;
   const bars = await many(`with r as (select date_trunc($2, $3::timestamp) a, date_trunc($2, $3::timestamp) + ('1 ' || $2)::interval b)
     select to_char(d, 'YYYY-MM-DD"T"HH24:MI') as at, coalesce((select sum(amount) from ledger l where l.restaurant_id = $1 and l.kind in ${EARN} and l.created_at >= d and l.created_at < least(d + $4::interval, r.b)),0)::int amount
@@ -236,7 +236,7 @@ at.get('/earnings/analysis', async (req, res) => {
   res.json({ by, from: span.a, to: span.b, prev: span.prev, next: span.has_next ? span.next : null, bars, ...now, change: change(now.total, before.total), transactions: await many(`${TX} and l.kind <> 'commission' order by id desc limit 5`, [id]) });
 });
 at.get('/transactions', async (req, res) => {
-  const before = Number(req.query.before) || null, kinds: Record<string, string> = { orders: `('order_earning')`, delivery: `('delivery_fee')`, charges: `('commission')`, payouts: `('payout','payout_reversal')`, other: `('bonus')` };
+  const before = whole(req.query.before), kinds: Record<string, string> = { orders: `('order_earning')`, delivery: `('delivery_fee')`, charges: `('commission')`, payouts: `('payout','payout_reversal')`, other: `('bonus')` };
   const k = kinds[String(req.query.kind)];
   const rows = await many(`${TX} and ($2::bigint is null or l.id < $2) ${k ? `and l.kind in ${k}` : ''} order by l.id desc limit 40`, [req.outlet.id, before]);
   res.json({ rows, next: rows.length === 40 ? rows[39].id : null });

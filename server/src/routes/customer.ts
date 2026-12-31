@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { need, optional } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { airKm, bad, digits, notFound, parse, roadKm, token } from '../lib.ts';
+import { airKm, bad, digits, notFound, parse, roadKm, token, whole } from '../lib.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { checkOptions, couponProblem, loadCart } from '../services/cart.ts';
 import { cancelOrder, orderView, placeOrder } from '../services/orders.ts';
@@ -174,7 +174,7 @@ const TABS: Record<string, string> = {
 };
 customer.get('/orders', only, async (req, res) => {
   const tab = TABS[String(req.query.tab)] ?? 'true';
-  const days = Number(req.query.days) || null, before = Number(req.query.before) || null;
+  const days = Math.min(whole(req.query.days) ?? 0, 36_500) || null, before = whole(req.query.before);
   const q = '%' + String(req.query.q || '').trim().replace(/[\\%_#]/g, '') + '%';
   const rows = await many(`select o.id from orders o where o.user_id = $1 and ${tab} and ($2::int is null or o.created_at > now() - $2 * interval '1 day') and ($3::bigint is null or o.id < $3)
     and ($4 = '%%' or o.customer_no ilike $4 or exists (select 1 from order_parts p join restaurants r on r.id = p.restaurant_id left join order_items i on i.part_id = p.id where p.order_id = o.id and (r.name ilike $4 or i.name ilike $4)))

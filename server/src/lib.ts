@@ -19,6 +19,11 @@ export function parse<T>(schema: ZodType<T>, data: unknown): T {
   throw bad(custom ? issue.message : `Please check: ${issue.path.join(' ') || 'form'}`);
 }
 
+/** Whole number above zero from an address, or null. */
+export const whole = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+/** A real calendar day as YYYY-MM-DD, or null. */
+export const realDay = (v: unknown) => { const s = String(v ?? ''), d = new Date(`${s}T00:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s) ? s : null; };
+
 export const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 export const token = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 export const digits = (n: number) => Array.from({ length: n }, () => crypto.randomInt(10)).join('');

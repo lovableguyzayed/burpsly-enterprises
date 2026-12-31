@@ -13,11 +13,12 @@ if (!config.databaseUrl.endsWith('_test')) throw new Error('Tests erase the data
 const base = 'http://localhost:4999';
 const { server, io } = createApp();
 const refunds: any[] = [];
-let refundFails = false;
+let refundFails = false, answerLost = false;
 const razorpay = http.createServer((req, res) => {
   let b = ''; req.on('data', (d) => (b += d)).on('end', () => {
+    if (req.method === 'GET') return res.end(JSON.stringify({ items: refunds.map((r, i) => ({ id: 'rfnd_' + (i + 1), status: 'processed', notes: r.notes })) }));
     const body = JSON.parse(b);
-    if (req.url!.includes('refund')) { if (refundFails) { res.statusCode = 500; return res.end('{}'); } refunds.push({ url: req.url, ...body }); return res.end(JSON.stringify({ id: 'rfnd_' + refunds.length })); }
+    if (req.url!.includes('refund')) { if (refundFails) { res.statusCode = 500; return res.end('{}'); } if (answerLost) { refunds.push({ url: req.url, ...body }); return void res.destroy(); } refunds.push({ url: req.url, ...body }); return res.end(JSON.stringify({ id: 'rfnd_' + refunds.length })); }
     res.end(JSON.stringify({ id: 'order_' + body.receipt }));
   });
 });
@@ -372,4 +373,109 @@ test('trial server: the rider is only moved when a restaurant is near', async ()
     await ok(rider('POST', '/rider/location', { lat: 12.95, lng: 77.63 }));
     assert.deepEqual(await at(), { lat: 12.95, lng: 77.63 }, 'near a restaurant: used');
   } finally { (config as any).demo = false; }
+});
+
+// ---------- found in the audit of 31 December 2026 ----------
+const act = (o: Api, r: number, p: number, action: string, body: any = {}) => o('POST', `/partner/${r}/orders/${p}/${action}`, body);
+const onDuty = async () => { await ok(rider2('POST', '/rider/online', { online: false })); await ok(rider('POST', '/rider/location', { lat: 12.931, lng: 77.621 })); await ok(rider('POST', '/rider/online', { online: true })); };
+const quiet = async (fn: () => Promise<unknown>) => { const e = console.error; console.error = () => {}; try { await fn(); } finally { console.error = e; } };
+
+test('a restaurant that rejects after the other part was collected does not block the delivery', async () => {
+  await onDuty();
+  const id = await place(), a = await partOf(id, A), b = await partOf(id, B);
+  await ok(act(ownerA, A, a.id, 'accept')); await ok(act(ownerB, B, b.id, 'accept'));
+  await ok(rider('POST', `/rider/offers/${(await ok(rider('GET', '/rider/home'))).offer.id}/accept`));
+  await ok(act(ownerA, A, a.id, 'preparing')); await ok(act(ownerA, A, a.id, 'ready'));
+  await ok(rider('POST', `/rider/orders/${id}/arrived`, { partId: a.id }));
+  await ok(act(ownerA, A, a.id, 'verify-pickup', { code: a.pickup_code }));
+  await ok(rider('POST', `/rider/orders/${id}/picked`, { partId: a.id }));
+  assert.equal((await one('select status from orders where id = $1', [id])).status, 'on_the_way');
+  await ok(act(ownerB, B, b.id, 'reject', { reason: 'Out of stock' }));
+  const o = await one('select status, out_at, delivery_code, total from orders where id = $1', [id]);
+  assert.equal(o.status, 'out_for_delivery'); assert.ok(o.out_at);
+  await ok(rider('POST', `/rider/orders/${id}/reached`));
+  assert.equal((await ok(rider('POST', `/rider/orders/${id}/deliver`, { code: o.delivery_code }))).step, 'complete');
+  assert.equal((await pay(id)).amount, o.total);
+  assert.equal((await one(`select amount from ledger where order_id = $1 and kind = 'cash_collected'`, [id])).amount, o.total);
+  await ok(rider('POST', `/rider/orders/${id}/done`));
+});
+
+test('free delivery stays free when one restaurant rejects', async () => {
+  await ok(boss('POST', '/admin/offers', { code: 'FREEDEL', title: 'Free delivery', type: 'FREE_DELIVERY' }));
+  await fill();
+  const c = await ok(cust('POST', '/cart/coupon', { code: 'FREEDEL' }));
+  const { id } = await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: cod, expectedTotal: c.bill.total }));
+  await ok(act(ownerA, A, (await partOf(id, A)).id, 'reject', { reason: 'Out of stock' }));
+  const o = await one('select item_total, delivery_fee, packaging_fee, discount, total from orders where id = $1', [id]);
+  assert.deepEqual(o, { item_total: 30000, delivery_fee: 4000, packaging_fee: 1000, discount: 4000, total: 31000 });
+  await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'x' }));
+});
+
+test('no rider: admin is told once, and a rider who said no is asked again later', async () => {
+  await ok(rider('POST', '/rider/online', { online: false })); await ok(rider2('POST', '/rider/online', { online: false }));
+  const id = await place(cod, [[itemA, 1]]), alerts = async () => (await one(`select count(*)::int n from notifications where user_id is null and link->>'alert' = 'no_rider' and link->>'id' = $1`, [String(id)])).n;
+  await ok(act(ownerA, A, (await partOf(id, A)).id, 'accept'));
+  await tick(); assert.equal(await alerts(), 0);
+  await pool.query(`update order_parts set accepted_at = now() - interval '6 minutes' where order_id = $1`, [id]);
+  await tick(); await tick(); assert.equal(await alerts(), 1);
+  await onDuty(); await tick();
+  await ok(rider('POST', `/rider/offers/${(await ok(rider('GET', '/rider/home'))).offer.id}/reject`));
+  await tick(); assert.equal((await ok(rider('GET', '/rider/home'))).offer, null, 'not asked again at once');
+  await pool.query(`update rider_offers set created_at = now() - interval '6 minutes' where order_id = $1`, [id]);
+  await tick(); assert.ok((await ok(rider('GET', '/rider/home'))).offer);
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+});
+
+test('a rider whose app went quiet is asked after the riders whose app is open', async () => {
+  await onDuty();
+  await ok(rider2('POST', '/rider/location', { lat: 12.96, lng: 77.62 })); await ok(rider2('POST', '/rider/online', { online: true }));
+  await pool.query(`update riders set located_at = now() - interval '9 hours' where user_id = $1`, [riderId]);
+  const id = await place(cod, [[itemA, 1]]);
+  await ok(act(ownerA, A, (await partOf(id, A)).id, 'accept'));
+  assert.ok((await ok(rider2('GET', '/rider/home'))).offer, 'farther away, but the app is open');
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  await onDuty();
+});
+
+test('background work: one broken order does not stop the others', async () => {
+  const broken = await place(cod, [[itemA, 1]]), good = await place(cod, [[itemB, 1]]);
+  await pool.query(`update order_parts set expires_at = now() - interval '1 second' where order_id = any($1)`, [[broken, good]]);
+  const p = await pay(broken);
+  await pool.query('delete from payments where id = $1', [p.id]);
+  await quiet(tick);
+  assert.equal((await one('select status from orders where id = $1', [good])).status, 'cancelled');
+  await pool.query(`insert into payments (order_id, provider, amount, status) values ($1,'cod',$2,'cod_due')`, [broken, p.amount]);
+  await tick();
+  assert.equal((await one('select status from orders where id = $1', [broken])).status, 'cancelled');
+});
+
+test('settling by hand does not switch off the daily settlement', async () => {
+  await pool.query(`delete from settings where key = 'last_settlement'`);
+  await settle(true);
+  assert.equal(await one(`select 1 from settings where key = 'last_settlement'`), undefined);
+});
+
+test('a refund whose answer got lost is not sent twice', async () => {
+  const id = await place(upi);
+  await ok(cust('POST', `/orders/${id}/pay`));
+  const oid = (await pay(id)).provider_order_id;
+  await ok(guest('POST', '/payments/verify', { razorpay_order_id: oid, razorpay_payment_id: 'pay_lost', razorpay_signature: crypto.createHmac('sha256', 'test_secret').update(`${oid}|pay_lost`).digest('hex') }));
+  const before = refunds.length;
+  answerLost = true;
+  await quiet(async () => { await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'x' })); await new Promise((r) => setTimeout(r, 200)); });
+  answerLost = false;
+  const f = await one('select * from refunds where order_id = $1', [id]);
+  assert.equal(f.status, 'failed'); assert.equal(refunds.length, before + 1);
+  await ok(finance('POST', `/admin/refunds/${f.id}/retry`));
+  assert.equal(refunds.length, before + 1, 'Razorpay already had it');
+  assert.equal((await one('select status from refunds where id = $1', [f.id])).status, 'done');
+});
+
+test('impossible dates and numbers never end in a server error', async () => {
+  for (const p of ['/orders?days=1.5', '/orders?days=99999999999', '/orders?before=1.5', '/orders?q=%00']) assert.ok((await cust('GET', p)).status < 500, p);
+  for (const p of ['dashboard?date=2026-13-45', 'dashboard/range?date=2026-02-31', 'orders?date=2026-13-45', 'orders?page=99999999999999999999', 'orders?page=1.5']) assert.ok((await boss('GET', `/admin/${p}`)).status < 500, p);
+  for (const p of ['orders?before=1.5', 'transactions?before=1.5', 'earnings/analysis?by=daily&date=2026-13-45']) assert.ok((await ownerA('GET', `/partner/${A}/${p}`)).status < 500, p);
+  assert.ok((await rider('GET', '/rider/orders?before=1.5')).status < 500);
+  assert.equal((await ok(cust('PUT', '/me', { name: 'Test\u0000 Customer' }))).name, 'Test Customer');
+  await fails(boss('POST', '/admin/offers', { code: 'BADDAY', title: 'x', type: 'FLAT', value: 100, ends_at: '2026-13-45' }), 400, /date/);
 });
