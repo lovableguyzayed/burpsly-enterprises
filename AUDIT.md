@@ -9,8 +9,8 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 
 ## Abhi ki sthiti (yahan se aage shuru karein)
 
-- Round 1 (issues 1 se 23) aur Round 2 (issues 24 se 58): backend, logic aur functionality ke saare issues theek. **Critical aur High: ek bhi baaki nahi.**
-- Baaki: 20, 21, 22, 47, 48, 50 design ke hain. Samples `docs/ui-samples/index.html` me hain. **User ke "IMPLEMENT KARO" ka intezaar hai. Tab tak UI mat badlo.** 49 par user ka faisla chahiye.
+- Round 1 (issues 1 se 23) aur Round 2 (issues 24 se 59): backend, logic aur functionality ke saare issues theek. **Critical aur High: ek bhi baaki nahi.**
+- Baaki: 20, 21, 22, 47, 48, 50 design ke hain. Samples `docs/ui-samples/index.html` me hain (1 se 11). **User ke "IMPLEMENT KARO" ka intezaar hai. Tab tak UI mat badlo.** "IMPLEMENT KARO" ka matlab: 1 se 10, har ek me "Meri salah" wala design. 11 (restaurant ka code 6 ank ka) login ka tarika badalta hai, isliye sirf "11 haan" likhne par. 49 par user ka faisla chahiye.
 - Automatic tests: 51 me se 51 pass (32 purane, 19 naye). Type check saaf. Charon web apps bane.
 - Ye fixes abhi sirf is branch par hain. Trial server aur phone ke apps me tab aayenge jab user branch ko trial par daalega.
 
@@ -69,7 +69,8 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 
 - Database badalne ka vyavasthit tarika (migrations), live hone se pehle kaam aayega.
 - App ka version number abhi haath se likha hai.
-- Restaurant ka login code 4 ank ka hai. Ab ek din me 20 galat koshish ke baad ruk jata hai; 6 ank aur majboot hoga.
+- Restaurant ka login code 4 ank ka hai. Ab ek din me 20 galat koshish ke baad ruk jata hai; 6 ank aur majboot hoga (sample 11). Banate waqt purani app ko 4 ank ka code hi bhejna, warna login ruk jayega.
+- Web app computer par beech ki 680 px ki patti me khulta hai. Computer ke liye chauda layout baad me ban sakta hai.
 - Admin list me bahut door ka page (jaise 8000) kholne me abhi bhi lagbhag 4 second lagte hain. Kam hi kaam aata hai.
 
 ## Faisla (audit ke waqt)
@@ -201,10 +202,10 @@ Round 1 me jo nahi dekha tha wahi is baar dekha: bahari services ke nakli versio
 | 44 | Low | Backend | `routes/admin.ts` | Activity log me order ka andar wala number (411) likha hai, asli (12755) nahi | Order dhundhna mushkil | **Theek.** Test |
 | 45 | Low | Backend | `routes/customer.ts` reorder | Ek saath do requests par cart me do lines | Sirf API se, button pehle se surakshit | **Theek.** Test |
 | 46 | Low | UI | Kai screens | "₹0 for one" (restaurant ne daam nahi bhara), Hindi me "Order #1184" aur "25 Dec", document ka jawab bina refresh nahi dikhta | Chhoti galtiyan | **Theek.** Browser |
-| 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | Sample, phir manzoori |
-| 48 | Low | Design | Admin orders, tablet 820 px | Table 37 px chaudi, "Amount" kinare par kat jata hai (khisakta hai) | Rakam dekhne ko khiskana padta hai | Sample, phir manzoori |
+| 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | Sample 8 taiyar, manzoori baaki. Naye rang alag copy me lagakar naapa: sab 4.5 se upar, 360 px par kuch nahi kata |
+| 48 | Medium | Design | Admin ki tables, tablet (Orders, Customers, Restaurants, Riders, Support) | Table screen se chaudi: 1024 px par 62 px, 900 px par 186 px, 820 px par 26 px, 768 px par 78 px. "Status" aur "Amount" bahar chale jate hain | Rakam aur status dekhne ko khiskana padta hai | Sample 9 taiyar, manzoori baaki. Alag copy me 600 se 1366 px tak 8 chaudaiyon par sab tables poori aayi |
 | 49 | Medium | Backend (security) | `routes/auth.ts` Google | Google login usi account me le jata hai jisme kisi ne wahi email sirf likh diya ho | Abhi asar nahi, Google login band hai. Login ka tarika badalna hai, isliye faisla chahiye | User ka faisla |
-| 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | Sample, phir manzoori |
+| 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | Sample 10 taiyar, manzoori baaki |
 | 51 | Low | Backend (security) | `routes/admin.ts` | Admin apna password badle to uske doosre login chalte rehte hain | Password chori hone par badalna kaafi nahi | **Theek.** Test |
 | 52 | Medium | Functionality | "Share live location" ka page (`server/public/map.js`) | Internet ek baar toota to "Trying again…" likha aata tha, par dobara koshish hoti hi nahi thi. Page sirf English me tha | Dost ya parivaar ko purani khabar dikhti rehti | **Theek.** Browser: connection aur server lautne par page khud chala; Hindi bhi |
 | 53 | Low | UI | Map (tracking page aur apps) | Restaurant ka naam kinare par kat jata tha, nishaan card ke neeche chhip jata tha | Jagah samajh nahi aati | **Theek.** 16 alag naap par sab dikha |
@@ -213,5 +214,6 @@ Round 1 me jo nahi dekha tha wahi is baar dekha: bahari services ke nakli versio
 | 56 | High | Backend (payment) | `services/payments.ts` | Paisa kat gaya, par app band ho gayi aur Razorpay ki khabar bhi na aayi, to order 30 minute baad cancel ho jata tha | Paisa diya, khana nahi | **Theek.** Test: band karne se pehle Razorpay se poocha jata hai. Jawab na mile to order band nahi hota |
 | 57 | Low | UI | Payment page `/pay` | Hindi app me bhi page English | Samajhne me dikkat | **Theek.** Browser: 6 halat |
 | 58 | Low | Backend | Photo upload ki had | Zyada upload par galat message (login wala) | Uljhan | **Theek.** Ghante me 200, apne message ke saath |
+| 59 | Low | UI | Admin: Orders ki khoj | Khaane ka hint kata hua: "Order number, customer, phone or rest" | Pata nahi chalta ki restaurant se bhi khoj sakte hain | **Theek.** "Order, customer, phone or restaurant"; 4 chaudaiyon par poora dikha |
 
 Jaanch me theek nikle: galat payment signature ruka; 3 baar ek saath "Pay" par ek hi payment; ek item 6 baar ek saath jodne par ek hi line; SMS service band ho to saaf message; CSV me formula ka khatra nahi.
