@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { Router } from 'express';
-import { needAdmin, permissions } from '../auth.ts';
+import { bearer, needAdmin, permissions } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { bad, hashPassword, inr, notFound, parse, realDay, whole } from '../lib.ts';
+import { bad, hashPassword, inr, notFound, parse, realDay, sha, whole } from '../lib.ts';
 import { dropAdmin, dropUser, emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { broadcast, logActivity, notify } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
-import { sendRefund } from '../services/payments.ts';
+import { findPayment, sendRefund } from '../services/payments.ts';
 import { flag, defaults, getSettings, saveSettings } from '../services/settings.ts';
 import { saveCoupon } from './partner.ts';
 
@@ -86,9 +86,10 @@ admin.get('/admin/orders', needAdmin('orders'), async (req, res) => {
       and ($2::date is null or o.created_at::date = $2::date) and ($3 = '' or o.address->>'city' = $3) order by o.id desc`, [q, day(req.query.date), String(req.query.city || '')]));
 });
 admin.get('/admin/orders/:id', needAdmin('orders'), async (req, res) => { res.json(await orders.orderView(pid(req.params.id), 'admin')); });
-admin.post('/admin/orders/:id/cancel', needAdmin('orders'), async (req, res) => { const { reason } = parse(schemas.reason, req.body); await orders.cancelOrder(pid(req.params.id), 'admin', reason); await log(req, 'admin', `Order ${req.params.id} cancelled by admin: ${reason}`); res.json({ ok: true }); });
+const ordNo = async (id: number) => `#ORD${(await one('select no from orders where id = $1', [id]))?.no}`;
+admin.post('/admin/orders/:id/cancel', needAdmin('orders'), async (req, res) => { const { reason } = parse(schemas.reason, req.body), id = pid(req.params.id); await findPayment(id).catch((e) => console.error('Payment check', id, e.message)); await orders.cancelOrder(id, 'admin', reason); await log(req, 'admin', `Order ${await ordNo(id)} cancelled by admin: ${reason}`); res.json({ ok: true }); });
 admin.post('/admin/orders/:id/rider', needAdmin('orders'), async (req, res) => { await orders.assignRider(pid(req.params.id), pid(req.body?.riderId)); res.json({ ok: true }); });
-admin.post('/admin/orders/:id/deliver', needAdmin('orders'), async (req, res) => { await orders.adminDeliver(pid(req.params.id)); await log(req, 'admin', `Order ${req.params.id} completed by admin without a code`); res.json({ ok: true }); });
+admin.post('/admin/orders/:id/deliver', needAdmin('orders'), async (req, res) => { const id = pid(req.params.id); await orders.adminDeliver(id); await log(req, 'admin', `Order ${await ordNo(id)} completed by admin without a code`); res.json({ ok: true }); });
 
 // ---------- riders ----------
 admin.get('/admin/riders', needAdmin('riders'), async (req, res) => {
@@ -116,11 +117,14 @@ admin.post('/admin/riders', needAdmin('riders'), async (req, res) => {
 });
 admin.put('/admin/riders/:id', needAdmin('riders'), async (req, res) => {
   const b = parse(schemas.rider, req.body), id = pid(req.params.id);
-  if (b.blocked && (await orders.riderActive(id))) throw bad('This rider has an active order. Give it to another rider first.');
+  // A delivered order does not count, also when the rider never tapped "done".
+  if (b.blocked && (await one(`select 1 from orders where rider_id = $1 and status not in ('delivered','cancelled') limit 1`, [id]))) throw bad('This rider has an active order. Give it to another rider first.');
   await transaction(async (tx) => {
+    const old = await one('select verified from riders where user_id = $1 for update', [id], tx);
     if (!(await one(`update users set name=$2, phone=$3, email=$4, blocked=$5 where id=$1 and role='rider' returning id`, [id, b.name, b.phone, b.email ?? null, b.blocked], tx))) throw notFound('Rider not found');
     await tx.query('update riders set vehicle=$2, plate=$3, city=$4, verified=$5, online = online and $5 and not $6 where user_id=$1', [id, b.vehicle, b.plate, b.city, b.verified, b.blocked]);
     if (b.blocked) { await tx.query('delete from sessions where user_id = $1', [id]); tx.after(() => dropUser(id)); }
+    else if (b.verified !== old.verified) { await notify(tx, id, b.verified ? 'rider_verified' : 'rider_on_hold'); tx.after(() => emit(`user:${id}`, 'account')); }
   }).catch(taken);
   res.json({ id });
 });
@@ -131,7 +135,12 @@ admin.get('/admin/documents/:id', needAdmin('riders'), async (req, res) => {
 });
 admin.post('/admin/documents/:id', needAdmin('riders'), async (req, res) => {
   if (!['approved', 'rejected'].includes(req.body?.status)) throw bad('Please choose approve or reject');
-  if (!(await one('update rider_documents set status = $2 where id = $1 returning id', [pid(req.params.id), req.body.status]))) throw notFound();
+  await transaction(async (tx) => {
+    const d = await one('update rider_documents set status = $2 where id = $1 returning user_id', [pid(req.params.id), req.body.status], tx);
+    if (!d) throw notFound();
+    if (req.body.status === 'rejected') await notify(tx, d.user_id, 'document_rejected', {}, { screen: 'documents' });
+    tx.after(() => emit(`user:${d.user_id}`, 'account'));
+  });
   res.json({ ok: true });
 });
 admin.post('/admin/riders/:id/cash', needAdmin('wallet'), async (req, res) => {
@@ -156,12 +165,18 @@ admin.get('/admin/restaurants', needAdmin('restaurants'), async (req, res) => {
 });
 const saveRestaurant = async (req: any, rid: number | null) => {
   const b = parse(schemas.restaurant, req.body);
-  const old = rid ? await one('select approved from restaurants where id = $1', [rid]) : null;
+  const old = rid ? await one('select approved, owner_id from restaurants where id = $1', [rid]) : null;
   if (rid && !old) throw notFound('Restaurant not found');
   const id = await transaction(async (tx) => {
     const owner = (await one(`select id from users where role = 'owner' and phone = $1`, [b.owner_phone], tx)) ?? (await one(`insert into users (role, name, phone) values ('owner',$1,$2) returning id`, [b.owner_name, b.owner_phone], tx));
     const v = [owner.id, b.name, b.phone, b.address, b.city, b.state, b.pincode, b.lat, b.lng, b.cuisines, b.approved, b.commission_pct ?? null];
-    if (rid) { await tx.query('update restaurants set owner_id=$1,name=$2,phone=$3,address=$4,city=$5,state=$6,pincode=$7,lat=$8,lng=$9,cuisines=$10,approved=$11,commission_pct=$12 where id=$13', [...v, rid]); return rid; }
+    if (rid) {
+      await tx.query('update restaurants set owner_id=$1,name=$2,phone=$3,address=$4,city=$5,state=$6,pincode=$7,lat=$8,lng=$9,cuisines=$10,approved=$11,commission_pct=$12 where id=$13', [...v, rid]);
+      if (owner.id === old.owner_id) await tx.query('update users set name = $2 where id = $1', [owner.id, b.owner_name]);
+      if (b.approved !== old.approved) await notify(tx, owner.id, b.approved ? 'restaurant_approved' : 'restaurant_on_hold', { name: b.name });
+      tx.after(() => emit(`user:${owner.id}`, 'account'));
+      return rid;
+    }
     const r = await one(`insert into restaurants (owner_id,name,phone,address,city,state,pincode,lat,lng,cuisines,approved,commission_pct,code) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'REST' || (123456 + (select count(*) from restaurants) + floor(random()*800000))::int) returning id`, v, tx);
     await tx.query('insert into opening_hours (restaurant_id, day) select $1, d from generate_series(0,6) d', [r.id]);
     return r.id;
@@ -341,7 +356,8 @@ admin.put('/admin/users/:id', needAdmin('users'), async (req, res) => {
   if (id === req.admin.id && (!b.active || b.role !== 'super_admin')) throw bad('You cannot remove your own access');
   const u = await one('update admins set name=$2, email=$3, username=$4, role=$5, active=$6, password_hash=coalesce($7,password_hash) where id=$1 returning id', [id, b.name, b.email, b.username, b.role, b.active, b.password ? await hashPassword(b.password) : null]).catch(used);
   if (!u) throw notFound('User not found');
-  if ((b.password || !b.active) && id !== req.admin.id) { await pool.query('delete from sessions where admin_id = $1', [id]); dropAdmin(id); }
+  // A new password ends every other login of this person. Only the one that is changing it stays.
+  if (b.password || !b.active) { const mine = sha(bearer(req) ?? ''); await pool.query('delete from sessions where admin_id = $1 and token_hash <> $2', [id, mine]); dropAdmin(id, mine); }
   res.json(u);
 });
 admin.delete('/admin/users/:id', needAdmin('users'), async (req, res) => {

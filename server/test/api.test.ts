@@ -1,24 +1,38 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { config } from '../src/config.ts';
-import { many, one, pool } from '../src/db/pool.ts';
+import { many, one, pool, transaction } from '../src/db/pool.ts';
 import { createSchema } from '../src/db/reset.ts';
-import { hashPassword } from '../src/lib.ts';
+import { clearTries, hashPassword } from '../src/lib.ts';
 import { settle, tick } from '../src/services/orders.ts';
+import { closeUnpaid } from '../src/services/payments.ts';
+import { ipKeyGenerator } from 'express-rate-limit';
+import pg from 'pg';
 import { io as connect } from 'socket.io-client';
 
 if (!config.databaseUrl.endsWith('_test')) throw new Error('Tests erase the database, so its name must end with _test');
 const base = 'http://localhost:4999';
 const { server, io } = createApp();
 const refunds: any[] = [];
-let refundFails = false, answerLost = false;
+/** Payments and orders as Razorpay knows them. */
+const payments: Record<string, any> = {}, amounts: Record<string, number> = {};
+let refundFails = false, answerLost = false, razorpayDown = false;
 const razorpay = http.createServer((req, res) => {
   let b = ''; req.on('data', (d) => (b += d)).on('end', () => {
+    const say = (o: any, status = 200) => { res.statusCode = status; res.end(JSON.stringify(o)); };
+    const one = req.url!.match(/^\/payments\/([^/?]+)(\/capture)?$/), ofOrder = req.url!.match(/^\/orders\/([^/]+)\/payments$/);
+    if (razorpayDown) return say({}, 503);
+    if (one && req.method === 'GET') return payments[one[1]] ? say(payments[one[1]]) : say({ error: { description: 'The id provided does not exist' } }, 400);
+    if (one?.[2]) { const p = payments[one[1]]; if (p.status !== 'authorized') return say({ error: { description: 'This payment has already been captured' } }, 400); p.status = 'captured'; p.captures = (p.captures ?? 0) + 1; return say(p); }
+    if (ofOrder) return say({ items: Object.values(payments).filter((p) => p.order_id === ofOrder[1]) });
     if (req.method === 'GET') return res.end(JSON.stringify({ items: refunds.map((r, i) => ({ id: 'rfnd_' + (i + 1), status: 'processed', notes: r.notes })) }));
     const body = JSON.parse(b);
+    if (body.receipt) amounts['order_' + body.receipt] = body.amount;
     if (req.url!.includes('refund')) { if (refundFails) { res.statusCode = 500; return res.end('{}'); } if (answerLost) { refunds.push({ url: req.url, ...body }); return void res.destroy(); } refunds.push({ url: req.url, ...body }); return res.end(JSON.stringify({ id: 'rfnd_' + refunds.length })); }
     res.end(JSON.stringify({ id: 'order_' + body.receipt }));
   });
@@ -83,6 +97,15 @@ const fill = async (items: [number, number][] = [[itemA, 1], [itemB, 1]]) => { a
 const place = async (method = cod, items?: [number, number][]) => { const c = await fill(items); return (await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: method, expectedTotal: c.bill.total }))).id as number; };
 const partOf = async (id: number, r: number) => (await one('select * from order_parts where order_id = $1 and restaurant_id = $2', [id, r]));
 const pay = (id: number) => one('select * from payments where order_id = $1', [id]);
+const sign = (s: string, k = 'test_secret') => crypto.createHmac('sha256', k).update(s).digest('hex');
+/** The customer pays at Razorpay. Returns what the payment page then reports to the server. */
+const payAt = async (id: number, pid: string, change: object = {}) => {
+  await ok(cust('POST', `/orders/${id}/pay`));
+  const oid = (await pay(id)).provider_order_id;
+  payments[pid] = { id: pid, order_id: oid, amount: amounts[oid], currency: 'INR', status: 'captured', ...change };
+  return { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: sign(`${oid}|${pid}`) };
+};
+const orderStatus = async (id: number) => (await one('select status from orders where id = $1', [id])).status;
 
 test('login: wrong code, used code, unknown partner', async () => {
   await fails(guest('POST', '/auth/otp', { phone: '12345', role: 'customer' }), 400, /valid 10-digit/);
@@ -210,11 +233,9 @@ test('online payment: unpaid orders stay hidden, a fake signature is refused, re
   const { url } = await ok(cust('POST', `/orders/${id}/pay`));
   const page = await (await fetch(url)).text();
   assert.match(page, /Razorpay/); assert.doesNotMatch(page, /test_secret/);
-  const oid = (await pay(id)).provider_order_id;
-  const sign = (s: string, k: string) => crypto.createHmac('sha256', k).update(s).digest('hex');
+  const good = await payAt(id, 'pay_1'), oid = good.razorpay_order_id;
   await fails(guest('POST', '/payments/verify', { razorpay_order_id: oid, razorpay_payment_id: 'pay_1', razorpay_signature: 'x'.repeat(64) }), 400);
   assert.equal((await pay(id)).status, 'created');
-  const good = { razorpay_order_id: oid, razorpay_payment_id: 'pay_1', razorpay_signature: sign(`${oid}|pay_1`, 'test_secret') };
   const hook = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1', order_id: oid } } } });
   const send = (s: string) => fetch(base + '/api/payments/webhook', { method: 'POST', headers: { 'x-razorpay-signature': s, 'content-type': 'application/json' }, body: hook });
   assert.equal((await send('bad')).status, 400);
@@ -323,7 +344,12 @@ test('uploads accept only real JPG and PNG files; rider documents are private', 
   const up = await send('/uploads', r.token, png);
   assert.equal(up.status, 200);
   assert.equal((await fetch(base + (await up.json()).url)).status, 200);
-  assert.equal((await fetch(base + '/uploads/private/x.png')).status, 404);
+  await mkdir(path.join(config.uploadDir, 'private'), { recursive: true });
+  await writeFile(path.join(config.uploadDir, 'private', 'x.png'), png);
+  // fetch() tidies an address before sending it, so these go out exactly as written.
+  const raw = (at: string) => new Promise<number>((yes, no) => http.get({ port: 4999, path: at }, (a) => { a.resume(); yes(a.statusCode!); }).on('error', no));
+  for (const at of ['private/x.png', '%70rivate/x.png', '/private/x.png', './private/x.png', 'x/../private/x.png', 'x/%2e%2e/private/x.png', 'private%2Fx.png', 'private%5Cx.png', 'PRIVATE/x.png'])
+    assert.equal(await raw('/uploads/' + at), 404, at);
   assert.equal((await fetch(base + '/uploads/..%2f.env')).status, 404);
   assert.equal((await send('/uploads', r.token, Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)]))).status, 400);
 });
@@ -469,9 +495,7 @@ test('settling by hand does not switch off the daily settlement', async () => {
 
 test('a refund whose answer got lost is not sent twice', async () => {
   const id = await place(upi);
-  await ok(cust('POST', `/orders/${id}/pay`));
-  const oid = (await pay(id)).provider_order_id;
-  await ok(guest('POST', '/payments/verify', { razorpay_order_id: oid, razorpay_payment_id: 'pay_lost', razorpay_signature: crypto.createHmac('sha256', 'test_secret').update(`${oid}|pay_lost`).digest('hex') }));
+  await ok(guest('POST', '/payments/verify', await payAt(id, 'pay_lost')));
   const before = refunds.length;
   answerLost = true;
   await quiet(async () => { await ok(cust('POST', `/orders/${id}/cancel`, { reason: 'x' })); await new Promise((r) => setTimeout(r, 200)); });
@@ -502,4 +526,171 @@ test('an admin who is switched off loses the live connection at once', async () 
     await ok(boss('PUT', `/admin/users/${id}`, { name: 'Temp', email: 'temp@example.com', username: 'temp', role: 'support', active: false }));
     assert.equal(await Promise.race([gone, new Promise((r) => setTimeout(() => r('still connected'), 3000))]), 'io server disconnect');
   } finally { s.close(); }
+});
+
+test('online payment: reserved money is taken, a payment that does not fit is refused', async () => {
+  // Razorpay only reserved the money: it is taken once, although the page and the webhook report together.
+  const id = await place(upi), good = await payAt(id, 'pay_res', { status: 'authorized' });
+  const hook = JSON.stringify({ event: 'payment.authorized', payload: { payment: { entity: { id: 'pay_res', order_id: good.razorpay_order_id } } } });
+  const sent = fetch(base + '/api/payments/webhook', { method: 'POST', headers: { 'x-razorpay-signature': sign(hook, 'test_hook'), 'content-type': 'application/json' }, body: hook });
+  await quiet(async () => { await Promise.all([ok(guest('POST', '/payments/verify', good)), sent]); });
+  assert.deepEqual([payments.pay_res.status, payments.pay_res.captures, await orderStatus(id)], ['captured', 1, 'confirmed']);
+
+  for (const [name, wrong] of [['failed', { status: 'failed' }], ['too little', { amount: 100 }], ['another order', { order_id: 'order_other' }], ['given back', { status: 'refunded' }]] as const) {
+    const no = await place(upi);
+    await quiet(async () => { await fails(guest('POST', '/payments/verify', await payAt(no, 'pay_' + name.replace(' ', ''), wrong)), 400); });
+    assert.equal(await orderStatus(no), 'payment_pending', name);
+    await ok(cust('POST', `/orders/${no}/cancel`, { reason: 'x' }));
+  }
+});
+
+test('online payment: a paid order nobody reported is found before it is closed', async () => {
+  const old = (id: number) => pool.query(`update orders set created_at = now() - interval '31 minutes' where id = $1`, [id]);
+  const paid = await place(upi); await payAt(paid, 'pay_silent'); await old(paid);
+  const unpaid = await place(upi); await ok(cust('POST', `/orders/${unpaid}/pay`)); await old(unpaid);
+  const never = await place(upi); await old(never);
+  razorpayDown = true;
+  await quiet(closeUnpaid);
+  assert.equal(await orderStatus(paid), 'payment_pending', 'without an answer nothing is closed');
+  razorpayDown = false;
+  await closeUnpaid();
+  assert.deepEqual([await orderStatus(paid), await orderStatus(unpaid), await orderStatus(never)], ['confirmed', 'cancelled', 'cancelled']);
+
+  // Paid and cancelled at the same moment: the money comes back.
+  const quick = await place(upi); await payAt(quick, 'pay_quick');
+  await ok(cust('POST', `/orders/${quick}/cancel`, { reason: 'x' }));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual([await orderStatus(quick), (await one('select sum(amount)::int n from refunds where order_id = $1', [quick])).n], ['cancelled', (await pay(quick)).amount]);
+
+  // Tapping "Open payment page" again also finds it.
+  const again = await place(upi); await payAt(again, 'pay_again');
+  assert.match(await (await fetch((await ok(cust('POST', `/orders/${again}/pay`))).url)).text(), /Payment received/);
+  assert.equal(await orderStatus(again), 'confirmed');
+});
+
+test('a bill that a coupon covers completely needs no online payment', async () => {
+  const { delivery_fee, packaging_fee } = await one('select delivery_fee, packaging_fee from restaurants where id = $1', [A]);
+  await pool.query('update restaurants set delivery_fee = 0, packaging_fee = 0 where id = $1', [A]);
+  await ok(boss('POST', '/admin/offers', { code: 'FULLFREE', title: 'All free', type: 'FLAT', value: 1_000_000, min_order: 0 }));
+  await fill([[itemA, 1]]);
+  const c = await ok(cust('POST', '/cart/coupon', { code: 'FULLFREE' }));
+  assert.equal(c.bill.total, 0);
+  const r = await ok(cust('POST', '/orders', { addressId: address, paymentMethodId: upi, expectedTotal: 0 }));
+  assert.equal(r.needsPayment, false);
+  assert.equal(await orderStatus(r.id), 'confirmed');
+  await ok(cust('POST', `/orders/${r.id}/cancel`, { reason: 'x' }));
+  assert.equal(await one('select 1 from refunds where order_id = $1', [r.id]), undefined);
+  await pool.query('update restaurants set delivery_fee = $2, packaging_fee = $3 where id = $1', [A, delivery_fee, packaging_fee]);
+});
+
+test('the server goes on when the database closes its connections', async () => {
+  const cut = async () => { const c = new pg.Client({ connectionString: config.databaseUrl }); await c.connect(); await c.query('select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()'); await c.end(); await new Promise((r) => setTimeout(r, 100)); };
+  await quiet(async () => {
+    await Promise.all([1, 2, 3].map(() => pool.query('select pg_sleep(0.02)')));
+    await cut();
+    assert.equal((await fetch(base + '/health')).status, 200);
+    // In the middle of a transaction the caller gets an error, and nothing else breaks.
+    await assert.rejects(transaction(async (tx) => { await tx.query('select 1'); await cut(); await tx.query('select 1'); }));
+    // The first error is reported, not the one of the failed rollback.
+    await assert.rejects(transaction(async () => { await cut(); throw new Error('the real reason'); }), /the real reason/);
+    assert.equal((await fetch(base + '/health')).status, 200);
+  });
+});
+
+test('login codes: one message at a time, a failed message does not count, limits per day and per address', async () => {
+  const real = globalThis.fetch, sent: string[] = [];
+  let answer: () => Promise<Response> = async () => new Response('{"type":"success"}');
+  globalThis.fetch = (async (u: any, i: any) => (String(u).startsWith('https://control.msg91.com') ? (sent.push(JSON.parse(i.body).recipients[0].otp), answer()) : real(u, i))) as typeof fetch;
+  Object.assign(config.sms, { provider: 'msg91', msg91Key: 'k', msg91Template: 't' });
+  try {
+    const ask = (phone: string, role = 'customer') => guest('POST', '/auth/otp', { phone, role });
+    // A slow service: twelve requests together send one message.
+    answer = async () => { await new Promise((r) => setTimeout(r, 300)); return new Response('{"type":"success"}'); };
+    const all = await Promise.all(Array.from({ length: 12 }, () => ask('9222222221')));
+    assert.deepEqual([sent.length, all.filter((r) => r.status === 200).length, all.filter((r) => r.status === 429).length], [1, 1, 11]);
+    // The service answers 200 but refuses: the person is told, and can try again at once.
+    answer = async () => new Response('{"type":"error","message":"Authentication failure"}');
+    await quiet(async () => { await fails(ask('9222222222'), 502); await fails(ask('9222222222'), 502); });
+    answer = async () => new Response('{"type":"success"}');
+    await ok(ask('9222222222'));
+    // The 4 digits of a restaurant cannot be guessed: after 20 wrong codes in a day even the right one is refused.
+    for (let i = 0; i < 4; i++) {
+      await pool.query(`update otps set created_at = created_at - interval '61 minutes' where phone = '9000000002'`);
+      await ok(ask('9000000002', 'owner'));
+      for (let n = 0; n < 5; n++) await fails(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: sent.at(-1) === '0000' ? '1111' : '0000' }), 400, /Wrong OTP/);
+    }
+    await pool.query(`update otps set created_at = created_at - interval '61 minutes' where phone = '9000000002'`);
+    await ok(ask('9000000002', 'owner'));
+    await fails(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: sent.at(-1) === '0000' ? '1111' : '0000' }), 429, /today/);
+    await fails(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: sent.at(-1) }), 429, /today/);
+    await fails(ask('9000000002', 'owner'), 429, /today/);
+    await pool.query(`update otps set created_at = created_at - interval '25 hours' where phone = '9000000002'`);
+    await ok(ask('9000000002', 'owner'));
+    await ok(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: sent.at(-1) }));
+    // One address asking for number after number. A login that works does not count.
+    const limit = config.otpPerAddress;
+    clearTries('otp:::1'); clearTries('otp:127.0.0.1'); clearTries(`otp:${ipKeyGenerator('::1')}`); clearTries(`otp:${ipKeyGenerator('::ffff:127.0.0.1')}`);
+    config.otpPerAddress = 3;
+    for (let n = 1; n <= 5; n++) { await ok(ask(`923333333${n}`)); await ok(guest('POST', '/auth/otp/verify', { phone: `923333333${n}`, role: 'customer', code: sent.at(-1) })); }
+    for (let n = 1; n <= 3; n++) await ok(ask(`924444444${n}`));
+    const before = sent.length;
+    await fails(ask('9244444444'), 429, /one hour/);
+    config.otpPerAddress = limit;
+    assert.equal(sent.length, before);
+  } finally { globalThis.fetch = real; config.sms.provider = 'log'; }
+});
+
+test('a new admin password ends every other login, the live connection too', async () => {
+  const body = { name: 'Second Boss', email: 'boss2@example.com', username: 'boss2', role: 'super_admin', active: true, password: 'correct horse battery' };
+  const { id } = await ok(boss('POST', '/admin/users', body));
+  const enter = async (password: string) => (await ok(guest('POST', '/auth/admin/login', { login: 'boss2', password }))).token as string;
+  const live = async (token: string) => { const s = connect(base, { auth: { token }, transports: ['websocket'], reconnection: false }); await new Promise<void>((yes, no) => { s.on('connect', () => yes()); s.on('connect_error', no); }); return s; };
+  const mine = await enter(body.password), other = await enter(body.password), s1 = await live(mine), s2 = await live(other);
+  try {
+    // Changing the own password: this login stays, the other one ends.
+    await ok(client(mine)('PUT', `/admin/users/${id}`, { ...body, password: 'a new long password' }));
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual([s1.connected, s2.connected], [true, false]);
+    await ok(client(mine)('GET', '/admin/me')); await fails(client(other)('GET', '/admin/me'), 401);
+    // A reset by mail ends all of them.
+    await ok(guest('POST', '/auth/admin/forgot', { login: 'boss2' }));
+    await ok(guest('POST', '/auth/admin/reset', { token: logs.at(-1)!.match(/token=(\S+)/)![1], password: 'one more long password' }));
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(s1.connected, false);
+    await fails(client(mine)('GET', '/admin/me'), 401);
+  } finally { s1.close(); s2.close(); await ok(boss('DELETE', `/admin/users/${id}`)); }
+});
+
+test('partners hear about the approval, and the owner name can be corrected', async () => {
+  const news = async (user: number) => (await many('select title from notifications where user_id = $1 order by id', [user])).map((n) => n.title);
+  const r = { owner_name: 'Gama', owner_phone: '9000000021', name: 'Gamma', phone: '9000000021', address: 'Street 1', city: 'Bengaluru', state: 'Karnataka', pincode: '560034', lat: 12.93, lng: 77.62, cuisines: ['Pizza'], approved: false };
+  const { id } = await ok(boss('POST', '/admin/restaurants', r));
+  const { owner_id } = await one('select owner_id from restaurants where id = $1', [id]);
+  await ok(boss('PUT', `/admin/restaurants/${id}`, { ...r, owner_name: 'Gamma Owner', approved: true }));
+  assert.equal((await one('select name from users where id = $1', [owner_id])).name, 'Gamma Owner');
+  await ok(boss('PUT', `/admin/restaurants/${id}`, { ...r, owner_name: 'Gamma Owner', approved: true }));
+  await ok(boss('PUT', `/admin/restaurants/${id}`, { ...r, owner_name: 'Gamma Owner', approved: false }));
+  assert.deepEqual(await news(owner_id), ['Your restaurant is approved', 'Your restaurant is on hold']);
+
+  const b = { name: 'Rider Three', phone: '9000000022', vehicle: 'Bike', plate: 'KA01AB1234', city: 'Bengaluru', verified: false };
+  const v = (await ok(boss('POST', '/admin/riders', b))).id;
+  const doc = await one(`insert into rider_documents (user_id, type, file) values ($1,'rc','x.png') returning id`, [v]);
+  await ok(boss('POST', `/admin/documents/${doc.id}`, { status: 'rejected' }));
+  await ok(boss('POST', `/admin/documents/${doc.id}`, { status: 'approved' }));
+  await ok(boss('PUT', `/admin/riders/${v}`, { ...b, verified: true }));
+  assert.deepEqual(await news(v), ['A document was not accepted', 'You are verified']);
+  // An order that was delivered but never closed by the rider must not protect the rider from being blocked.
+  const o = await place(); await pool.query(`update orders set rider_id = $2, status = 'delivered', rider_done = false where id = $1`, [o, v]);
+  await ok(boss('PUT', `/admin/riders/${v}`, { ...b, verified: true, blocked: true }));
+  await pool.query(`update orders set status = 'cancelled' where id = $1`, [o]);
+});
+
+test('the activity log names an order by its number, and a double reorder adds nothing twice', async () => {
+  const id = await place(), { no } = await one('select no from orders where id = $1', [id]);
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test reason' }));
+  assert.equal((await one(`select text from activity where text like '%by admin: Test reason'`)).text, `Order #ORD${no} cancelled by admin: Test reason`);
+  await ok(cust('DELETE', '/cart'));
+  await Promise.all([1, 2].map(() => ok(cust('POST', `/orders/${id}/reorder`, {}))));
+  const lines = await many('select qty from cart_items where user_id = $1', [custId]);
+  assert.equal(lines.length, 2, 'one line for each item');
 });
