@@ -3,6 +3,7 @@ export * from './device';
 export * from './hooks';
 export * from './i18n';
 export * from './Map';
+export * from './photo';
 export * from './shared';
 export * from './shell';
 export * from './store';

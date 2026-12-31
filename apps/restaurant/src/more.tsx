@@ -1,4 +1,4 @@
-import { addressOf, api, Badge, Bar, Btn, Card, Check, Chip, choosePhoto, cleanPhone, color, confirm, day, del, Empty, Field, Header, Icon, LinkText, Load, logout, MapBox, MenuRow, narrow, nav, Photo, Pill, put, rs, Screen, Sheet, Stars, t, Tap, toast, Toggle, Txt, useAction, useData, weekday, whereAmI, x, type Color } from '@burpsly/mobile';
+import { addressOf, api, Badge, Bar, Btn, Card, Check, Chip, cleanPhone, color, confirm, day, del, Empty, Field, Header, Icon, LinkText, Load, logout, MapBox, MenuRow, narrow, nav, Photo, Pill, put, rs, Screen, sendPhoto, Sheet, Stars, t, Tap, toast, Toggle, Txt, useAction, useData, usePhoto, weekday, whereAmI, x, type Color } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -26,16 +26,16 @@ function useForm<T extends object>(part: string, from: (s: any) => T) {
   const save = (body: () => object) => run('save', async () => { await put(`${base}/settings/${part}`, body()); toast('Saved'); nav.goBack(); });
   return { from: f ? { data: f, reload: d.reload } : { error: d.error, reload: d.reload }, f: f as T, setF, set, save, busy, run, all: d.data };
 }
-const Save = ({ busy, onPress }: { busy: string | null; onPress: () => void }) => <Btn big title="Save" busy={busy === 'save'} onPress={onPress} />;
+const Save = ({ busy, onPress }: { busy: string | null; onPress: () => void }) => <Btn big title="Save" busy={busy === 'save'} disabled={Boolean(busy) && busy !== 'save'} onPress={onPress} />;
 const digits = (v: string) => v.replace(/[^\d.]/g, '');
 
 export function OutletProfile() {
-  const u = useForm('profile', (s) => ({ name: s.name, phone: s.phone ?? '', description: s.description ?? '', cuisines: s.cuisines.join(', '), logo: s.logo, cover: s.cover, cost: money(s.cost_for_one), pure_veg: s.pure_veg, code: s.code })), { f, set, run, busy } = u;
-  const pic = (k: 'logo' | 'cover', aspect: [number, number]) => run(k, async () => { const p = await choosePhoto(aspect); if (p) set(k)(p); });
+  const u = useForm('profile', (s) => ({ name: s.name, phone: s.phone ?? '', description: s.description ?? '', cuisines: s.cuisines.join(', '), logo: s.logo, cover: s.cover, cost: money(s.cost_for_one), pure_veg: s.pure_veg, code: s.code })), { f, set, run, busy } = u, photo = usePhoto();
+  const pic = (k: 'logo' | 'cover', aspect: [number, number]) => photo.choose({ title: k === 'logo' ? 'Restaurant logo' : 'Cover photo', aspect, onPhoto: (p) => run(k, async () => { const at = await sendPhoto(p); if (at) set(k)(at); }) });
   return <Screen header={<Header green title="Restaurant Profile" />} footer={<Save busy={busy} onPress={() => u.save(() => ({ name: f.name, phone: cleanPhone(f.phone), description: f.description, cuisines: f.cuisines.split(',').map((c: string) => c.trim()).filter(Boolean), logo: f.logo, cover: f.cover, cost_for_one: amount(f.cost || '0'), pure_veg: f.pure_veg }))} />}><Bar light /><Load from={u.from}>{() => <>
     <View><Photo src={f.cover} name={f.name} w="100%" h={140} r={12} /><Btn small kind="white" icon="camera-outline" title="Change cover" busy={busy === 'cover'} onPress={() => pic('cover', [16, 9])} style={{ position: 'absolute', right: 10, bottom: 10 }} /></View><View style={[x.row, x.g12]}><Photo src={f.logo} name={f.name} w={64} /><View style={x.flex}><Txt raw v="small" c="text2">{`ID: ${f.code}`}</Txt><LinkText icon={null} title={busy === 'logo' ? 'Please wait' : 'Change logo'} onPress={() => pic('logo', [1, 1])} /></View></View>
     <Field label="Restaurant name" required value={f.name} onChangeText={set('name')} maxLength={60} /><Field label="Phone for customers and riders" required value={f.phone} onChangeText={(v) => set('phone')(cleanPhone(v))} keyboardType="phone-pad" /><Field label="Cuisines" required value={f.cuisines} onChangeText={set('cuisines')} hint="Separate with commas, up to 8" placeholder="North Indian, Chinese" /><Field label="Cost for one (₹)" required value={f.cost} onChangeText={(v) => set('cost')(digits(v))} keyboardType="decimal-pad" maxLength={7} /><Field label="About the restaurant" value={f.description} onChangeText={set('description')} multiline count={200} />
-    <View style={x.between}><Txt v="bodyM">Only vegetarian food</Txt><Toggle label="Only vegetarian food" on={f.pure_veg} onChange={set('pure_veg')} /></View></>}</Load></Screen>;
+    <View style={x.between}><Txt v="bodyM">Only vegetarian food</Txt><Toggle label="Only vegetarian food" on={f.pure_veg} onChange={set('pure_veg')} /></View></>}</Load>{photo.sheet}</Screen>;
 }
 const clock = (s: string) => { const d = s.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; };
 export function Hours() {

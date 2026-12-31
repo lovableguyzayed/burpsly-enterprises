@@ -16,7 +16,19 @@ The phone number is not available | फ़ोन नंबर उपलब्ध
 Copied | कॉपी हो गया
 Copied. You can paste it in any app. | कॉपी हो गया। इसे किसी भी ऐप में पेस्ट करें।
 Sharing is not possible right now | अभी शेयर नहीं हो सकता
-Please allow the camera in your phone settings | फ़ोन की सेटिंग में कैमरे की अनुमति दें
+Take photo | फ़ोटो खींचें
+Put the paper on a table in good light. All four corners must be visible. | कागज़ को अच्छी रोशनी में मेज़ पर रखें। चारों कोने दिखने चाहिए।
+Take a new photo now. | अभी नई फ़ोटो खींचें।
+Choose from gallery | गैलरी से चुनें
+Use a photo you already have. | फ़ोन में पहले से रखी फ़ोटो लगाएँ।
+The camera is not allowed | कैमरे की अनुमति नहीं है
+Allow the camera in your phone settings, or choose a photo from the gallery. | फ़ोन की सेटिंग में कैमरे की अनुमति दें, या गैलरी से फ़ोटो चुनें।
+Gallery | गैलरी
+Open settings | सेटिंग खोलें
+The camera could not be opened. Please choose a photo from the gallery. | कैमरा नहीं खुला। कृपया गैलरी से फ़ोटो चुनें।
+This photo could not be opened. Please choose another one. | यह फ़ोटो नहीं खुली। कृपया दूसरी फ़ोटो चुनें।
+The photo was not sent | फ़ोटो नहीं भेजी गई
+Your photo | आपकी फ़ोटो
 Please allow location in your phone settings | फ़ोन की सेटिंग में लोकेशन की अनुमति दें
 Your location could not be found. Please switch on GPS. | लोकेशन नहीं मिली। कृपया GPS चालू करें।
 Google sign-in is not set up yet. Please use your mobile number. | Google लॉगिन अभी चालू नहीं है। कृपया मोबाइल नंबर से लॉगिन करें।

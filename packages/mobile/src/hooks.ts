@@ -99,8 +99,9 @@ export function toast(text: string, kind: 'ok' | 'error' = 'ok') {
   setTimeout(() => { if (toastStore.get()?.id === id) toastStore.set(null); }, 3500);
 }
 export type Ask = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; reasons?: string[]; note?: string } | null;
-export const askStore = createStore<{ ask: Ask; done?: (v: any) => void }>({ ask: null });
-const openAsk = (ask: Ask) => new Promise<any>((done) => { askStore.get().done?.(null); askStore.set({ ask, done: (v) => { askStore.set({ ask: null }); done(v); } }); });
+/** n counts the questions, so that each one opens above everything that is open already. */
+export const askStore = createStore<{ ask: Ask; n: number; done?: (v: any) => void }>({ ask: null, n: 0 });
+const openAsk = (ask: Ask) => new Promise<any>((done) => { askStore.get().done?.(null); const n = askStore.get().n + 1; askStore.set({ ask, n, done: (v) => { askStore.set({ ask: null, n }); done(v); } }); });
 /** Yes or no question. */
 export const confirm = (ask: NonNullable<Ask>): Promise<boolean> => openAsk(ask).then(Boolean);
 /** Question that needs a reason. Returns the text, or null when closed. */

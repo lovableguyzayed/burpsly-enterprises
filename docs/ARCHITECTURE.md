@@ -92,6 +92,8 @@ Settings > Delete account in all three apps (`packages/mobile/src/closing.tsx`, 
 
 Phone: 10 digits starting 6-9. OTP: 5-minute life, 5 attempts, resend after 25 seconds, stored hashed. Item: name 1-60, description up to 200, price above 0, preparation 1-180 minutes, photo JPG/PNG. Instructions up to 150. Feedback up to 500. PIN code, GSTIN, IFSC and UPI ID formats checked. Prices are always recalculated on the server.
 
+Photos: the content decides whether it is a JPG or PNG, never the name. Before saving, the server takes out everything that is not the picture (`server/src/services/photo.ts`): the place where it was taken, the phone, the time.
+
 ## Data model
 
 `server/src/db/schema.sql` is the exact schema. In short:

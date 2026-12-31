@@ -196,6 +196,10 @@ Save Item | आइटम सेव करें
 Choose a category | कैटेगरी चुनें
 2. Item Details | 2. आइटम की जानकारी
 Add Photo | फ़ोटो जोड़ें
+Dish photo | डिश की फ़ोटो
+Category photo | कैटेगरी की फ़ोटो
+Restaurant logo | रेस्टोरेंट का लोगो
+Cover photo | कवर फ़ोटो
 Upload clear image (JPG, PNG) | साफ़ फ़ोटो डालें (JPG, PNG)
 Item Name | आइटम का नाम
 e.g. Veg Burger | जैसे वेज बर्गर
@@ -438,6 +442,10 @@ Not uploaded | अपलोड नहीं हुआ
 Upload again | फिर अपलोड करें
 Upload | अपलोड करें
 Uploaded | अपलोड हो गया
+Uploading… | अपलोड हो रहा है…
+This photo was not accepted. Please take a clear one. | यह फ़ोटो मंज़ूर नहीं हुई। कृपया साफ़ फ़ोटो खींचें।
+Take photo again | फिर से फ़ोटो खींचें
+The photo was not sent. Please check your internet connection. | फ़ोटो नहीं भेजी गई। कृपया अपना इंटरनेट देखें।
 Welcome | स्वागत है
 Rider! | राइडर!
 Log in to continue | आगे बढ़ने के लिए लॉगिन करें

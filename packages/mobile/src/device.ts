@@ -1,10 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
-import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform, Share, Vibration } from 'react-native';
-import { appId, post, saveSession, session, upload } from './api';
+import { appId, post, saveSession, session } from './api';
 import { toast } from './hooks';
 import { t } from './i18n';
 
@@ -51,14 +50,6 @@ export async function share(message: string) {
     if (web && !(navigator as any).share) return void (await copy(message, 'Copied. You can paste it in any app.'));
     await Share.share({ message });
   } catch (e: any) { if (e?.name !== 'AbortError') toast('Sharing is not possible right now', 'error'); }
-}
-/** Lets the person choose a photo and sends it. Returns null when cancelled. */
-export async function choosePhoto(aspect: [number, number] = [1, 1], camera = false, path?: string): Promise<string | null> {
-  if (camera && !web) { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) throw new Error('Please allow the camera in your phone settings'); }
-  const opt: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect, quality: 0.7 };
-  const r = await (camera && !web ? ImagePicker.launchCameraAsync(opt) : ImagePicker.launchImageLibraryAsync(opt));
-  if (r.canceled) return null;
-  return upload(r.assets[0], path);
 }
 /** exact: uses GPS for a moving rider, and falls back to the quicker way when GPS finds nothing in 8 seconds. */
 export async function whereAmI(ask = true, exact = false): Promise<{ lat: number; lng: number }> {

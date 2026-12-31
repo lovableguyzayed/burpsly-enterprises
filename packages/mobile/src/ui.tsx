@@ -71,6 +71,8 @@ export const Card = ({ children, style, onPress, tone = 'surface', pad = 14 }: {
 };
 /** Card of the approved designs. */
 export const Box = ({ children, style, tone = 'white' }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: Color }) => <View style={[{ backgroundColor: color[tone], borderRadius: 14, borderWidth: 1, borderColor: tone === 'tint' ? '#CFE5D7' : color.edge, padding: 14 }, style]}>{children}</View>;
+/** Icon in a coloured square, in the lists of the approved designs. */
+export const Tile = ({ icon, size = 22, c = 'primary', bg = 'tint' }: { icon: IconName; size?: number; c?: Color; bg?: Color }) => <View style={[x.center, { width: 42, height: 42, borderRadius: 11, backgroundColor: color[bg], flexShrink: 0 }]}><Icon name={icon} size={size} c={c} /></View>;
 /** Square label with a coloured background, for a status. */
 export const Tag = ({ text, c = 'primary', bg = 'fresh', style }: { text: string; c?: Color; bg?: Color; style?: StyleProp<ViewStyle> }) => <View style={[{ alignSelf: 'flex-start', backgroundColor: color[bg], borderRadius: 6, paddingHorizontal: 9, paddingVertical: 4 }, style]}><Txt v="t13S" c={c}>{text}</Txt></View>;
 /** Grey bar in place of something that is still loading. It breathes, unless the phone is set to less movement. */
@@ -173,9 +175,9 @@ export function Otp({ length, value, onChange, error, dark, small, ring }: { len
 
 // ---------- page parts ----------
 export const BackBtn = ({ c = 'text', onPress }: { c?: Color; onPress?: () => void }) => { const nav = useNavigation<any>(); return <Tap label="Back" onPress={onPress ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Tabs' }] })))} style={{ paddingVertical: 6, paddingRight: 6 }}><Icon name="arrow-left" size={25} c={c} /></Tap>; };
-export const Header = ({ title, right, back = true, onBack, sub, green, v, tall }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant; tall?: boolean }) => {
+export const Header = ({ title, right, back = true, onBack, sub, green, v, tall }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant; /** Height in the approved designs, instead of 56. */ tall?: number }) => {
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: tall ? 68 : 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
+  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: tall ?? 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
     {back ? <BackBtn c={green ? 'white' : 'text'} onPress={onBack} /> : null}<View style={x.flex}><Txt v={v ?? (back ? 'title' : 'h2')} c={green ? 'white' : 'text'} n={2}>{title}</Txt>{sub ? <Txt v="small" c={green ? 'white' : 'text2'}>{sub}</Txt> : null}</View>{right}
   </View></View>;
 };
@@ -221,6 +223,11 @@ export const Note = ({ icon, title, body, tone = 'tintSoft', c = 'primary', righ
   <Card tone={tone} pad={12} onPress={onPress} style={[x.row, x.g12]}>{art ? <Pic name={art} w={34} h={34} /> : icon ? <Icon name={icon} size={24} c={c} /> : null}<View style={x.flex}><Txt v="bodyM" c={tone === 'cream' ? 'text' : c}>{title}</Txt>{body ? <Txt v="small" c="text2">{body}</Txt> : null}</View>{right}</Card>
 );
 
+/** Short message at the top. A sheet covers the page, so it shows the message too. */
+function ToastLine() {
+  const toast = toastStore.use(), { top } = useSafeAreaInsets();
+  return toast ? <View pointerEvents="none" style={[x.abs, { top: top + 8, left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 10 }]} accessibilityLiveRegion="polite"><View style={[x.row, x.g10, { backgroundColor: toast.kind === 'ok' ? color.dark : color.error, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, maxWidth: 440 }]}><Icon name={toast.kind === 'ok' ? 'check-circle' : 'alert-circle'} size={20} c="white" /><Txt c="white" v="bodyM" style={{ flexShrink: 1 }}>{toast.text}</Txt></View></View> : null;
+}
 /** Panel from the bottom of the screen. */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
@@ -233,6 +240,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
           <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 12 }}>{children}</ScrollView>
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>{footer}</View> : null}
         </View>
+        <ToastLine />
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -243,16 +251,14 @@ export const PickSheet = <T,>({ open, onClose, title, options, value, onPick }: 
 
 /** Question box and short messages. Placed once at the root of each app. */
 export function Overlays() {
-  const { ask, done } = askStore.use();
-  const toast = toastStore.use();
-  const { top } = useSafeAreaInsets();
+  const { ask, n, done } = askStore.use();
   const [reason, setReason] = useState<string | null>(null);
   const [other, setOther] = useState('');
   useEffect(() => { setReason(null); setOther(''); }, [ask]);
   const text = reason === 'Other' ? other.trim() : reason ? t(reason) : '';
   return (
     <>
-      <Modal visible={Boolean(ask)} transparent animationType="fade" onRequestClose={() => done?.(null)} statusBarTranslucent navigationBarTranslucent>
+      <Modal key={n} visible={Boolean(ask)} transparent animationType="fade" onRequestClose={() => done?.(null)} statusBarTranslucent navigationBarTranslucent>
         <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={[x.center, { flex: 1, backgroundColor: color.overlay, padding: 24 }]}>
           {ask ? <View style={{ backgroundColor: color.white, borderRadius: 18, padding: 20, width: '100%', maxWidth: 400, gap: 12 }} accessibilityViewIsModal>
             <Txt v="title">{ask.title}</Txt>{ask.body ? <Txt c="text2">{ask.body}</Txt> : null}
@@ -262,7 +268,7 @@ export function Overlays() {
           </View> : null}
         </KeyboardAvoidingView>
       </Modal>
-      {toast ? <View pointerEvents="none" style={[x.abs, { top: top + 8, left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 10 }]} accessibilityLiveRegion="polite"><View style={[x.row, x.g10, { backgroundColor: toast.kind === 'ok' ? color.dark : color.error, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, maxWidth: 440 }]}><Icon name={toast.kind === 'ok' ? 'check-circle' : 'alert-circle'} size={20} c="white" /><Txt c="white" v="bodyM" style={{ flexShrink: 1 }}>{toast.text}</Txt></View></View> : null}
+      <ToastLine />
     </>
   );
 }

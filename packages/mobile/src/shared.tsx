@@ -4,7 +4,8 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appId, del, patch, post, put, serverIsFixed, session, setLanguage, setServer, signOut, updateUser } from './api';
 import { DeleteAccount, DeleteCode } from './closing';
-import { call, choosePhoto } from './device';
+import { call } from './device';
+import { sendPhoto, usePhoto } from './photo';
 import { confirm, toast, unread, useAction, useData, useSecondsTo } from './hooks';
 import { versionTime } from './updates';
 import { dateTime, language, phoneText, t, time } from './i18n';
@@ -136,11 +137,11 @@ function LoginHelp() {
 function EditProfile() {
   const nav = useNavigation<any>(), user = session.use().user, first = useRoute<any>().params?.first;
   const [name, setName] = useState(user?.name ?? ''), [email, setEmail] = useState(user?.email ?? ''), [photo, setPhoto] = useState(user?.photo ?? null), [referral, setReferral] = useState('');
-  const { busy, run } = useAction();
+  const { busy, run } = useAction(), pic = usePhoto();
   if (!user) return null;
   const save = () => run('save', async () => { await updateUser(await put('/me', { name, email: email.trim(), photo: photo ?? undefined, referral: referral.trim() || undefined })); toast('Saved'); if (first) nav.reset({ index: 0, routes: [{ name: 'Tabs' }] }); else nav.goBack(); });
-  return <Screen header={<Header title={first ? 'Complete your profile' : 'Edit Profile'} back={!first} />} footer={<Btn big title={first ? 'Continue' : 'Save'} busy={busy === 'save'} disabled={!name.trim()} onPress={save} />}>
-    <View style={[x.center, x.g8]}><Photo src={photo} name={name || 'B'} w={96} r={48} /><Btn small kind="soft" icon="camera-outline" title={photo ? 'Change photo' : 'Add photo'} busy={busy === 'photo'} onPress={() => run('photo', async () => { const u = await choosePhoto(); if (u) setPhoto(u); })} /></View>
+  return <Screen header={<Header title={first ? 'Complete your profile' : 'Edit Profile'} back={!first} />} footer={<Btn big title={first ? 'Continue' : 'Save'} busy={busy === 'save'} disabled={!name.trim() || busy === 'photo'} onPress={save} />}>
+    <View style={[x.center, x.g8]}><Photo src={photo} name={name || 'B'} w={96} r={48} /><Btn small kind="soft" icon="camera-outline" title={photo ? 'Change photo' : 'Add photo'} busy={busy === 'photo'} onPress={() => pic.choose({ title: 'Your photo', self: true, onPhoto: (p) => run('photo', async () => { const u = await sendPhoto(p); if (u) setPhoto(u); }) })} />{pic.sheet}</View>
     <Field label="Your name" value={name} onChangeText={setName} maxLength={60} required placeholder="Enter your name" autoComplete="name" />
     <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="Enter your email (optional)" autoComplete="email" maxLength={120} />
     {user.phone ? <Field label="Mobile Number" value={`+91 ${phoneText(user.phone)}`} editable={false} hint="To change this number, please contact support." /> : null}

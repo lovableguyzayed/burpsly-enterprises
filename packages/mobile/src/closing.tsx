@@ -6,11 +6,11 @@ import { confirm, toast, useAction, useData, useSecondsTo } from './hooks';
 import { phoneText, rs, t } from './i18n';
 import { openLink, openTab, resetTo } from './shell';
 import { color, x } from './theme';
-import { Box, Btn, Empty, Header, Icon, LinkText, Load, Otp, Screen, Skel, Txt } from './ui';
+import { Box, Btn, Empty, Header, LinkText, Load, Otp, Screen, Skel, Tile, Txt } from './ui';
 import { goal } from './webBack';
 
 type State = { phone: string | null; points: number; coupons: number; restaurants: number; block: any };
-const page = { paddingHorizontal: 14, paddingTop: 0, paddingBottom: 20, gap: 0 }, head = <Header tall v="t23" title="Delete account" />;
+const page = { paddingHorizontal: 14, paddingTop: 0, paddingBottom: 20, gap: 0 }, head = <Header tall={68} v="t23" title="Delete account" />;
 
 /** What is removed (true) and what stays (false). Without an answer of the server: for somebody who has not signed in yet. */
 function rows(s?: State): [string, boolean][] {
@@ -22,7 +22,7 @@ function rows(s?: State): [string, boolean][] {
   return [['Your name, number, addresses and photo are removed', true], ...(lost ? [[lost, true] as [string, boolean]] : []), ['Bills of past orders are kept without your name, for our tax records', false]];
 }
 const What = ({ s }: { s?: State }) => <><Box style={x.mt12}><Txt v="t17">What happens</Txt>{rows(s).map(([text, gone], i, all) => (
-  <View key={text} style={[x.row, x.g12, { paddingTop: 11, paddingBottom: i < all.length - 1 ? 11 : 2 }, i > 0 && { borderTopWidth: 1, borderColor: '#EEF2F0' }]}><View style={[x.center, { width: 42, height: 42, borderRadius: 11, backgroundColor: color[gone ? 'pinkSoft' : 'tint'] }]}><Icon name={gone ? 'close-circle-outline' : 'information-outline'} size={22} c={gone ? 'error' : 'primary'} /></View><Txt v="t15" style={x.flex}>{text}</Txt></View>))}</Box>
+  <View key={text} style={[x.row, x.g12, { paddingTop: 11, paddingBottom: i < all.length - 1 ? 11 : 2 }, i > 0 && { borderTopWidth: 1, borderColor: '#EEF2F0' }]}><Tile icon={gone ? 'close-circle-outline' : 'information-outline'} c={gone ? 'error' : 'primary'} bg={gone ? 'pinkSoft' : 'tint'} /><Txt v="t15" style={x.flex}>{text}</Txt></View>))}</Box>
   <Txt c="text2" style={{ marginTop: 10 }}>This cannot be undone.</Txt></>;
 
 /** The first page: what happens, or what has to be finished before. It also has an own address (/app/customer/delete-account) for people who are not signed in. */

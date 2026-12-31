@@ -11,6 +11,7 @@ import { id as idSchema, schemas } from '../schemas.ts';
 import { closingState, deleteAccount, fileOf, mustBeFree, payOutAll } from '../services/closing.ts';
 import { askCode, checkCode, RESEND_SECONDS, stopGuessing, type Use } from '../services/codes.ts';
 import { notify, notifyAdmin, sendCode } from '../services/messages.ts';
+import { cleanPhoto } from '../services/photo.ts';
 import { me } from './auth.ts';
 
 export const common = Router();
@@ -67,11 +68,11 @@ export function imageType(b: Buffer) {
   return null;
 }
 export async function store(buffer: Buffer | undefined, folder = '', prefix = '') {
-  const type = buffer && imageType(buffer);
-  if (!buffer || !type) throw bad('Please choose a JPG or PNG photo');
+  const type = buffer && imageType(buffer), photo = type && cleanPhoto(buffer, type);
+  if (!photo) throw bad('Please choose a JPG or PNG photo');
   const name = `${prefix}${token(16)}.${type}`;
   await mkdir(path.join(config.uploadDir, folder), { recursive: true });
-  await writeFile(path.join(config.uploadDir, folder, name), buffer);
+  await writeFile(path.join(config.uploadDir, folder, name), photo);
   return name;
 }
 export const receive = (req: any, res: any) => new Promise<void>((ok, no) => upload(req, res, (e: any) => (e ? no(bad(e.code === 'LIMIT_FILE_SIZE' ? 'The photo must be smaller than 5 MB' : 'The photo could not be uploaded')) : ok())));

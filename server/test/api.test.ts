@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { crc32 } from 'node:zlib';
 import { createApp } from '../src/app.ts';
 import { config } from '../src/config.ts';
 import { many, one, pool, transaction } from '../src/db/pool.ts';
@@ -355,6 +356,29 @@ test('uploads accept only real JPG and PNG files; rider documents are private', 
     assert.equal(await raw('/uploads/' + at), 404, at);
   assert.equal((await fetch(base + '/uploads/..%2f.env')).status, 404);
   assert.equal((await send('/uploads', r.token, Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)]))).status, 400);
+});
+
+test('the place and other hidden data of a photo are not saved', async () => {
+  const key = (await login('9000000012', 'customer')).token, dir = path.join(import.meta.dirname, '../seed-images');
+  const send = async (bytes: Buffer) => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(bytes)]), 'a.jpg'); return fetch(`${base}/api/uploads`, { method: 'POST', body: f, headers: { authorization: `Bearer ${key}` } }); };
+  const saved = async (bytes: Buffer) => { const r = await send(bytes); assert.equal(r.status, 200); return Buffer.from(await (await fetch(base + (await r.json()).url)).arrayBuffer()); };
+  const jpg = await readFile(path.join(dir, 'ananya.jpg')), part = (mark: number, body: Buffer) => Buffer.concat([Buffer.from([0xff, mark, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+  // A photo taken with a phone that was turned: how it was held (6), the name of the phone and the place
+  const field = (tag: number, type: number, n: number, value: number) => { const f = Buffer.alloc(12); f.writeUInt16LE(tag, 0); f.writeUInt16LE(type, 2); f.writeUInt32LE(n, 4); f.writeUInt32LE(value, 8); return f; };
+  const exif = Buffer.concat([Buffer.from('Exif\0\0II*\0\x08\0\0\0\x03\0', 'latin1'), field(0x010f, 2, 12, 50), field(0x0112, 3, 1, 6), field(0x8825, 4, 1, 62), Buffer.alloc(4), Buffer.from('SECRETPHONE\0SECRETPLACE', 'latin1')]);
+  const taken = Buffer.concat([jpg.subarray(0, 2), part(0xe1, exif), part(0xe1, Buffer.from('http://ns.adobe.com/xap/1.0/\0SECRETPLACE')), part(0xfe, Buffer.from('SECRETPLACE')), jpg.subarray(2), Buffer.from('a short film, SECRETPLACE')]);
+  const got = await saved(taken), turn = got.indexOf('Exif');
+  assert.ok(taken.includes('SECRETPLACE') && !got.includes('SECRET'), 'nothing hidden is left');
+  assert.equal(got.readUInt16BE(turn + 24), 6, 'it still knows how the phone was held');
+  assert.deepEqual(Buffer.concat([got.subarray(0, 2), got.subarray(38)]), jpg, 'the picture is the same');
+  assert.deepEqual(await saved(jpg), jpg, 'a photo without hidden data stays as it is');
+
+  const text = Buffer.from('Place\0SECRETPLACE'), chunk = Buffer.concat([Buffer.alloc(4), Buffer.from('tEXt'), text, Buffer.alloc(4)]);
+  chunk.writeUInt32BE(text.length); chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  assert.deepEqual(await saved(Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33), Buffer.from('SECRETPLACE')])), png);
+
+  // Files that only begin like a photo
+  for (const bad of [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2]), Buffer.concat([jpg.subarray(0, 3), Buffer.alloc(500, 0xff)]), png.subarray(0, 33), png.subarray(0, 9)]) assert.equal((await send(bad)).status, 400);
 });
 
 test('support: messages stay with their owner', async () => {

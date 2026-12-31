@@ -1,6 +1,6 @@
-import { accountName, Bar, Btn, Card, Check, Chip, choosePhoto, color, dateTime, day, Empty, Field, get, Header, Icon, Line, Load, logout, MenuRow, nav, phoneText, Photo, Pill, plainDay, plainWeekday, post, put, Round, rs, Screen, Sheet, Tabs, t, Tap, time, toast, Txt, useAction, useData, x } from '@burpsly/mobile';
-import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { accountName, Bar, Box, Btn, Card, Check, Chip, color, dateTime, day, Empty, Field, get, Header, Icon, Line, Load, logout, MenuRow, nav, phoneText, Photo, Pill, plainDay, plainWeekday, post, put, Round, rs, Screen, Sheet, Tabs, Tag, t, Tap, time, toast, Txt, upload, useAction, useData, usePhoto, x, type Color, type Picked } from '@burpsly/mobile';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { OSTATUS } from './job';
 
 const paise = (s: string) => Math.round(Number(s) * 100);
@@ -45,8 +45,20 @@ export function Vehicle() {
   return <Screen header={<Header title="Vehicle" />} footer={<Btn big title="Save" busy={busy === 's'} disabled={!f} onPress={() => run('s', async () => { await put('/rider/vehicle', f); toast('Saved'); nav.goBack(); })} />}><Load from={f ? { data: f, reload: d.reload } : { error: d.error, reload: d.reload }}>{() => <><View style={[x.row, x.g8]}>{['Bike', 'Scooter', 'Bicycle'].map((v) => <Pill key={v} text={v} on={f.vehicle === v} onPress={() => setF({ ...f, vehicle: v })} />)}</View><Field label="Vehicle number" required={f.vehicle !== 'Bicycle'} value={f.plate} onChangeText={(v) => setF({ ...f, plate: v.toUpperCase() })} autoCapitalize="characters" maxLength={15} placeholder="KA01 AB 1234" /><Field label="City" value={f.city} onChangeText={(v) => setF({ ...f, city: v })} maxLength={60} /></>}</Load></Screen>;
 }
 const DOCS = [['licence', 'Driving licence'], ['rc', 'Vehicle registration (RC)'], ['aadhaar', 'Aadhaar card'], ['insurance', 'Vehicle insurance']] as const;
+const STATE: Record<string, [string, Color, Color]> = { pending: ['Being checked', 'brown', 'cook'], approved: ['Approved', 'primary', 'fresh'], rejected: ['Rejected', 'error', 'pinkSoft'] };
 export function Documents() {
-  const d = useData('/rider/profile', { live: ['notification', 'account'] }), { busy, run } = useAction();
-  const S: Record<string, [string, any, any]> = { pending: ['Being checked', 'warning', 'yellowSoft'], approved: ['Approved', 'primary', 'tint'], rejected: ['Rejected', 'error', 'pinkSoft'] };
-  return <Screen header={<Header title="Documents" />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Txt c="text2">Take a clear photo of each paper. Only the Burpsly team can see them.</Txt><Load from={d}>{() => <>{DOCS.map(([k, l]) => { const doc = d.data.documents.find((y: any) => y.type === k), s = doc && S[doc.status]; return <Card key={k} style={[x.row, x.g12]}><Round icon="file-document-outline" /><View style={[x.flex, x.g4]}><Txt v="bodyB">{l}</Txt>{s ? <Chip text={s[0]} c={s[1]} bg={s[2]} /> : <Txt v="small" c="text2">Not uploaded</Txt>}</View><Btn small kind="soft" icon="upload" title={doc ? 'Upload again' : 'Upload'} busy={busy === k} disabled={Boolean(busy)} onPress={() => run(k, async () => { const r = await choosePhoto([4, 3], false, `/rider/documents/${k}`); if (r !== null) { toast('Uploaded'); await d.reload(); } })} /></Card>; })}</>}</Load></Screen>;
+  const d = useData('/rider/profile', { live: ['notification', 'account'] }), photo = usePhoto(), [jobs, setJobs] = useState<Record<string, { photo: Picked; error?: any } | undefined>>({}), going = useRef(new Set<string>());
+  const send = async (k: string, p: Picked) => {
+    if (going.current.has(k)) return;
+    const set = (job?: { photo: Picked; error?: any }) => setJobs((s) => ({ ...s, [k]: job }));
+    going.current.add(k); set({ photo: p });
+    try { await upload(p, `/rider/documents/${k}`); await d.reload(); set(); toast('Uploaded'); } catch (error) { set({ photo: p, error }); } finally { going.current.delete(k); }
+  };
+  return <Screen header={<Header tall={62} v="t18" title="Documents" />} style={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 20 }} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Txt v="t15" c="text2">Take a clear photo of each paper. Only the Burpsly team can see them.</Txt><Load from={d}>{() => <>{DOCS.map(([k, name]) => {
+    const doc = d.data.documents.find((y: any) => y.type === k), s = doc && STATE[doc.status], job = jobs[k], error = job?.error, offline = error?.code === 'OFFLINE', busy = job && !error, rejected = !job && doc?.status === 'rejected';
+    const choose = () => photo.choose({ title: name, paper: true, onPhoto: (p) => send(k, p) }), camera = <Btn tall icon="camera-outline" title="Take photo again" style={{ marginTop: 10 }} onPress={choose} />;
+    return <Box key={k}><View style={[x.row, x.g10]}><Round icon="file-document-outline" size={42} iconSize={22} /><View style={x.flex}><Txt v="t15B">{name}</Txt>{busy ? <Txt c="text2">Uploading…</Txt> : s ? <Tag text={s[0]} c={s[1]} bg={s[2]} style={x.mt4} /> : <Txt c="text2">Not uploaded</Txt>}</View>
+      {busy ? <ActivityIndicator size={24} color={color.cta} style={{ marginRight: 12 }} /> : error || rejected ? null : <Btn mid kind="soft" icon={doc ? undefined : 'upload'} title={doc ? 'Upload again' : 'Upload'} onPress={choose} />}</View>
+      {error ? <><View style={[x.row, x.g10, x.mt12, { backgroundColor: '#FEF0EE', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }]}><Icon name={offline ? 'wifi-off' : 'alert-circle-outline'} size={20} style={{ color: '#A32017' }} /><Txt style={[x.flex, { color: '#A32017' }]}>{offline ? 'The photo was not sent. Please check your internet connection.' : error.message}</Txt></View>
+        {error.status >= 400 && error.status < 500 ? camera : <Btn tall icon="refresh" title="Try again" style={{ marginTop: 10 }} onPress={() => send(k, job.photo)} />}</> : rejected ? <><Txt style={{ marginTop: 10 }}>This photo was not accepted. Please take a clear one.</Txt>{camera}</> : null}</Box>; })}</>}</Load>{photo.sheet}</Screen>;
 }
