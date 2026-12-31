@@ -36,7 +36,8 @@ export const PART: Record<string, string> = { new: 'Waiting for the restaurant',
 export const isOpen = (o: any) => !['delivered', 'cancelled'].includes(o.status);
 export const liveParts = (o: any) => o.parts.filter((p: any) => p.status !== 'rejected');
 export const count = (p: any) => p.items.reduce((n: number, i: any) => n + i.qty, 0);
-export const allCount = (o: any) => liveParts(o).reduce((n: number, p: any) => n + count(p), 0);
+/** Items that are coming. When every restaurant refused, the bill still shows what was ordered, so all items count. */
+export const allCount = (o: any) => (liveParts(o).length ? liveParts(o) : o.parts).reduce((n: number, p: any) => n + count(p), 0);
 export const restaurantsText = (n: number) => t(n === 1 ? '{n} Restaurant' : '{n} Restaurants', { n });
 
 const STEPS: [string, IconName][] = [['confirmed', 'check'], ['preparing', 'chef-hat'], ['on_the_way', 'moped'], ['out_for_delivery', 'shopping-outline'], ['delivered', 'home-outline']];
