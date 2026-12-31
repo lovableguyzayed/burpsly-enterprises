@@ -7,7 +7,7 @@ type Role = 'customer' | 'owner' | 'rider';
 export type Use = Role | `delete:${Role}`;
 
 export const RESEND_SECONDS = 25;
-/** Wrong codes one number may enter in 24 hours. The login code of a restaurant has only 4 digits, so it allows fewer. */
+/** Wrong codes one number may enter in 24 hours. An older restaurant app still gets a login code of 4 digits, so a restaurant may enter fewer. */
 const wrongPerDay = (use: Use) => (use === 'owner' ? 20 : 100);
 export async function stopGuessing(phone: string, use: Use) {
   if (config.demo) return; // the codes of the trial server are public

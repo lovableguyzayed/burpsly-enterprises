@@ -6,8 +6,8 @@ Send OTP | OTP भेजें
 Or continue with | या इससे लॉगिन करें
 Get the OTP on WhatsApp | OTP WhatsApp पर पाएँ
 Enter your mobile number first | पहले मोबाइल नंबर डालें
-Enter the 4 digit code sent on WhatsApp to | WhatsApp पर भेजा 4 अंकों का कोड डालें
-Enter the 4 digit code sent to | इस नंबर पर भेजा 4 अंकों का कोड डालें
+Enter the {n} digit code sent on WhatsApp to | WhatsApp पर भेजा {n} अंकों का कोड डालें
+Enter the {n} digit code sent to | इस नंबर पर भेजा {n} अंकों का कोड डालें
 Checking… | जाँच हो रही है…
 No transactions yet | अभी कोई लेन-देन नहीं
 Today | आज

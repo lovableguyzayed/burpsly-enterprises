@@ -18,19 +18,19 @@ export const me = async (id: number) => {
   return u;
 };
 
-/** Finds a customer by phone or creates a new one with an invite code. */
-export async function findOrCreateCustomer(by: { phone?: string; email?: string; googleId?: string; name?: string }) {
-  const found = by.phone ? await one(`select * from users where role = 'customer' and phone = $1`, [by.phone])
-    : await one(`select * from users where role = 'customer' and (google_id = $1 or lower(email) = lower($2)) order by google_id = $1 desc nulls last limit 1`, [by.googleId, by.email]);
-  if (found) return { user: found, isNew: !found.name };
+/** Creates a customer with an invite code. */
+async function newCustomer(by: { phone?: string; email?: string; googleId?: string; name?: string }) {
   const user = await one(`insert into users (role, name, phone, email, google_id, referral_code) values ('customer',$1,$2,$3,$4,$5) returning *`,
     [by.name ?? '', by.phone ?? null, by.email ?? null, by.googleId ?? null, 'BUR' + token(8).replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toUpperCase().padEnd(5, digits(5))]);
   await pool.query(`insert into payment_methods (user_id, type, label, is_default) values ($1,'cod','Cash on Delivery',true)`, [user.id]);
-  return { user, isNew: true };
+  return user;
 }
 
 auth.post('/otp', async (req, res) => {
-  const { phone, role, channel } = parse(schemas.otp, req.body);
+  const { phone, role, channel, digits: boxes } = parse(schemas.otp, req.body);
+  // An older restaurant app has 4 boxes, so it gets 4 digits until it has updated itself. Such apps know only trial and test servers: a live server never sends a short code.
+  const size = role === 'owner' && !boxes ? 4 : 6;
+  if (size === 4 && config.production && !config.demo) throw bad('This version of the app is too old. Please close the app and open it again.');
   if (role !== 'customer') {
     const u = await one('select blocked from users where role = $1 and phone = $2', [role, phone]);
     if (!u) throw new AppError(404, 'This number is not registered. Please contact support.');
@@ -39,19 +39,20 @@ auth.post('/otp', async (req, res) => {
   await stopGuessing(phone, role);
   // Stops someone who asks for codes for number after number. Many people on mobile data share one address, so a login that works takes its code off the count.
   if (!config.demo) countTry(fromAddress(req), config.otpPerAddress, 60 * 60_000, 'Too many OTP requests. Please try again after one hour.');
-  await askCode(phone, role, role === 'owner' ? 4 : 6, (code) => (channel === 'whatsapp' ? sendWhatsAppCode(phone, code) : sendCode(phone, code, 'login')));
-  res.json({ resendIn: RESEND_SECONDS });
+  await askCode(phone, role, size, (code) => (channel === 'whatsapp' ? sendWhatsAppCode(phone, code) : sendCode(phone, code, 'login')));
+  res.json({ resendIn: RESEND_SECONDS, digits: size });
 });
 
 auth.post('/otp/verify', async (req, res) => {
-  const { phone, role, code } = parse(schemas.verify, req.body);
+  const { phone, role, code, google } = parse(schemas.verify, req.body);
   await checkCode(phone, role, code);
   untry(fromAddress(req));
-  let isNew = false, user;
-  if (role === 'customer') ({ user, isNew } = await findOrCreateCustomer({ phone }));
-  else user = await one('select * from users where role = $1 and phone = $2', [role, phone]);
+  let user = await one('select * from users where role = $1 and phone = $2', [role, phone]);
+  const isNew = role === 'customer' && !user?.name;
+  if (role === 'customer') user ??= await newCustomer({ phone });
   if (!user || user.blocked) throw new AppError(403, 'This account is blocked. Please contact support.');
-  res.json({ token: await createSession({ userId: user.id }, 60), user: await me(user.id), isNew });
+  const connected = google ? await connectGoogle(user, google) : undefined;
+  res.json({ token: await createSession({ userId: user.id }, 60), user: await me(user.id), isNew, google: connected });
 });
 
 auth.post('/logout', async (req, res) => {
@@ -64,6 +65,15 @@ auth.get('/me', need(), async (req, res) => { res.json(await me(req.user.id)); }
 // ---------- Google sign-in: browser flow, protected with a verifier that only the requesting app knows ----------
 const returnTo: Record<string, string> = { customer: 'burpsly-customer://auth', owner: 'burpsly-restaurant://auth', admin: '' };
 const states = new Map<string, { app: string; challenge: string; back: string; until: number }>();
+/** Google accounts whose email somebody has typed into an account. They wait for the login with the mobile number of that account. */
+const waiting = new Map<string, { app: string; challenge: string; id: string; email: string; until: number }>();
+/** Both proofs came from the same app within minutes: the code to the number, and Google with the email of this account. Only then may this Google account open it from now on. */
+async function connectGoogle(user: any, proof: { code: string; verifier: string }) {
+  const g = waiting.get(proof.code);
+  if (!g || g.until < Date.now() || g.app !== user.role || !safeEqual(g.challenge, sha(proof.verifier))) return false;
+  waiting.delete(proof.code);
+  return Boolean(await one(`update users u set google_id = $2 where id = $1 and lower(email) = lower($3) and not exists (select 1 from users o where o.role = u.role and o.google_id = $2 and o.id <> u.id) returning id`, [user.id, g.id, g.email]));
+}
 
 auth.get('/google/start', async (req, res) => {
   const app = String(req.query.app), challenge = String(req.query.challenge || ''), back = String(req.query.back || '');
@@ -91,11 +101,20 @@ auth.get('/google/callback', async (req, res) => {
   const p = JSON.parse(Buffer.from(((await r.json()) as any).id_token.split('.')[1], 'base64url').toString());
   if (p.aud !== config.google.id || !p.email_verified) return go({ error: 'Google sign-in failed' });
   let userId = null, adminId = null;
-  if (s.app === 'admin') adminId = (await one('select id from admins where lower(email) = lower($1) and active', [p.email]))?.id;
-  else if (s.app === 'owner') userId = (await one(`select id from users where role = 'owner' and lower(email) = lower($1) and not blocked`, [p.email]))?.id;
+  if (s.app === 'admin') adminId = (await one('select id from admins where lower(email) = lower($1) and active', [p.email]))?.id; // only a Super Admin enters these emails
   else {
-    const { user } = await findOrCreateCustomer({ googleId: p.sub, email: p.email, name: p.name });
-    if (!user.blocked) { userId = user.id; await pool.query('update users set google_id = $2 where id = $1', [user.id, p.sub]); }
+    // Customers and owners type any email into their profile. So the email alone opens no account, only the Google account that is connected to it.
+    let user = await one('select id, blocked from users where role = $1 and google_id = $2', [s.app, p.sub]);
+    const typed = user ? null : await one('select phone from users where role = $1 and lower(email) = lower($2)', [s.app, p.email]);
+    if (typed && !typed.phone) return go({ error: 'This email is in an account with another Google account. Please use that one.' });
+    if (typed) {
+      const link = token();
+      for (const [k, v] of waiting) if (v.until < Date.now()) waiting.delete(k);
+      waiting.set(link, { app: s.app, challenge: s.challenge, id: p.sub, email: p.email, until: Date.now() + 600_000 });
+      return go({ error: 'This email is already in an account with a mobile number. Please log in with that number now. After that, Google works too.', link });
+    }
+    if (!user && s.app === 'customer') user = await newCustomer({ googleId: p.sub, email: p.email, name: p.name });
+    if (user && !user.blocked) userId = user.id;
   }
   if (!userId && !adminId) return go({ error: 'This Google account is not registered. Please contact support.' });
   const code = token();

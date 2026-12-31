@@ -10,11 +10,19 @@ Customers order food from one or more local restaurants in one order. Each resta
 |---|---|---|
 | Guest | - | Browse and build a cart. Must sign in to check out |
 | Customer | Phone + 6-digit OTP, Google | Own profile, cart, orders, ratings, points |
-| Restaurant owner | Phone + 4-digit OTP, Google, WhatsApp OTP | Only own outlets: orders, menu, offers, earnings |
+| Restaurant owner | Phone + 6-digit OTP, Google, WhatsApp OTP | Only own outlets: orders, menu, offers, earnings |
 | Rider | Phone + 6-digit OTP | Only orders offered or assigned to them, own wallet |
 | Admin: Super Admin, Ops, Finance, Support | Email or username + password, Google | Super Admin: everything. Ops: orders, riders, restaurants, menu, offers. Finance: payments, refunds, reports. Support: customers, tickets, read-only orders |
 
 Every check is made on the server for every request.
+
+### Signing in
+
+- **Codes:** every app has 6 boxes and says so (`digits: 6` in `/auth/otp`). Restaurant apps from before this change do not say it and have 4 boxes, so a trial or test server sends them 4 digits until they have updated themselves. A live server never sends a short code: no old app was ever built for one.
+- **Google:** an email that somebody only typed into a profile opens no account. An account opens with Google only when that Google account is connected to it (`users.google_id`).
+  - Email not in use: a customer gets a new account that is connected from the start. An owner has to be registered by an admin first.
+  - Email already in an account with a mobile number: the app asks for a login with that number once. The app sends the proof from Google along with the code, and the server connects the two. It works only from the same app, within 10 minutes, and only if the account has that email. From then on Google alone is enough.
+  - Admins open with the email of their Google account, because only a Super Admin can enter these emails.
 
 ## Platform
 

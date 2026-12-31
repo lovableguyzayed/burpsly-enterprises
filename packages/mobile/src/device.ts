@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform, Share, Vibration } from 'react-native';
 import { appId, post, saveSession, session } from './api';
-import { toast } from './hooks';
+import { info, toast } from './hooks';
 import { t } from './i18n';
 
 const web = Platform.OS === 'web';
@@ -71,7 +71,12 @@ export async function addressOf(p: { lat: number; lng: number }) {
 
 // ---------- Google sign-in ----------
 const KEY = 'burpsly.google';
-async function finish(code: string, verifier: string) {
+/** A Google account that is not connected yet. The next login with the mobile number sends this proof, and the server connects the two. */
+export const google: { proof?: { code: string; verifier: string } } = {};
+async function finish(q: URLSearchParams, verifier: string) {
+  const code = q.get('code'), link = q.get('link');
+  if (link) { google.proof = { code: link, verifier }; info('Log in with your mobile number once', q.get('error')!); return null; }
+  if (!code) throw new Error(q.get('error') || 'Google sign-in failed');
   const r = await post('/auth/google/finish', { code, verifier });
   await saveSession(r.token, r.user);
   return r.isNew as boolean;
@@ -87,9 +92,7 @@ export async function googleSignIn(): Promise<boolean | null> {
   if (web) { sessionStorage.setItem(KEY, verifier); window.location.href = url; return null; }
   const r = await WebBrowser.openAuthSessionAsync(url, back);
   if (r.type !== 'success') return null;
-  const q = new URL(r.url).searchParams;
-  if (!q.get('code')) throw new Error(q.get('error') || 'Google sign-in failed');
-  return finish(q.get('code')!, verifier);
+  return finish(new URL(r.url).searchParams, verifier);
 }
 /** On the web Google returns to the start page with a code in the address. */
 export async function finishGoogleOnWeb() {
@@ -98,5 +101,5 @@ export async function finishGoogleOnWeb() {
   if (!verifier || !(q.get('code') || q.get('error'))) return;
   sessionStorage.removeItem(KEY);
   window.history.replaceState(null, '', window.location.pathname);
-  try { if (q.get('error')) throw new Error(q.get('error')!); await finish(q.get('code')!, verifier); } catch (e: any) { toast(t(e.message), 'error'); }
+  try { await finish(q, verifier); } catch (e: any) { toast(t(e.message), 'error'); }
 }

@@ -228,6 +228,7 @@ Too many wrong attempts. Please wait 5 minutes. | बहुत बार गल�
 Item not found | आइटम नहीं मिला
 Please enter an amount | कृपया रकम डालें
 Request not found | अनुरोध नहीं मिला
+This version of the app is too old. Please close the app and open it again. | यह ऐप पुराना है। कृपया ऐप बंद करके फिर खोलें।
 This number is not registered. Please contact support. | यह नंबर रजिस्टर नहीं है। कृपया सपोर्ट से बात करें।
 This account is blocked. Please contact support. | यह अकाउंट ब्लॉक है। कृपया सपोर्ट से बात करें।
 Please wait before asking for a new OTP | नया OTP माँगने से पहले थोड़ा रुकें
@@ -242,6 +243,11 @@ Google sign-in expired. Please try again. | Google लॉगिन का सम
 Google sign-in was cancelled | Google लॉगिन रद्द हुआ
 Google could not be reached. Please try again. | Google से संपर्क नहीं हो सका। फिर कोशिश करें।
 This Google account is not registered. Please contact support. | यह Google अकाउंट रजिस्टर नहीं है। कृपया सपोर्ट से बात करें।
+Log in with your mobile number once | एक बार मोबाइल नंबर से लॉगिन करें
+This email is already in an account with a mobile number. Please log in with that number now. After that, Google works too. | यह ईमेल मोबाइल नंबर वाले एक अकाउंट में पहले से है। अभी उसी नंबर से लॉगिन करें। उसके बाद Google भी चलेगा।
+This email is in an account with another Google account. Please use that one. | यह ईमेल दूसरे Google अकाउंट से बने खाते में है। कृपया उसी से लॉगिन करें।
+Google was not connected. Please check the email of this account and try again. | Google नहीं जुड़ा। इस अकाउंट का ईमेल देखें और फिर कोशिश करें।
+Google is connected. Next time you can log in with it. | Google जुड़ गया। अगली बार इससे भी लॉगिन कर सकते हैं।
 This email is already used by another account | यह ईमेल दूसरे अकाउंट में है
 This invite code is not valid | यह इनवाइट कोड सही नहीं है
 An invite code works only before your first order | इनवाइट कोड सिर्फ़ पहले ऑर्डर से पहले चलता है

@@ -136,7 +136,7 @@ location / {
 https://render.com/deploy?repo=https://github.com/lovableguyzayed/burpsly-enterprises/tree/claude/gracious-keller-33dj4h
 
 - The running trial server is https://burpsly-demo.onrender.com, and the supplied APK files have this address built in.
-- Login codes are fixed: `123456` for customers and riders, `1234` for restaurants. **Anyone who knows the address can log in, so never enter real customer data.**
+- The login code is fixed: `123456` for customers, restaurants and riders. Only a restaurant app that has not updated itself yet still shows 4 boxes: `1234`. **Anyone who knows the address can log in, so never enter real customer data.**
 - After a change: open burpsly-demo on render.com, Manual Deploy, Deploy latest commit. This updates the website, the admin panel and the apps on the phones.
 - The admin password is in the Render dashboard: burpsly-demo, Environment, `ADMIN_PASSWORD`.
 - The free server sleeps after 15 minutes without use and needs about a minute to wake up. Uploaded photos are lost then. The free database ends after 30 days.
@@ -154,7 +154,7 @@ All keys go in `server/.env`. The code is complete, but **none of these was test
 |---|---|---|
 | SMS: MSG91 or Twilio | `SMS_PROVIDER`, `MSG91_*`, `TWILIO_*` | Codes are printed in the terminal (development only) |
 | Razorpay | `RAZORPAY_*` | Only Cash on Delivery works; the app says so |
-| Google sign-in | `GOOGLE_*` | The button says it is not set up |
+| Google sign-in | `GOOGLE_*` | The button says it is not set up. How it decides which account to open: "Signing in" in docs/ARCHITECTURE.md |
 | WhatsApp code | `WHATSAPP_*` | Same |
 | Password reset mail | `RESET_WEBHOOK_URL` | Another Super Admin sets the password |
 | Map pictures and routes | `MAP_TILES_URL`, `ROUTING_URL` | OpenStreetMap (light use only), straight dashed route line |

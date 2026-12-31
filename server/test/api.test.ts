@@ -641,7 +641,7 @@ test('login codes: one message at a time, a failed message does not count, limit
     await quiet(async () => { await fails(ask('9222222222'), 502); await fails(ask('9222222222'), 502); });
     answer = async () => new Response('{"type":"success"}');
     await ok(ask('9222222222'));
-    // The 4 digits of a restaurant cannot be guessed: after 20 wrong codes in a day even the right one is refused.
+    // The 4 digits that an older restaurant app gets cannot be guessed: after 20 wrong codes in a day even the right one is refused.
     for (let i = 0; i < 4; i++) {
       await pool.query(`update otps set created_at = created_at - interval '61 minutes' where phone = '9000000002'`);
       await ok(ask('9000000002', 'owner'));
@@ -666,6 +666,103 @@ test('login codes: one message at a time, a failed message does not count, limit
     config.otpPerAddress = limit;
     assert.equal(sent.length, before);
   } finally { globalThis.fetch = real; config.sms.provider = 'log'; }
+});
+
+/** Asks for a login code and enters it at once. */
+const byNumber = async (phone: string, role: string, more: { ask?: object; google?: object } = {}) => {
+  await pool.query('delete from otps where phone = $1', [phone]); // no waiting time between two codes
+  const { digits } = await ok(guest('POST', '/auth/otp', { phone, role, ...(more.ask ?? { digits: 6 }) })), code = lastCode();
+  assert.equal(code.length, digits);
+  return { digits: digits as number, code, ...(await ok(guest('POST', '/auth/otp/verify', { phone, role, code, google: more.google }))) };
+};
+
+test('login code of a restaurant: 6 digits, only an older app of a trial or test server still gets 4', async () => {
+  const ask = (more: object = {}) => guest('POST', '/auth/otp', { phone: '9000000002', role: 'owner', ...more });
+  for (const role of ['customer', 'owner', 'rider']) assert.equal((await byNumber(role === 'rider' ? '9000000003' : '9000000002', role)).digits, 6);
+  // An app from before the 6 digits does not say how many boxes it has. A customer and a rider had 6 all the time.
+  assert.equal((await byNumber('9000000002', 'owner', { ask: {} })).digits, 4);
+  assert.equal((await byNumber('9000000003', 'rider', { ask: {} })).digits, 6);
+  await fails(ask({ digits: 4 }), 400);
+  // The first 4 of 6 digits are not enough.
+  await pool.query(`delete from otps where phone = '9000000002'`);
+  await ok(ask({ digits: 6 }));
+  await fails(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: lastCode().slice(0, 4) }), 400, /Wrong OTP/);
+  await ok(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code: lastCode() }));
+  const real = globalThis.fetch, sent: string[] = [], clean = () => pool.query(`delete from otps where phone = '9000000002'`);
+  globalThis.fetch = (async (u: any, i: any) => (String(u).startsWith('https://control.msg91.com') ? (sent.push(JSON.parse(i.body).recipients[0].otp), new Response('{"type":"success"}')) : real(u, i))) as typeof fetch;
+  Object.assign(config.sms, { provider: 'msg91', msg91Key: 'k', msg91Template: 't' });
+  config.production = true;
+  try {
+    // A live server never sends a short code, so nobody can ask for one to guess it.
+    await clean();
+    await fails(ask(), 400, /close the app and open it again/);
+    assert.equal(sent.length, 0);
+    await ok(ask({ digits: 6 }));
+    assert.match(sent[0], /^\d{6}$/);
+    // The trial server has public codes, one for each kind of app.
+    config.demo = true;
+    for (const [more, code] of [[{}, '1234'], [{ digits: 6 }, '123456']] as const) { await clean(); await ok(ask(more)); await ok(guest('POST', '/auth/otp/verify', { phone: '9000000002', role: 'owner', code })); }
+  } finally { globalThis.fetch = real; config.production = config.demo = false; config.sms.provider = 'log'; }
+});
+
+test('Google login: an email that somebody only typed opens no account, the mobile number of the account connects it', async () => {
+  const real = globalThis.fetch, keys = { ...config.google };
+  // Stands in for Google: the code says who signed in.
+  globalThis.fetch = (async (u: any, i: any) => {
+    if (!String(u).startsWith('https://oauth2.googleapis.com/')) return real(u, i);
+    const [sub, email] = String(i.body.get('code')).split('|');
+    return Response.json({ id_token: ['{}', JSON.stringify({ aud: 'gid', email_verified: true, sub, email, name: 'Google Name' }), 's'].map((x) => Buffer.from(x).toString('base64url')).join('.') });
+  }) as typeof fetch;
+  Object.assign(config.google, { id: 'gid', secret: 'gsecret' });
+  const visit = async (page: string, q: Record<string, string>) => { const r = await real(`${base}/api/auth/google/${page}?${new URLSearchParams(q)}`, { redirect: 'manual' }); assert.equal(r.status, 302); return new URL(r.headers.get('location')!).searchParams; };
+  /** The way through the browser and back to the app. */
+  const google = async (app: string, sub: string, email: string) => {
+    const verifier = crypto.randomBytes(32).toString('hex'), back = app === 'admin' ? `${config.publicUrl}/admin/` : `burpsly-${app === 'owner' ? 'restaurant' : app}://auth`;
+    const q = await visit('callback', { state: (await visit('start', { app, challenge: sha(verifier), back })).get('state')!, code: `${sub}|${email}` });
+    return { error: q.get('error'), link: q.get('link'), proof: { code: q.get('link')!, verifier }, enter: () => guest('POST', '/auth/google/finish', { code: q.get('code'), verifier }) };
+  };
+  try {
+    // Somebody new gets an own account, and comes back to it.
+    const first = await ok((await google('customer', 'g-new', 'New.Person@example.com')).enter());
+    assert.equal(first.isNew, false); assert.equal(first.user.name, 'Google Name');
+    assert.equal((await ok((await google('customer', 'g-new', 'changed@example.com')).enter())).user.id, first.user.id, 'the Google account counts, not the email');
+
+    for (const [role, phone] of [['customer', '9000000071'], ['owner', '9000000001']]) {
+      const mine = await byNumber(phone, role), email = `typed.${role}@example.com`;
+      await ok(client(mine.token)('PUT', '/me', { name: 'Typed It', email }));
+      // The person with this Google account gets a message, no way in, and nothing that works as a login.
+      const g = await google(role, `g-${role}`, email.toUpperCase());
+      assert.match(g.error!, /log in with that number/); assert.ok(g.link);
+      await fails(guest('POST', '/auth/google/finish', g.proof), 400, /expired/);
+      // Not connected: a login on another phone, a wrong proof, or the account of another number.
+      assert.equal((await byNumber(phone, role)).google, undefined);
+      assert.equal((await byNumber(phone, role, { google: { ...g.proof, verifier: 'x' } })).google, false);
+      const other = role === 'customer' ? '9000000072' : '9000000002';
+      assert.equal((await byNumber(other, role, { google: g.proof })).google, false);
+      assert.match((await google(role, `g-${role}`, email)).error!, /log in with that number/);
+      assert.equal((await one('select count(*)::int n from users where google_id = $1', [`g-${role}`])).n, 0);
+      // Both proofs from one app: connected, and a proof works once.
+      const again = await google(role, `g-${role}`, email), now = await byNumber(phone, role, { google: again.proof });
+      assert.deepEqual([now.google, now.user.id], [true, mine.user.id]);
+      assert.equal((await byNumber(phone, role, { google: again.proof })).google, false);
+      const opened = await ok((await google(role, `g-${role}`, email)).enter());
+      assert.deepEqual([opened.user.id, opened.isNew], [mine.user.id, false]);
+      // It stays connected when the email in the profile changes. The old email opens nothing.
+      await ok(client(mine.token)('PUT', '/me', { name: 'Typed It', email: `later.${role}@example.com` }));
+      assert.equal((await ok((await google(role, `g-${role}`, email)).enter())).user.id, mine.user.id);
+      await pool.query('update users set blocked = true where id = $1', [mine.user.id]);
+      assert.match((await google(role, `g-${role}`, email)).error!, /not registered/);
+      await pool.query('update users set blocked = false where id = $1', [mine.user.id]);
+    }
+    // The email of an account without a number, typed by its owner: only the first Google account opens it.
+    await ok(client(first.token)('PUT', '/me', { name: 'Google Name', email: 'second@example.com' }));
+    const second = await google('customer', 'g-second', 'second@example.com');
+    assert.match(second.error!, /another Google account/); assert.equal(second.link, null);
+    // Restaurants are never created by Google. Admins keep the login with the email that a Super Admin entered.
+    assert.match((await google('owner', 'g-nobody', 'nobody@example.com')).error!, /not registered/);
+    assert.equal((await ok((await google('admin', 'g-boss', 'Boss@example.com')).enter())).admin.name, 'boss');
+    assert.match((await google('admin', 'g-x', 'typed.owner@example.com')).error!, /not registered/);
+  } finally { globalThis.fetch = real; Object.assign(config.google, keys); }
 });
 
 test('a new admin password ends every other login, the live connection too', async () => {
@@ -1023,6 +1120,8 @@ test('the open orders of a restaurant are in one list, the one with the least ti
   const list = async (tab: string) => (await ok(ownerA('GET', `/partner/${A}/orders?tab=${tab}`))).orders.map((o: any) => o.id).filter((x: number) => ids.includes(x));
   for (const [i, m] of [[0, 3], [1, 1], [2, 5]]) await pool.query(`update order_parts set expires_at = now() + $2 * interval '1 minute' where id = $1`, [ids[i], m]);
   assert.deepEqual(await list('new'), [ids[1], ids[0], ids[2]]);
+  const first = (rows: any[]) => rows.slice(0, 3).map((o) => o.id); // the home page shows the same three
+  assert.deepEqual(first((await ok(ownerA('GET', `/partner/${A}/dashboard`))).latest), first((await ok(ownerA('GET', `/partner/${A}/orders?tab=new`))).orders));
   for (const [i, m] of [[0, 30], [1, 20], [2, 10]]) await ok(ownerA('POST', `/partner/${A}/orders/${ids[i]}/accept`, { minutes: m }));
   assert.deepEqual(await list('preparing'), [ids[2], ids[1], ids[0]]);
   // 31 open orders: all of them are there, not only the newest 30
@@ -1120,8 +1219,6 @@ test('a restaurant compares a running day, week, month and year with the time be
     // A period that is over is compared with all of the one before it
     await book(`${prev} - interval '1 second'`, 425);
     const over = await get(`earnings/analysis?by=${by}&date=${day}`);
-  const first = (rows: any[]) => rows.slice(0, 3).map((o) => o.id); // the home page shows the same three
-  assert.deepEqual(first((await ok(ownerA('GET', `/partner/${A}/dashboard`))).latest), first((await ok(ownerA('GET', `/partner/${A}/orders?tab=new`))).orders));
     assert.deepEqual([over.total, over.change], [850, 100], by); assert.ok(over.next);
   }
   // Views are counted per day: seven full days against the seven before

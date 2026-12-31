@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appId, del, patch, post, put, serverIsFixed, session, setLanguage, setServer, signOut, updateUser } from './api';
 import { DeleteAccount, DeleteCode } from './closing';
-import { call } from './device';
+import { call, google } from './device';
 import { sendPhoto, usePhoto } from './photo';
 import { confirm, toast, unread, useAction, useData, useSecondsTo } from './hooks';
 import { versionTime } from './updates';
@@ -25,11 +25,20 @@ export function useOtpLogin(phone: string, channel: 'sms' | 'whatsapp' = 'sms') 
   const [error, setError] = useState<string | null>(null);
   return {
     left, busy, error, clear: () => setError(null), clock: `00:${String(left).padStart(2, '0')}`,
-    resend: () => run('resend', async () => { const r = await post('/auth/otp', { phone, role: appId.role, channel }); setUntil(Date.now() + r.resendIn * 1000); setError(null); toast('A new OTP was sent'); }),
-    verify: (code: string, then: (r: any) => void) => run('verify', async () => { try { then(await post('/auth/otp/verify', { phone, role: appId.role, code })); } catch (e: any) { setError(e.message); } }),
+    resend: () => run('resend', async () => { const r = await sendOtp(phone, channel); setUntil(Date.now() + r.resendIn * 1000); setError(null); toast('A new OTP was sent'); }),
+    verify: (code: string, then: (r: any) => void) => run('verify', async () => {
+      try {
+        const r = await post('/auth/otp/verify', { phone, role: appId.role, code, google: google.proof });
+        google.proof = undefined;
+        then(r);
+        if (r.google) toast('Google is connected. Next time you can log in with it.');
+        else if (r.google === false) toast('Google was not connected. Please check the email of this account and try again.', 'error');
+      } catch (e: any) { setError(e.message); }
+    }),
   };
 }
-export const sendOtp = (phone: string, channel: 'sms' | 'whatsapp' = 'sms') => post('/auth/otp', { phone, role: appId.role, channel });
+/** Asks for a login code. The answer says how many digits it has: a server from before the 6 digit codes sends a restaurant only 4 and does not say it. */
+export const sendOtp = async (phone: string, channel: 'sms' | 'whatsapp' = 'sms') => ({ digits: appId.role === 'owner' ? 4 : 6, ...(await post<{ resendIn: number; digits?: number }>('/auth/otp', { phone, role: appId.role, channel, digits: 6 })) });
 
 /** Phone field with flag and country code. Burpsly works only in India. */
 export function PhoneField({ value, onChange, error, big, onSubmit }: { value: string; onChange: (s: string) => void; error?: string | null; big?: boolean; onSubmit?: () => void }) {

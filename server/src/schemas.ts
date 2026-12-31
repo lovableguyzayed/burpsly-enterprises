@@ -14,8 +14,9 @@ const reason = text(200, 'a reason');
 const password = z.string().min(12, 'The password must have at least 12 characters').max(200);
 
 export const schemas = {
-  otp: z.object({ phone, role: z.enum(['customer', 'owner', 'rider']), channel: z.enum(['sms', 'whatsapp']).default('sms') }),
-  verify: z.object({ phone, role: z.enum(['customer', 'owner', 'rider']), code: z.string().regex(/^\d{4}(\d{2})?$/, 'Please enter the full OTP') }),
+  /** digits: the app shows a code of 6 digits. Older restaurant apps do not send it and have only 4 boxes. */
+  otp: z.object({ phone, role: z.enum(['customer', 'owner', 'rider']), channel: z.enum(['sms', 'whatsapp']).default('sms'), digits: z.literal(6).optional() }),
+  verify: z.object({ phone, role: z.enum(['customer', 'owner', 'rider']), code: z.string().regex(/^\d{4}(\d{2})?$/, 'Please enter the full OTP'), google: z.object({ code: z.string().max(100), verifier: z.string().max(100) }).optional() }),
   profile: z.object({ name: text(60, 'your name'), email: z.union([email, z.literal('').transform(() => null), z.null()]).optional(), photo: file.nullish(), referral: z.string().trim().toUpperCase().max(12).optional() }),
   prefs: z.object({ language: z.enum(['en', 'hi']).optional(), notify: z.object({ orders: z.boolean(), offers: z.boolean() }).optional() }),
   address: z.object({ label: text(20, 'a name for this address'), line: text(160, 'the address'), city: text(60, 'the city'), state: opt(60), pincode, lat, lng, is_default: z.boolean().default(false) }),

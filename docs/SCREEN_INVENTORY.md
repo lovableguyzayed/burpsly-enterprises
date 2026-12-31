@@ -39,7 +39,7 @@ Folder root: `Restaurants application(react native)/`
 |---|---|---|---|---|
 | B1 | `splash screen/` 06_50_59 | Splash | Logo "RESTAURANT PARTNER", tagline, continuous progress bar | Auto -> B2 or B4 |
 | B2 | `login screen/` 06_54_02 | Login | "Welcome Partner!", shop illustration, flag, +91, phone | Country code list; Send OTP -> B3; Google; WhatsApp; Terms, Privacy |
-| B3 | `login otp screen/` 06_54_12 | Verify OTP | 4 boxes, phone, resend timer | Back -> B2; Resend; submits itself on the 4th digit -> B4 (no button drawn) |
+| B3 | `login otp screen/` 06_54_12 | Verify OTP | 4 boxes in the drawing, 6 in the app (approved later), phone, resend timer | Back -> B2; Resend; submits itself on the last digit -> B4 (no button drawn) |
 | B4 | `home screen/` 06_50_40 | Dashboard | Greeting, outlet, OPEN status, Today's Orders, Today's Earnings, Pending Orders, Ratings, New Orders, insights (Peak Hours, Top Selling Item, Views) | Outlet picker; bell; open/closed switch; Pending Orders -> B5; Ratings -> reviews; View all -> B5; order row -> B6/B7; insights View details *(implied)*; Create Offer *(implied)*; tabs Home, Orders, Menu, Earnings, More |
 | B5 | `orders screen/` 06_50_36 | Order queue | Tabs New (7), Preparing (5), Ready (3), Completed; cards with customer, items, total, distance, area, countdown; Order Summary | Search; tabs; banner -> newest order; call; Reject (reason, confirm); Accept; card -> B6; View report *(implied)*; tabs |
 | B6 | `order detail screen/` 06_50_31 | New order detail | ID, time, customer, address, items with notes, packaging, delivery fee, total, order note, ready time, item count, amount, distance | Back; call; View on Map; ready time list; Reject Order; Accept Order -> B7 |
