@@ -80,7 +80,7 @@ function Root({ c }: { c: Config }) {
         </Stack.Navigator>
       </NavigationContainer>
       {c.Watch && s.token ? <c.Watch /> : null}
-      {!connected ? <View style={[x.abs, x.row, x.center, x.g8, { top: 0, left: 0, right: 0, paddingTop: top + 4, paddingBottom: 6, backgroundColor: color.dark }]} accessibilityLiveRegion="polite"><Icon name="wifi-off" size={14} c="white" /><Txt v="small" c="white">No internet connection. Trying again…</Txt></View> : null}
+      {!connected ? <View pointerEvents="none" style={[x.abs, x.row, x.center, x.g8, { top: 0, left: 0, right: 0, paddingTop: top + 4, paddingBottom: 6, backgroundColor: color.dark }]} accessibilityLiveRegion="polite"><Icon name="wifi-off" size={14} c="white" /><Txt v="small" c="white">No internet connection. Trying again…</Txt></View> : null}
       <Overlays />
     </View>
   );
