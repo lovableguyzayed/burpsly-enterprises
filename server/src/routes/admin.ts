@@ -31,43 +31,45 @@ admin.get('/admin/me', needAdmin(null), async (req, res) => {
 });
 
 // ---------- dashboard ----------
+// In all of these $1 is the last day and $2 the city or null.
+const shown = `o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2)`;
+const span = (at: string, days: number) => `o.${at} >= $1::date - ${days} and o.${at} < $1::date + 1`;
+/** Orders for each hour or day (k), read once. Counting them again for every hour or day made the page slow. */
+const per = (k: string, at: string, days: number) => `select ${k} k, count(*)::int n, count(distinct o.rider_id)::int riders, coalesce(sum(o.total) filter (where o.status = 'delivered'),0)::float revenue from orders o where ${shown} and ${span(at, days)} group by 1`;
 admin.get('/admin/dashboard', needAdmin('dashboard'), async (req, res) => {
   const d = day(req.query.date) ?? (await one('select current_date d')).d, city = String(req.query.city || '') || null;
-  const base = `from orders o where o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2)`;
+  const base = `from orders o where ${shown}`;
   const on = (n: number) => `o.created_at >= $1::date - ${n} and o.created_at < $1::date - ${n} + 1`;
   const s = await getSettings();
   const late = `(o.status not in ('cancelled') and coalesce(o.delivered_at, now()) > coalesce(o.confirmed_at, o.created_at) + (o.eta_max + ${Number(s.delay_minutes)}) * interval '1 minute')`;
   const kpi = (n: number) => one(`select count(*)::int orders, count(distinct o.rider_id)::int riders, coalesce(sum(o.total) filter (where o.status = 'delivered'),0)::float revenue,
       count(*) filter (where o.status = 'confirmed')::int pending, count(*) filter (where ${late})::int delayed, count(*) filter (where o.status = 'cancelled')::int cancelled,
-      (select count(distinct p.restaurant_id)::int from order_parts p join orders o on o.id = p.order_id where o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2) and ${on(n)}) restaurants ${base} and ${on(n)}`, [d, city]);
+      (select count(distinct p.restaurant_id)::int from order_parts p join orders o on o.id = p.order_id where ${shown} and ${on(n)}) restaurants ${base} and ${on(n)}`, [d, city]);
   const tickets = (n: number) => one(`select count(*) filter (where role = 'customer' and kind <> 'feedback')::int complaints, count(*) filter (where role = 'rider')::int rider_issues from tickets t where t.created_at >= $1::date - ${n} and t.created_at < $1::date - ${n} + 1`, [d]);
   const [now, before, t0, t1, hours, live, cities, activity, week, counts, places] = await Promise.all([
     kpi(0), kpi(1), tickets(0), tickets(1),
-    many(`select h, (select count(*)::int ${base} and o.created_at >= $1::date + h * interval '1 hour' and o.created_at < $1::date + (h+1) * interval '1 hour') total,
-      (select count(*)::int ${base} and o.delivered_at >= $1::date + h * interval '1 hour' and o.delivered_at < $1::date + (h+1) * interval '1 hour') delivered,
-      (select count(*)::int ${base} and o.cancelled_at >= $1::date + h * interval '1 hour' and o.cancelled_at < $1::date + (h+1) * interval '1 hour') cancelled,
-      (select coalesce(sum(o.total),0)::float ${base} and o.status = 'delivered' and o.delivered_at >= $1::date + h * interval '1 hour' and o.delivered_at < $1::date + (h+1) * interval '1 hour') revenue
-      from generate_series(0,23) h order by h`, [d, city]),
+    many(`select h, coalesce(t.n,0) total, coalesce(e.n,0) delivered, coalesce(c.n,0) cancelled, coalesce(e.revenue,0) revenue from generate_series(0,23) h
+      left join (${per('extract(hour from o.created_at)::int', 'created_at', 0)}) t on t.k = h left join (${per('extract(hour from o.delivered_at)::int', 'delivered_at', 0)}) e on e.k = h left join (${per('extract(hour from o.cancelled_at)::int', 'cancelled_at', 0)}) c on c.k = h order by h`, [d, city]),
     many(`select o.id, o.no, o.status, o.total, o.created_at, o.rider_id, coalesce(nullif(u.name,''),'Customer') customer, (select count(*)::int from order_parts p where p.order_id = o.id) restaurants, exists (select 1 from order_parts p where p.order_id = o.id and p.status = 'accepted') accepted
       from orders o join users u on u.id = o.user_id where o.status not in ('payment_pending','delivered','cancelled') and ($1::text is null or o.address->>'city' = $1) order by o.id desc limit 5`, [city]),
     many(`select o.address->>'city' city, count(*)::int n ${base} and ${on(0)} group by 1 order by 2 desc`, [d, city]),
     many('select id, kind, text, created_at from activity order by id desc limit 5'),
-    many(`select to_char(x,'YYYY-MM-DD') as day, (select count(*)::int ${base} and o.created_at::date = x::date) orders, (select count(distinct o.rider_id)::int ${base} and o.created_at::date = x::date) riders,
-      (select count(distinct p.restaurant_id)::int from order_parts p join orders o on o.id = p.order_id where o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2) and o.created_at::date = x::date) restaurants, (select coalesce(sum(o.total),0)::float ${base} and o.status = 'delivered' and o.created_at::date = x::date) revenue
-      from generate_series($1::date - 6, $1::date, interval '1 day') x order by x`, [d, city]),
+    many(`select to_char(x,'YYYY-MM-DD') as day, coalesce(t.n,0) orders, coalesce(t.riders,0) riders, coalesce(r.n,0) restaurants, coalesce(t.revenue,0) revenue from generate_series($1::date - 6, $1::date, interval '1 day') x
+      left join (${per('o.created_at::date', 'created_at', 6)}) t on t.k = x::date
+      left join (select o.created_at::date k, count(distinct p.restaurant_id)::int n from order_parts p join orders o on o.id = p.order_id where ${shown} and ${span('created_at', 6)} group by 1) r on r.k = x::date order by x`, [d, city]),
     badges(),
-    many(`select distinct address->>'city' city from orders where address->>'city' <> '' order by 1`),
+    // Jumps from one city to the next in the index, instead of reading every order.
+    many(`with recursive c as ((select address->>'city' city from orders order by 1 limit 1) union all select (select address->>'city' from orders where address->>'city' > c.city order by 1 limit 1) from c where c.city is not null) select city from c where city <> ''`),
   ]);
   res.json({ date: d, now: { ...now, ...t0 }, before: { ...before, ...t1 }, hours, live, cities, activity, week, counts, places: places.map((p) => p.city) });
 });
 /** The same charts for the last 7 or 30 days. */
 admin.get('/admin/dashboard/range', needAdmin('dashboard'), async (req, res) => {
   const d = day(req.query.date) ?? (await one('select current_date d')).d, city = String(req.query.city || '') || null, n = Number(req.query.days) === 30 ? 29 : 6;
-  const base = `from orders o where o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2)`;
   const [days, cities] = await Promise.all([
-    many(`select to_char(x,'YYYY-MM-DD') as day, (select count(*)::int ${base} and o.created_at::date = x::date) total, (select count(*)::int ${base} and o.delivered_at::date = x::date) delivered, (select count(*)::int ${base} and o.cancelled_at::date = x::date) cancelled,
-      (select coalesce(sum(o.total),0)::float ${base} and o.status = 'delivered' and o.delivered_at::date = x::date) revenue from generate_series($1::date - ${n}, $1::date, interval '1 day') x order by x`, [d, city]),
-    many(`select o.address->>'city' city, count(*)::int n ${base} and o.created_at >= $1::date - ${n} and o.created_at < $1::date + 1 group by 1 order by 2 desc`, [d, city]),
+    many(`select to_char(x,'YYYY-MM-DD') as day, coalesce(t.n,0) total, coalesce(e.n,0) delivered, coalesce(c.n,0) cancelled, coalesce(e.revenue,0) revenue from generate_series($1::date - ${n}, $1::date, interval '1 day') x
+      left join (${per('o.created_at::date', 'created_at', n)}) t on t.k = x::date left join (${per('o.delivered_at::date', 'delivered_at', n)}) e on e.k = x::date left join (${per('o.cancelled_at::date', 'cancelled_at', n)}) c on c.k = x::date order by x`, [d, city]),
+    many(`select o.address->>'city' city, count(*)::int n from orders o where ${shown} and ${span('created_at', n)} group by 1 order by 2 desc`, [d, city]),
   ]);
   res.json({ days, cities });
 });
@@ -78,12 +80,16 @@ admin.get('/admin/activity', needAdmin('dashboard'), async (req, res) => { res.j
 
 // ---------- orders ----------
 admin.get('/admin/orders', needAdmin('orders'), async (req, res) => {
-  const q = search(String(req.query.q || '').replace(/^#?ORD/i, ''));
+  const q = search(String(req.query.q || '').replace(/^#?ORD/i, '')), typed = q.slice(1, -1);
   const status: Record<string, string> = { active: `o.status in ('confirmed','preparing','on_the_way','out_for_delivery')`, delivered: `o.status = 'delivered'`, cancelled: `o.status = 'cancelled'`, payment_pending: `o.status = 'payment_pending'`, no_rider: `o.status in ('confirmed','preparing') and o.rider_id is null` };
+  // Who and where the words fit is looked up first. Asking that for every single order made the search slow.
+  const [people, places] = typed ? await Promise.all([many(`select id from users where role = 'customer' and (name ilike $1 or phone ilike $1)`, [q]), many('select id from restaurants where name ilike $1', [q])]) : [[], []];
+  const values = [q, day(req.query.date), String(req.query.city || ''), people.map((u) => u.id), places.map((r) => r.id), /^\d{1,9}$/.test(typed) ? Number(typed) : null];
   res.json(await list(req, `select o.id, o.no, o.customer_no, o.status, o.total, o.payment_type, o.created_at, o.address->>'city' city, coalesce(nullif(u.name,''),'Customer') customer, u.phone, (select name from users where id = o.rider_id) rider,
       (select string_agg(r.name, ', ' order by p.id) from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id) restaurants, count(*) over()::int as "full"
-    from orders o join users u on u.id = o.user_id where ${status[String(req.query.status)] ?? 'true'} and ($1 = '%%' or o.no::text ilike $1 or o.customer_no ilike $1 or u.name ilike $1 or u.phone ilike $1 or exists (select 1 from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id and (p.no::text = trim(both '%' from $1) or r.name ilike $1)))
-      and ($2::date is null or o.created_at::date = $2::date) and ($3 = '' or o.address->>'city' = $3) order by o.id desc`, [q, day(req.query.date), String(req.query.city || '')]));
+    from orders o join users u on u.id = o.user_id where ${status[String(req.query.status)] ?? 'true'} and ($1 = '%%' or o.user_id = any($4::bigint[]) or o.no::text like $1 or o.customer_no ilike $1
+        or o.id in (select p.order_id from order_parts p where p.no = $6) or exists (select 1 from order_parts p where p.order_id = o.id and p.restaurant_id = any($5::bigint[])))
+      and ($2::date is null or (o.created_at >= $2::date and o.created_at < $2::date + 1)) and ($3 = '' or o.address->>'city' = $3) order by o.id desc`, values));
 });
 admin.get('/admin/orders/:id', needAdmin('orders'), async (req, res) => { res.json(await orders.orderView(pid(req.params.id), 'admin')); });
 const ordNo = async (id: number) => `#ORD${(await one('select no from orders where id = $1', [id]))?.no}`;

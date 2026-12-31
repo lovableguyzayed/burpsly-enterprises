@@ -1,0 +1,31 @@
+-- Indexes keep the pages fast when there are many orders. They never change data.
+-- The server creates the missing ones when it starts, so a database that was made earlier gets them too.
+create index if not exists orders_open on orders (id) where status not in ('delivered','cancelled');
+create index if not exists orders_delivered on orders (delivered_at) where delivered_at is not null;
+create index if not exists orders_cancelled on orders (cancelled_at) where cancelled_at is not null;
+create index if not exists orders_city on orders ((address->>'city'));
+create index if not exists parts_rest_id on order_parts (restaurant_id, id desc);
+create index if not exists parts_rest_time on order_parts (restaurant_id, created_at);
+create index if not exists order_items_part on order_items (part_id);
+create index if not exists order_items_item on order_items (item_id);
+create index if not exists offers_order on rider_offers (order_id);
+create index if not exists coupon_uses_coupon on coupon_uses (coupon_id, user_id);
+create index if not exists refunds_order on refunds (order_id);
+create index if not exists payouts_rest on payouts (restaurant_id);
+create index if not exists payouts_rider on payouts (rider_id);
+create index if not exists ledger_order on ledger (order_id);
+create index if not exists ratings_rider on ratings (rider_id);
+create index if not exists rr_rest_food on restaurant_ratings (restaurant_id) include (food, packaging);
+create index if not exists option_groups_item on option_groups (item_id);
+create index if not exists options_group on options (group_id);
+create index if not exists cart_items_user on cart_items (user_id);
+create index if not exists addresses_user on addresses (user_id);
+create index if not exists payment_methods_user on payment_methods (user_id);
+create index if not exists bank_accounts_user on bank_accounts (user_id);
+create index if not exists points_user on points_ledger (user_id);
+create index if not exists sessions_user on sessions (user_id);
+create index if not exists sessions_admin on sessions (admin_id);
+create index if not exists tickets_user on tickets (user_id);
+create index if not exists messages_ticket on messages (ticket_id) where ticket_id is not null;
+create index if not exists messages_part on messages (part_id) where part_id is not null;
+create index if not exists notif_admin on notifications (id desc) where user_id is null;

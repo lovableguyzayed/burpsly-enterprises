@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { config } from '../src/config.ts';
 import { many, one, pool, transaction } from '../src/db/pool.ts';
+import { createIndexes } from '../src/db/indexes.ts';
 import { createSchema } from '../src/db/reset.ts';
 import { clearTries, hashPassword } from '../src/lib.ts';
 import { settle, tick } from '../src/services/orders.ts';
@@ -693,4 +694,12 @@ test('the activity log names an order by its number, and a double reorder adds n
   await Promise.all([1, 2].map(() => ok(cust('POST', `/orders/${id}/reorder`, {}))));
   const lines = await many('select qty from cart_items where user_id = $1', [custId]);
   assert.equal(lines.length, 2, 'one line for each item');
+});
+
+test('an older database gets the missing indexes when the server starts', async () => {
+  const names = async () => (await many(`select indexname from pg_indexes where schemaname = 'public' order by 1`)).map((r) => r.indexname);
+  const all = await names();
+  await pool.query('drop index order_items_part, orders_open');
+  await createIndexes();
+  assert.deepEqual(await names(), all);
 });

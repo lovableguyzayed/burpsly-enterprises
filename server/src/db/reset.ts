@@ -1,9 +1,13 @@
 // Deletes ALL data in the configured database and creates empty tables.
 import { readFileSync } from 'node:fs';
+import { createIndexes } from './indexes.ts';
 import { pool } from './pool.ts';
 import { config } from '../config.ts';
 
-export const createTables = () => pool.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+export async function createTables() {
+  await pool.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  await createIndexes();
+}
 export async function createSchema() {
   await pool.query('drop schema public cascade; create schema public;');
   await createTables();
