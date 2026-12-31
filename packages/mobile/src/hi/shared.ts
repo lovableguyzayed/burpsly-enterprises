@@ -158,6 +158,7 @@ This number is not registered. Please contact support. | यह नंबर र
 This account is blocked. Please contact support. | यह अकाउंट ब्लॉक है। कृपया सपोर्ट से बात करें।
 Please wait before asking for a new OTP | नया OTP माँगने से पहले थोड़ा रुकें
 Too many OTP requests. Please try again after one hour. | बहुत बार OTP माँगा। एक घंटे बाद कोशिश करें।
+Too many wrong codes today. Please try again tomorrow or contact support. | आज बहुत बार गलत OTP डाला गया। कल फिर कोशिश करें या सपोर्ट से बात करें।
 This OTP has expired. Please ask for a new one. | यह OTP पुराना हो गया। नया माँगें।
 Too many wrong attempts. Please ask for a new OTP. | बहुत बार गलत डाला। नया OTP माँगें।
 Wrong OTP. Please check and try again. | गलत OTP। जाँचकर फिर डालें।
@@ -165,6 +166,7 @@ This OTP was already used | यह OTP इस्तेमाल हो चुक
 Google sign-in could not start | Google लॉगिन शुरू नहीं हो सका
 Google sign-in expired. Please try again. | Google लॉगिन का समय खत्म हुआ। फिर कोशिश करें।
 Google sign-in was cancelled | Google लॉगिन रद्द हुआ
+Google could not be reached. Please try again. | Google से संपर्क नहीं हो सका। फिर कोशिश करें।
 This Google account is not registered. Please contact support. | यह Google अकाउंट रजिस्टर नहीं है। कृपया सपोर्ट से बात करें।
 This email is already used by another account | यह ईमेल दूसरे अकाउंट में है
 This invite code is not valid | यह इनवाइट कोड सही नहीं है
@@ -172,6 +174,8 @@ An invite code works only before your first order | इनवाइट कोड
 Please choose a JPG or PNG photo | कृपया JPG या PNG फ़ोटो चुनें
 The photo must be smaller than 5 MB | फ़ोटो 5 MB से छोटी होनी चाहिए
 The photo could not be uploaded | फ़ोटो अपलोड नहीं हो सकी
+Too many photos. Please try again after one hour. | बहुत ज़्यादा फ़ोटो भेजी गईं। एक घंटे बाद कोशिश करें।
+Your browser blocked the new page. Please allow pop-ups and try again. | आपके ब्राउज़र ने नया पेज रोक दिया। पॉप-अप की अनुमति देकर फिर कोशिश करें।
 Order not found | ऑर्डर नहीं मिला
 This request is closed. Please create a new one. | यह अनुरोध बंद है। नया बनाएँ।
 This order is closed | यह ऑर्डर बंद हो चुका है

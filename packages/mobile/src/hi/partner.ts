@@ -120,6 +120,10 @@ Today’s expected | आज का अनुमान
 Top Selling Item | सबसे ज़्यादा बिका
 {n} orders | {n} ऑर्डर
 Views | व्यू
+views | व्यू
+orders | ऑर्डर
+opens | खुलने का समय
+closes | बंद होने का समय
 this week | इस हफ़्ते
 Boost your earnings! | कमाई बढ़ाएँ!
 Create offers & discounts to attract more customers. | ऑफ़र बनाएँ और ज़्यादा ग्राहक पाएँ।

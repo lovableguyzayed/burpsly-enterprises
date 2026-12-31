@@ -9,8 +9,19 @@ import { toast } from './hooks';
 import { t } from './i18n';
 
 const web = Platform.OS === 'web';
+/** Browsers only allow a new page right after a tap. So in a browser it opens empty at once, and gets its address when the server has answered. */
+export async function openLater(address: () => Promise<string>) {
+  if (!web) return openUrl(await address());
+  const page = window.open('', '_blank');
+  if (!page) throw new Error('Your browser blocked the new page. Please allow pop-ups and try again.');
+  try { page.opener = null; page.location.href = await address(); } catch (e) { page.close(); throw e; }
+}
 export async function openUrl(url: string) {
-  try { if (web) window.open(url, '_blank', 'noopener'); else await Linking.openURL(url); } catch { toast('This could not be opened on your phone', 'error'); }
+  try {
+    if (!web) await Linking.openURL(url);
+    else if (/^https?:/.test(url)) await openLater(async () => url);
+    else window.location.href = url; // a phone number or mail address: another program opens, this page stays
+  } catch (e: any) { toast(web ? e.message : 'This could not be opened on your phone', 'error'); }
 }
 export const call = (phone?: string | null) => (phone ? openUrl(`tel:+91${phone}`) : toast('The phone number is not available', 'error'));
 /** Opens Google Maps with directions. */
@@ -47,7 +58,7 @@ export async function choosePhoto(aspect: [number, number] = [1, 1], camera = fa
   const opt: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect, quality: 0.7 };
   const r = await (camera && !web ? ImagePicker.launchCameraAsync(opt) : ImagePicker.launchImageLibraryAsync(opt));
   if (r.canceled) return null;
-  return upload(r.assets[0].uri, r.assets[0].mimeType, path);
+  return upload(r.assets[0], path);
 }
 /** exact: uses GPS for a moving rider, and falls back to the quicker way when GPS finds nothing in 8 seconds. */
 export async function whereAmI(ask = true, exact = false): Promise<{ lat: number; lng: number }> {

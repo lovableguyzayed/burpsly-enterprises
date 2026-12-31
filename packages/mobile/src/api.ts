@@ -94,11 +94,20 @@ export async function start() {
   session.set({ ready: true, server: BAKED || server || '', token: user ? token : null, user: user && token ? JSON.parse(user) : null });
 }
 
+/** A browser gives the original file. Made smaller it uploads quickly and stays under the limit, and it no longer says where it was taken. */
+async function smaller(file: Blob): Promise<Blob> {
+  try {
+    const photo = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(photo.width, photo.height)), c = document.createElement('canvas');
+    c.width = Math.round(photo.width * scale); c.height = Math.round(photo.height * scale);
+    c.getContext('2d')!.drawImage(photo, 0, 0, c.width, c.height);
+    return (await new Promise<Blob | null>((done) => c.toBlob(done, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.8))) ?? file;
+  } catch { return file; } // not a photo: the server says so
+}
 /** Sends a chosen photo and returns its address on the server. */
-export async function upload(uri: string, mime = 'image/jpeg', path = '/uploads') {
-  const form = new FormData();
-  const type = mime.includes('png') ? 'image/png' : 'image/jpeg';
-  if (web) form.append('file', await (await fetch(uri)).blob(), 'photo');
-  else form.append('file', { uri, name: type === 'image/png' ? 'photo.png' : 'photo.jpg', type } as any);
+export async function upload(photo: { uri: string; mimeType?: string; file?: Blob }, path = '/uploads') {
+  const form = new FormData(), png = photo.mimeType?.includes('png');
+  // In a browser the file itself is sent. Reading it back from its blob: address is not allowed by the server's own security rules.
+  if (photo.file) form.append('file', await smaller(photo.file), 'photo');
+  else form.append('file', { uri: photo.uri, name: png ? 'photo.png' : 'photo.jpg', type: png ? 'image/png' : 'image/jpeg' } as any);
   return (await api('POST', path, form)).url as string;
 }
