@@ -62,8 +62,8 @@ export async function saveSession(token: string, user: User) {
   cache.clear();
   await secure.set(key('token'), token);
   await AsyncStorage.setItem(key('user'), JSON.stringify(user));
-  if (user.language !== language.get()) patch('/me/preferences', { language: language.get() }).catch(() => {});
   session.set((s) => ({ ...s, token, user: { ...user, language: language.get() } }));
+  if (user.language !== language.get()) patch('/me/preferences', { language: language.get() }).catch(() => {}); // after the line above: it needs the new token
 }
 export async function updateUser(user: User) {
   session.set((s) => ({ ...s, user }));
