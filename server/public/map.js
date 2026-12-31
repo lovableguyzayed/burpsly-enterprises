@@ -31,7 +31,7 @@ function icon(m) {
 let markers = {}, line = null, state = {}, moved = false;
 map.on('dragstart zoomstart', (e) => { if (e.type === 'dragstart') moved = true; });
 function fit() {
-  const pts = (state.markers || []).map((m) => [m.lat, m.lng]), names = (state.markers || []).some((m) => m.label), side = names ? 64 : 34;
+  const pts = (state.markers || []).map((m) => [m.lat, m.lng]), names = (state.markers || []).some((m) => m.label), side = names ? 72 : 34;
   if (state.pick) return;
   if (pts.length === 1) map.setView(pts[0], 15);
   // Room for the names under the pins, and for the card at the bottom of the tracking page.
