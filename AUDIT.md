@@ -9,11 +9,16 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 
 ## Abhi ki sthiti (yahan se aage shuru karein)
 
-- Round 1 (issues 1 se 23) aur Round 2 (issues 24 se 84): backend, logic aur functionality ke saare issues theek, sirf 49 user ke faisle par ruka hai. **Critical: ek bhi baaki nahi. High: sirf 80 baaki** (rider ka "Accept Order" button chhote phone par chhupta hai). Uske liye screen ka layout badalna hai, isliye sample 13 ki manzoori chahiye.
-- Baaki design ke: 20, 21, 22, 47, 48, 50, 79, 80, 83. Samples `docs/ui-samples/index.html` me hain (1 se 13). **User ke "IMPLEMENT KARO" ka intezaar hai. Tab tak UI mat badlo.** "IMPLEMENT KARO" ka matlab: 1 se 10, 12 aur 13, har ek me "Meri salah" wala design. 11 (restaurant ka code 6 ank ka) login ka tarika badalta hai, isliye sirf "11 haan" likhne par. 49 par user ka faisla chahiye.
-- Samples 8, 9, 11, 12, 13 ka code taiyar hai: `docs/ui-samples/proposal.patch` (manzoori ke baad `git apply docs/ui-samples/proposal.patch`). 11 ka hissa (`apps/restaurant/src/auth.tsx`) sirf "11 haan" par rakhna, aur server purani app ko 4 ank ka code hi bheje. Samples 1 se 7 aur 10 ka app code abhi likhna hai.
-- Automatic tests: 66 me se 66 pass (32 purane, 34 naye). Type check saaf. Charon web apps bane.
-- Ye fixes abhi sirf is branch par hain. Trial server aur phone ke apps me tab aayenge jab user branch ko trial par daalega.
+- **Faisla:** trial ke liye taiyar. Asli grahakon ke liye tab, jab SMS ki key lag jaye aur asli Android phone par ek baar jaanch ho jaye. Online payment ke liye Razorpay ki key bhi chahiye; tab tak cash order chalte hain.
+- User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha. Samples 1 se 10, 12 aur 13 app me ban gaye, har ek me "Meri salah" wala design (neeche "Round 3"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
+- Issues 1 se 103: **Critical ek bhi baaki nahi. High ek bhi baaki nahi.** Sirf 49 (Medium) aur 103 (Low) khule hain, dono par user ka jawab chahiye.
+- User ke jawab ke bina ye mat banao:
+  - **Sample 11** (restaurant ka login code 6 ank ka): "11 haan". Login ka tarika badalta hai. App ka hissa taiyar hai, server ka hissa likhna baaki hai: purani app ko 4 ank ka code hi mile, warna login ruk jayega.
+  - **Sample 14** (issue 103, internet band hone wali patti title dhakti hai): "14 haan". Screen thodi neeche khisakti hai, isliye pehle sample.
+  - **Issue 49** (Google login sirf pakke email par).
+- Samples 11 aur 14 ka code `docs/ui-samples/proposal.patch` me hai. Ek hi lagana ho to: 14 ke liye `git apply --include=packages/mobile/src/shell.tsx docs/ui-samples/proposal.patch`, 11 ke liye `--include=apps/restaurant/src/auth.tsx`.
+- Automatic tests: 80 me se 80 pass (32 purane, 48 naye). Type check saaf. Charon web apps bane.
+- Ye sab abhi sirf is branch par hai. Trial server aur phone ke apps me tab aayega jab user branch ko trial par daalega.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -23,7 +28,8 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Restaurant dhundhna, category, menu, cart, 2 restaurants ka ek order, coupon | Kaam karta hai | Browser + test |
 | Cash order shuru se ant tak | Kaam karta hai | Charon apps ek saath khol kar: order ₹440, dono restaurants ne accept kiya, rider ne dono jagah code dikhaya, galat delivery code ruka, delivery, rating. Hisaab database se mila |
 | 4 restaurants ka ek order | Kaam karta hai | Browser: ₹1,485; ek ne mana kiya to ₹840; teen jagah pickup code, delivery, commission 10%, rider ki kamai database se mili |
-| Rider ko order: apne aap aur admin ke haath se | Kaam karta hai | Browser + test. Chhote phone par button chhupta hai (issue 80, sample 13) |
+| Restaurant: naye, bante hue, taiyar aur poore order | Kaam karta hai | Browser + test: list se hi Accept, Preparing, Ready; reject; galat pickup code; do baar dabana; purane order |
+| Rider ko order: apne aap aur admin ke haath se | Kaam karta hai | Browser + test. "Accept Order" 360 × 640 par 4 restaurants tak hamesha dikhta hai |
 | Rating aur GreenPoints | Kaam karta hai | Browser: rating bachi, points jude |
 | Ek owner ke kai restaurants | Kaam karta hai | Browser + test: har page par sirf chune hue restaurant ka data |
 | Khulne-band hone ka samay, raat 12 ke baad bhi | Kaam karta hai | 12 tarah ke samay, hafte ke har 15 minute par jaancha |
@@ -31,7 +37,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Ek restaurant mana kare, order cancel ho | Kaam karta hai | 12 alag halat me teeno apps ki screens dekhi, sab bina refresh badli |
 | Live tracking aur "Share live location" wala page | Kaam karta hai | Browser; internet tod kar aur jod kar bhi |
 | Naya restaurant aur naya rider: shuru se approval tak | Kaam karta hai | Browser |
-| Photo upload (logo, item, documents, profile) | Kaam karta hai | Browser, server ke asli suraksha niyam ke saath |
+| Photo upload: camera ya gallery (logo, item, documents, profile) | Kaam karta hai | Browser, server ke asli suraksha niyam ke saath. Asli phone ka camera aur ijazat: Test nahi ho paya |
 | Kamai, withdrawal, settlement, rider wallet | Kaam karta hai | Browser + test |
 | Admin panel (14 pages), 4 roles, reports, CSV | Kaam karta hai | Browser; 411 orders, ₹1,00,715 database se barabar |
 | Invoice PDF | Kaam karta hai | PDF khuli |
@@ -44,7 +50,8 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Map ki tasveer | Test nahi ho paya | Is computer se map server band hai. Nishaan aur naam sahi jagah dikhe |
 | Android phone, Safari, Firefox | Test nahi ho paya | Yahan sirf Chromium browser hai |
 | App band ho tab notification | Missing | Firebase account chahiye |
-| Account delete | Missing | Naya screen hai, sample taiyar |
+| Account delete (customer, restaurant, rider) | Kaam karta hai | Browser + 6 test: chalu order, haath ka cash, baaki paisa, galat code, aur Google Play ke liye web link |
+| Phone me pade purane apps, naye server ke saath | Kaam karta hai | Purane version (`492c159`) ke teeno apps se poora order chala, saare page khule |
 
 Nakli (sirf dikhne wala) feature: ek bhi nahi mila.
 
@@ -63,14 +70,18 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 
 ### Aage kya chahiye (user se)
 
-1. Keys: SMS (MSG91 ya Twilio), Razorpay, Google login. Inke bina asli OTP aur online payment nahi chalenge.
+1. Keys: SMS (MSG91 ya Twilio), Razorpay, Google login. Server ki settings me daalni hain, chat me nahi. Inke bina asli OTP aur online payment nahi chalenge.
 2. Firebase account: app band hone par order ki khabar ke liye. Iske baad naya APK banega.
-3. Asli Android phone par ek baar jaanch: map, vibration, camera, location.
-4. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
-5. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
-6. Terms aur Privacy ki likhai vakeel se dikhwana.
-7. Faisla (issue 49): Google login se purana account sirf tab khule jab us account ka email pakka kiya hua ho. Login ka tarika badalta hai, isliye pooche bina nahi kiya.
-8. Fixes ko trial par daalna: branch `claude/gracious-keller-33dj4h` me milana, phir Render par "Manual Deploy".
+3. Asli Android phone par ek baar jaanch: map, vibration, location, camera aur uski ijazat, photo kaatna. Camera khula ho aur Android app band kar de to photo dobara leni pad sakti hai; tab gallery se chunein.
+4. Faisla: "11 haan" aur "14 haan" (upar likha hai).
+5. Faisla (issue 49): Google login se purana account sirf tab khule jab us account ka email pakka kiya hua ho. Meri salah: haan. Login ka tarika badalta hai, isliye pooche bina nahi kiya.
+6. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
+7. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
+8. Faisla: account delete karke usi number se naya account banane par pehle order ka offer, coupon aur invite ke points dobara mil sakte hain. Rokna ho to delete ke baad bhi number ki ek pehchaan rakhni padegi. Abhi nahi rakhte.
+9. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya.
+10. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
+11. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
+12. Fixes ko trial par daalna: branch `claude/gracious-keller-33dj4h` me milana, phir Render par "Manual Deploy".
 
 ### Zaroori nahi, sirf sujhav
 
@@ -82,8 +93,9 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 - Cash on Delivery ki koi upri had nahi hai: ₹20 lakh ka cash order bhi ban sakta hai. Had lagana accha rahega.
 - Cash ka bill poore rupaye me gol karna (abhi ₹299.50 bhi ho sakta hai).
 - Customer ke Home par "aapka order raaste me hai" ka chhota card.
-- Admin ke Orders page par "Delayed" ka filter hamesha dikhe. Abhi sirf dashboard se kholne par dikhta hai.
-- Rider naya document bheje to purani file server par padi rehti hai. Delete karna hai ya nahi, ye user batayein.
+- Admin ke Orders page par "Without a rider" aur "Late" ka filter hamesha dikhe. Abhi sirf dashboard se kholne par dikhta hai.
+- Search aur restaurant ki list ke card bhi Home jaise ho jayein. Sample 4 sirf Home ka tha, isliye wahan purana card hi hai.
+- Jiska phone number kho gaya ho, uske kehne par admin account delete kar sake. Abhi sirf user khud, apne number ke code se.
 - 4 restaurants bahut paas-paas hon to map par unke naam ek doosre par chadhte hain.
 
 ## Faisla (audit ke waqt)
@@ -154,9 +166,9 @@ Nakli (sirf dikhne wala) button ya feature nahi mila. Admin me sample data hone 
 | 18 | Low | UI | Restaurant More | Notifications row "preferences" kehti hai, khulti list hai | Uljhan | **Theek.** Code badla, screen par alag se nahi dekha |
 | 19 | Low | UI | Sab apps | Live message error message ko dhak deta hai | Error chhoot sakta hai | **Theek.** Browser: ek baar order aane par error dikhta raha |
 | 23 | Low | Logic | Rider: Orders | Cancel hue order par bhi kamai (₹35) dikhti thi, wallet me nahi aati thi | Rider ko galat ummeed | **Theek.** Test |
-| 20 | Medium | Design | Apps ke kai screens | Bahut likhai 10–11 px ki; Kamai ke upar ke dabbe tang | Padhne me mushkil | Sample taiyar, manzoori baaki |
-| 21 | Medium | Design | Admin dashboard 1366 px | Chhota graph "vs yesterday" par chadh jata hai; city ke naam "N.", "Be…" | Padha nahi jata | Sample taiyar, manzoori baaki |
-| 22 | Low | Design | Customer home 320 px | Offer ka text khane ki photo par chadhta hai | Chhote phone par kharab | Sample taiyar, manzoori baaki |
+| 20 | Medium | Design | Apps ke kai screens | Bahut likhai 10–11 px ki; Kamai ke upar ke dabbe tang | Padhne me mushkil | **Theek** (samples 1, 2, 3, 8). Naapa: 12 px se chhoti likhai nahi, 345 px se chhote phone par 11 px |
+| 21 | Medium | Design | Admin dashboard 1366 px | Chhota graph "vs yesterday" par chadh jata hai; city ke naam "N.", "Be…" | Padha nahi jata | **Theek** (sample 5). Browser: 1366, 1144, 1024, 820 aur 390 px |
+| 22 | Low | Design | Customer home 320 px | Offer ka text khane ki photo par chadhta hai | Chhote phone par kharab | **Theek** (sample 4). Browser: 320, 360, 390 px, Hindi bhi |
 
 ---
 
@@ -215,10 +227,10 @@ Round 1 me jo nahi dekha tha wahi is baar dekha, phir code ko dobara shuru se pa
 | 44 | Low | Backend | `routes/admin.ts` | Activity log me order ka andar wala number (411) likha hai, asli (12755) nahi | Order dhundhna mushkil | **Theek.** Test |
 | 45 | Low | Backend | `routes/customer.ts` reorder | Ek saath do requests par cart me do lines | Sirf API se, button pehle se surakshit | **Theek.** Test |
 | 46 | Low | UI | Kai screens | "₹0 for one" (restaurant ne daam nahi bhara), Hindi me "Order #1184" aur "25 Dec", document ka jawab bina refresh nahi dikhta | Chhoti galtiyan | **Theek.** Browser |
-| 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | Sample 8 taiyar, manzoori baaki. Naye rang alag copy me lagakar naapa: sab 4.5 se upar, 360 px par kuch nahi kata |
-| 48 | Medium | Design | Admin ki tables, tablet (Orders, Customers, Restaurants, Riders, Support) | Table screen se chaudi: 1024 px par 62 px, 900 px par 186 px, 820 px par 26 px, 768 px par 78 px. "Status" aur "Amount" bahar chale jate hain | Rakam aur status dekhne ko khiskana padta hai | Sample 9 taiyar, manzoori baaki. Alag copy me 600 se 1366 px tak 8 chaudaiyon par sab tables poori aayi |
+| 47 | Medium | Design | Sab apps | Halka grey `#8A929D` (3.1:1) aur narangi chip (2.4:1) padhne me kam saaf. Zaroorat 4.5:1 | Kamzor nazar ya dhoop me padha nahi jata | **Theek** (sample 8). Sab rang 4.5 se upar; teeno app ke saare page 320, 360 aur 390 px par naape, kuch nahi kata |
+| 48 | Medium | Design | Admin ki tables, tablet (Orders, Customers, Restaurants, Riders, Support) | Table screen se chaudi: 1024 px par 62 px, 900 px par 186 px, 820 px par 26 px, 768 px par 78 px. "Status" aur "Amount" bahar chale jate hain | Rakam aur status dekhne ko khiskana padta hai | **Theek** (sample 9). Browser: 600 se 1366 px tak sab tables poori |
 | 49 | Medium | Backend (security) | `routes/auth.ts` Google | Google login usi account me le jata hai jisme kisi ne wahi email sirf likh diya ho | Abhi asar nahi, Google login band hai. Login ka tarika badalna hai, isliye faisla chahiye | User ka faisla |
-| 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | Sample 10 taiyar, manzoori baaki |
+| 50 | Low | Design | Rider: Documents | Likha hai "Take a clear photo", par sirf gallery khulti hai, camera nahi | Pehle photo khinch kar aana padta hai | **Theek** (sample 10). Browser: camera ya gallery, reject, internet band, camera mana. Asli phone par Test nahi ho paya |
 | 51 | Low | Backend (security) | `routes/admin.ts` | Admin apna password badle to uske doosre login chalte rehte hain | Password chori hone par badalna kaafi nahi | **Theek.** Test |
 | 52 | Medium | Functionality | "Share live location" ka page (`server/public/map.js`) | Internet ek baar toota to "Trying again…" likha aata tha, par dobara koshish hoti hi nahi thi. Page sirf English me tha | Dost ya parivaar ko purani khabar dikhti rehti | **Theek.** Browser: connection aur server lautne par page khud chala; Hindi bhi |
 | 53 | Low | UI | Map (tracking page aur apps) | Restaurant ka naam kinare par kat jata tha, nishaan card ke neeche chhip jata tha | Jagah samajh nahi aati | **Theek.** 16 alag naap par sab dikha |
@@ -247,11 +259,69 @@ Round 1 me jo nahi dekha tha wahi is baar dekha, phir code ko dobara shuru se pa
 | 76 | Low | Backend | Admin lists | `?status=constructor` jaise shabd par server error 500 | "Something went wrong" | **Theek.** Test |
 | 77 | High | Functionality | `apps/restaurant/src/parts.tsx`, `services/messages.ts` | Ek owner ke do restaurant hon to doosre restaurant ke order ki khabar dabane par "Order not found". Khabar me restaurant ka naam bhi nahi | Accept karne ka samay nikal jata hai, order chhoot jata hai | **Theek.** Test + browser: sahi order khulta hai, khabar me naam, chuna hua restaurant app band karne par bhi yaad |
 | 78 | Low | Functionality | Admin: order details | Delivery ke baad rider ka phone "–" | Shikayat aane par rider ko call nahi kar sakte | **Theek.** Test. Customer aur restaurant ko number ab bhi nahi dikhta |
-| 79 | Medium | Design | Customer: Home, Search, Offers, restaurant list | Bhara hua cart sirf restaurant ke page se khulta hai | Do restaurants se order banate waqt cart gum lagta hai | Sample 12 taiyar, manzoori baaki. Alag copy me 320, 360, 390 px, Hindi aur bina internet chala kar dekha |
-| 80 | High | Design | Rider: New Order | 360 × 640 phone par 2 restaurants ke order me "Accept Order" screen ke neeche chhupta hai (320 × 568 par bhi; bade phone par 3 ya 4 restaurants me). Pate bhi alag se likhe hain, kaun sa kiska hai pata nahi chalta | 15 second me order chhoot sakta hai | Sample 13 taiyar, manzoori baaki. Alag copy me 4 phone size aur 1 se 4 restaurants: button har baar dikha |
-
-Jaanch me theek nikle: galat payment signature ruka; 3 baar ek saath "Pay" par ek hi payment; ek item 6 baar ek saath jodne par ek hi line; SMS service band ho to saaf message; CSV me formula ka khatra nahi; hold par rakha restaurant apna khula order poora kar sakta hai; ek hi phone number customer aur owner dono ho to roles alag rehte hain.
+| 79 | Medium | Design | Customer: Home, Search, Offers, restaurant list | Bhara hua cart sirf restaurant ke page se khulta hai | Do restaurants se order banate waqt cart gum lagta hai | **Theek** (sample 12). Browser: Home, Search, Offers aur restaurant ki list; 320, 360, 390 px, Hindi |
+| 80 | High | Design | Rider: New Order | 360 × 640 phone par 2 restaurants ke order me "Accept Order" screen ke neeche chhupta hai (320 × 568 par bhi; bade phone par 3 ya 4 restaurants me). Pate bhi alag se likhe hain, kaun sa kiska hai pata nahi chalta | 15 second me order chhoot sakta hai | **Theek** (sample 13). Browser: 4 phone size, 1 se 4 restaurants, button har baar dikha |
 | 81 | Medium | Backend | `routes/partner.ts` (Home, Earnings, Analysis), `services/orders.ts` | Kamai ka jod ₹2.14 crore se aage nahi gin sakta tha. ₹2.14 crore se bade order par error 500 | Roz ₹59,000 kamane wale restaurant ka "Yearly" page "Something went wrong" dikhata | **Theek.** 2 test (purane code par fail). ₹3.2 crore ke saal ke saath browser me dekha. ₹1 crore se bade order par saaf jawab |
 | 82 | Medium | UI | Restaurant: Home, Earnings, Analysis. Rider: Home. Admin: graph | "Today’s Earnings ₹25,430.50" 360 px par "₹25,43…" dikhta tha. Lambi rakam do line me toot-ti thi. Mahine ke ₹15 lakh se upar graph par "₹3037.0365K". Admin graph me phone par "12 AM" aur "04 AM" chipke the | Kamai galat padhi ja sakti thi | **Theek.** Lambi rakam chhote akshar me poori, graph me gol ank (K, L, Cr). 320 aur 360 px par ₹25,000 roz, ₹32 lakh aur ₹3.2 crore saal ke saath dekha. Aam rakam pehle jaisi |
-| 83 | Low | Design | Restaurant: Manage Categories | 320 px phone par "Recommended" jaisa lamba naam beech se toot kar do line me jata hai | Padhne me ajeeb | Sample 8 ke code me theek hai, manzoori baaki. 320 aur 360 px par teeno app ke 78 page English me aur 76 Hindi me naape: aam data ke saath asli app me yahi ek mila |
+| 83 | Low | Design | Restaurant: Manage Categories | 320 px phone par "Recommended" jaisa lamba naam beech se toot kar do line me jata hai | Padhne me ajeeb | **Theek** (sample 8). 320 aur 360 px par teeno app ke page English aur Hindi me naape: koi shabd nahi toota |
 | 84 | Medium | Backend | `services/orders.ts` `settle`, `routes/partner.ts`, `admin.ts`, `rider.ts` | Kisi ek restaurant ka bina nikala balance ₹2.14 crore se upar jaye to error 500: uska Earnings page, admin ki poori restaurant list aur **sabhi restaurants ka** daily settlement | Ek restaurant ki wajah se kisi ko settlement nahi milta. Bahut kam hoga (jaise bank account na jodne wala bada restaurant) | **Theek.** Test (purane code par fail). Ek payout zyada se zyada ₹2 crore ka, baaki agle settlement me. ₹3 crore ke balance ke saath browser me dekha |
+
+Jaanch me theek nikle: galat payment signature ruka; 3 baar ek saath "Pay" par ek hi payment; ek item 6 baar ek saath jodne par ek hi line; SMS service band ho to saaf message; CSV me formula ka khatra nahi; hold par rakha restaurant apna khula order poora kar sakta hai; ek hi phone number customer aur owner dono ho to roles alag rehte hain.
+
+---
+
+# Round 3: manzoori ke baad (31 Dec 2026)
+
+User ne "IMPLEMENT KARO" likha. Samples 1 se 10, 12 aur 13 app me banaye, har screen ko uske sample ke saath rakh kar milaya, phir naya code dobara padha aur poori app dobara chalayi.
+
+## Kya bana
+
+| Sample | Kya bana | Kaise jaancha |
+|---|---|---|
+| 1, 3 | Restaurant: order ki list (Design A) aur order ka page | Browser, 320 se 390 px, Hindi bhi: naye se delivery tak, reject, cancel, galat code, do baar dabana, purane order |
+| 2 | Restaurant: Earnings (Design B) | Browser, 320 se 390 px: aam data, bahut badi rakam, ₹0, kam balance, bank account nahi, withdrawal; 2 test |
+| 4 | Customer: Home (Design A) | Browser, 320 se 760 px, Hindi bhi: login ke saath aur bina login, lambe naam, koi restaurant nahi |
+| 5 | Admin: Dashboard (Design B) | Browser, 390 se 1366 px: khaali, aam aur bahut bade number; chaaron role; dabbe ki ginti aur khuli list barabar; test |
+| 6 | Loading, khaali aur error screens | Browser: teeno haalat, restaurant Orders aur customer Home |
+| 7 | Account delete: customer, restaurant, rider, web link | Browser: chalu order, haath ka cash, baaki paisa, galat code; 6 test |
+| 8 | Gehre rang, badi likhai | Teeno app ke saare page naape: 320, 360, 390 px, English aur Hindi |
+| 9 | Admin ki tables tablet par | Browser: 600 se 1366 px |
+| 10 | Camera ya gallery, har document ki haalat | Browser: 320, 360, 390 px, Hindi bhi; internet band, camera mana, server ka inkaar |
+| 12 | Cart ki patti Home, Search, Offers aur restaurant list par | Browser: 320, 360, 390 px, Hindi |
+| 13 | Rider: naya order, dono button neeche tike | Browser: 4 phone size, 1 se 4 restaurants |
+
+Aakhir me: naye apps se poora order (galat code, double tap, rating, admin tak) pass; purane apps (`492c159`) naye server ke saath poora order pass; 80 me se 80 test pass.
+
+## Sample se chhote farak
+
+- **1, 3 Orders:** Accept ke baad order par "Accepted" aur button "Mark as Preparing" aata hai, phir "Mark as Ready". Ye kadam app me pehle se tha, sample me nahi dikhaya tha. "New order received!" aur "Order Summary" ke dabbe hat gaye; "View report" ab Done tab me "Report of the last 7 days" link hai. Call ka button sirf order ke page par hai. Rider se chat doosra gol button hai. Pata, map, gaadi aur status "Address and order status" dabane par khulte hain. Order ke page par neeche ki tab patti nahi hai, uski jagah tike hue button hain.
+- **2 Earnings:** "Today", "This week", "Settlement information" aur "Need help" ke dabbe hat gaye, jaisa sample me tha. "it reaches your bank" ki jagah "it goes to your bank", kyunki bank me pahunchne ka samay bank par hai.
+- **4 Home:** Kai offer hon to side me khiskaye ja sakte hain. Bina login wale ko "Sign in" dikhta hai. "Offers for you" wali doosri list hat gayi, sab offers "Offers" tab me hain. Search aur restaurant list ke card purane hi hain.
+- **5 Dashboard:** Tareekh ke saath city, ghanti, poori screen aur account ke button upar rahe. Revenue ka graph, 7 ya 30 din ka chunav aur gol graph hat gaye, ye sab "Reports & Analytics" me hain. "Recent Activities" ab naam ke menu me hai. Ginti 0 ho to dabba safed aur "All good". Har role ko sirf wahi dabbe dikhte hain jo wo khol sakta hai.
+- **7 Account delete:** Kam se kam withdrawal se chhoti rakam bhi account band karte waqt bank me jati hai. Support ke message, chat aur review ki likhai hat jati hai, star rehte hain. Bill bina naam ke rehte hain. Trial server ke sample account delete nahi hote.
+- **9 Tablet:** Chhote tablet par kai restaurant ke naam do line me aate hain.
+- **10 Documents:** Computer par file ki window seedhe khulti hai (wahan camera ka chunav nahi).
+
+## Issues (round 3)
+
+| # | Priority | Type | File / screen | Kya dikkat aur vajah | User par asar | Status |
+|---|---|---|---|---|---|---|
+| 85 | Medium | Logic | Restaurant: order ka page | Khana bante waqt "Reject Order" dikhta tha, par server hamesha mana karta tha | Khana khatam ho jaye to restaurant order chhod nahi sakta tha | **Theek.** Test + browser: rider ke pahunchne tak reject ho sakta hai |
+| 86 | Low | UI | Restaurant: poore ho chuke order | Purane din ke order par sirf samay tha, tareekh nahi | Kis din ka order hai, pata nahi | **Theek.** Browser |
+| 87 | Medium | Backend (security) | `routes/partner.ts` | Jis restaurant ne apna hissa mana kar diya, use bhi customer ka phone aur rider ki jaankari milti rehti thi | Niji jaankari bina zaroorat bahar | **Theek.** Test |
+| 88 | Medium | Logic | Restaurant: Orders | Khule order me sabse naya upar aata tha, aur ek baar me sirf 30 | Bheed me sabse zaroori order neeche dab jata | **Theek.** Test: sabse kam samay wala upar, saare khule order ek saath |
+| 89 | Low | Logic | Restaurant: Transactions | List samay ke hisaab se nahi lagi thi | Hisaab milana mushkil | **Theek.** Test |
+| 90 | Medium | Logic | Admin: Dashboard | Aaj ab tak ki tulna kal ke poore din se hoti thi. "Delayed" me deliver ho chuke order bhi gine jate the | Subah hamesha ghata dikhta, late order ki ginti galat | **Theek.** Test: kal ke usi samay tak ki tulna |
+| 91 | Low | UI | Customer: deliver hua order | "We hope you enjoyed your food" Hindi me bhi English rehta tha | Adhuri Hindi | **Theek.** Browser |
+| 92 | Medium | Logic | `services/orders.ts` | Theek usi pal hold par rakhe gaye restaurant ko bhi naya order mil sakta tha | Order jise koi nahi banayega | **Theek.** Test |
+| 93 | Low | Functionality | Web app: Google login | Google ka jawab der se aaye to login page par hi atka rehta tha (code padh kar mila) | Dobara login karna padta | Theek kiya. Asli Google ke bina: Test nahi ho paya |
+| 94 | High | Backend (security) | Photo upload, `services/photo.ts` | Phone apni photo me khinchne ki jagah (GPS), samay aur phone ka naam chhupa kar likhta hai. Android app se bheji photo isi tarah khule folder me rakhi jati thi | Koi bhi photo download karke ghar ki jagah nikal sakta tha | **Theek.** Test: 13 tarah ki photo, aur asli upload. Pehle se rakhi photos waisi hi hain, faisla chahiye. Asli phone par Test nahi ho paya |
+| 95 | Medium | Functionality | Rider: Documents (Android) | Kaagaz ki photo hamesha 4:3 me kat jati thi | Kinare kat jate, document reject ho sakta tha | Theek kiya (sample 10). Asli phone par Test nahi ho paya |
+| 96 | Low | Functionality | Photo wale form | Photo jaate waqt "Save" dabane par kuch nahi hota tha, message bhi nahi | Lagta hai button kharab hai | **Theek.** Browser |
+| 97 | Low | UI | Sab apps | Khuli sheet ke peeche message chhup jata tha; sawaal ka dabba sheet ke neeche khul sakta tha | Error dikhta hi nahi | **Theek.** Browser |
+| 98 | Medium | Logic | Restaurant: Home, Earnings | Aaj ab tak ki kamai kal ke poore din se, aur chalu hafta, mahina, saal pichhle poore wale se milaya jata tha | Har subah ghata dikhta tha | **Theek.** Test (purane code par fail) |
+| 99 | Low | UI | Admin: Orders ki table | Ek order me kai lambe naam wale restaurant hon to table 768 px par 53 px aur 1024 px par 37 px chaudi | "Amount" kinare par kat jata | **Theek.** Browser |
+| 100 | Low | Functionality | Restaurant: Orders | Purane order load hote waqt "Accept" aur "Reject" dabane par kuch nahi hota tha | Naya order lene me der | **Theek.** Browser |
+| 101 | Low | UI | Restaurant: Earnings | "Nothing is sent when the balance is below the smallest amount" likha tha. Asal me har rakam jati hai | Galat jaankari | **Theek.** Galat vaakya hat gaya |
+| 102 | Low | Functionality | Restaurant: Orders | Ek kadam ke baad agla button usi jagah aata hai, isliye do baar jaldi dabane par order ek kadam aage nikal sakta tha | "Accept" ke saath "Preparing" bhi | **Theek.** Browser: 0.8 second tak doosra tap nahi ginta |
+| 103 | Low | Design | Teeno app, internet band | "No internet connection" wali patti page ka title aur upar ke button aadhe dhak deti hai | Title padha nahi jata | Sample 14 taiyar, "14 haan" chahiye. Tap ab patti ke paar button tak pahunchta hai (browser) |
