@@ -14,7 +14,7 @@ import { Animated, Image, Platform, useWindowDimensions, View, type ImageSourceP
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, appId, online, serverIsFixed, session, start, updateUser } from './api';
 import { finishGoogleOnWeb } from './device';
-import { followBrowserBack } from './webBack';
+import { firstPage, followBrowserBack, goal } from './webBack';
 import { useAppUpdates } from './updates';
 import { toast, toastStore, unread, useLive, useLiveConnection } from './hooks';
 import { language, t } from './i18n';
@@ -25,8 +25,12 @@ import { Icon, Overlays, Tap, Txt } from './ui';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const Stack = createNativeStackNavigator();
 export const nav = createNavigationContainerRef<any>();
-/** Clears the history and opens one page, for example after signing in. */
-export const resetTo = (name: string, params?: object) => { if (nav.isReady()) nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name, params }] })); };
+/** Clears the history and opens one page, for example after signing in. Somebody who came for a certain page gets that one. */
+export const resetTo = (name: string, params?: object) => {
+  if (!nav.isReady()) return;
+  const page = name === 'Login' ? null : goal.take();
+  nav.dispatch(CommonActions.reset(page && session.get().token ? { index: 1, routes: [{ name: 'Tabs' }, { name: page }] } : { index: 0, routes: [{ name, params }] }));
+};
 /** Goes back to a page that is already open below, or opens it. A plain navigate() would put a second copy on top each time, and all copies keep loading. */
 export const backTo = (name: string, params?: object) => { if (nav.isReady()) nav.navigate(name, params, { pop: true }); };
 /** Shows a page of the bottom bar. */
@@ -64,12 +68,14 @@ function Root({ c }: { c: Config }) {
   useEffect(() => { if (s.token) api('GET', '/auth/me').then((u) => updateUser(u)).catch(() => {}); }, [s.token]);
   const stopBack = useRef<() => void>(undefined);
   useEffect(() => () => stopBack.current?.(), []);
+  const home = s.token && s.user?.name ? c.home : c.login;
+  const [open] = useState(() => { const page = firstPage(Boolean(s.token)); return page ? { index: 1, routes: [{ name: home }, { name: page }] } : undefined; });
   const retry = useRef<any>(null);
   useEffect(() => { clearInterval(retry.current); if (!connected) retry.current = setInterval(() => api('GET', '/config').catch(() => {}), 5000); return () => clearInterval(retry.current); }, [connected]);
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <NavigationContainer ref={nav} onReady={() => { stopBack.current?.(); stopBack.current = followBrowserBack(nav as any); }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
-        <Stack.Navigator initialRouteName={s.token && s.user?.name ? c.home : c.login} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <NavigationContainer ref={nav} initialState={open} onReady={() => { stopBack.current?.(); stopBack.current = followBrowserBack(nav as any); }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: color.bg, primary: color.primary } }} documentTitle={{ enabled: false }}>
+        <Stack.Navigator initialRouteName={home} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           {Object.entries({ ...sharedScreens, ...c.screens }).map(([name, comp]) => <Stack.Screen key={name} name={name} component={comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
@@ -86,13 +92,14 @@ export function createApp(c: Config) {
   openLink = c.onLink;
   return function App() {
     const [fonts, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, ...(Icons as any).font });
-    const [shown, setShown] = useState(false);
+    const [shown, setShown] = useState(false), [ready, setReady] = useState(false);
     const s = session.use();
     const loaded = fonts || Boolean(fontError);
-    useEffect(() => { start().then(finishGoogleOnWeb); }, []);
+    // The first page depends on who is signed in, so it waits for that. On the web somebody may just come back from Google.
+    useEffect(() => { start().then(finishGoogleOnWeb).finally(() => setReady(true)); }, []);
     useEffect(() => { if (!loaded) return; SplashScreen.hideAsync().catch(() => {}); const id = setTimeout(() => setShown(true), 1600); return () => clearTimeout(id); }, [loaded]);
     if (!loaded) return <View style={{ flex: 1, backgroundColor: c.splashBg }} />;
-    return <SafeAreaProvider>{!shown || !s.ready ? <Splash logo={c.logo} bg={c.splashBg} segments={Boolean(c.segments)} /> : !s.server && !serverIsFixed ? <><ServerAddress /><Overlays /></> : <Root c={c} />}</SafeAreaProvider>;
+    return <SafeAreaProvider>{!shown || !ready ? <Splash logo={c.logo} bg={c.splashBg} segments={Boolean(c.segments)} /> : !s.server && !serverIsFixed ? <><ServerAddress /><Overlays /></> : <Root c={c} />}</SafeAreaProvider>;
   };
 }
 

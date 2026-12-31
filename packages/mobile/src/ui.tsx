@@ -157,13 +157,13 @@ export const SearchBox = ({ value, onChange, placeholder, autoFocus, onSubmit, s
   <Field box={style} icon="magnify" value={value} onChangeText={onChange} placeholder={placeholder} autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={onSubmit} maxLength={60} right={value ? <Tap label="Clear" onPress={() => onChange('')}><Icon name="close-circle" size={18} c="text3" /></Tap> : null} />
 );
 /** OTP boxes over one hidden input, so SMS autofill and paste work. */
-export function Otp({ length, value, onChange, error, dark, small }: { length: number; value: string; onChange: (s: string) => void; error?: boolean; dark?: boolean; /** Small boxes inside a page: no automatic focus. */ small?: boolean }) {
+export function Otp({ length, value, onChange, error, dark, small, ring }: { length: number; value: string; onChange: (s: string) => void; error?: boolean; dark?: boolean; /** Small boxes inside a page: no automatic focus. */ small?: boolean; /** The next box has a light ring, as in the approved design. */ ring?: boolean }) {
   const ref = useRef<any>(null);
   const [focus, setFocus] = useState(false);
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={[x.row, { gap: small ? 6 : length > 4 ? 10 : 16, justifyContent: 'space-between' }]} accessible={false}>
+    <Pressable onPress={() => ref.current?.focus()} style={[x.row, ring ? x.g8 : { gap: small ? 6 : length > 4 ? 10 : 16, justifyContent: 'space-between' }]} accessible={false}>
       {Array.from({ length }, (_, i) => (
-        <View key={i} style={[x.center, { flex: 1, maxWidth: length > 4 ? 54 : 74, height: small ? 32 : length > 4 ? 58 : 66, borderRadius: small ? 6 : 10, borderWidth: focus && i === Math.min(value.length, length - 1) ? 1.8 : 1.2, borderColor: error ? color.error : focus && i === Math.min(value.length, length - 1) ? color.primary : dark ? color.darkLine : color.border, backgroundColor: dark ? color.darkCard : color.white }]}><Txt raw v={small ? 'sub' : 'h1'} c={dark ? 'white' : 'text'}>{value[i] ?? ''}</Txt></View>
+        <View key={i} style={[x.center, { flex: 1, maxWidth: length > 4 ? 54 : 74, height: small ? 32 : length > 4 ? 58 : 66, borderRadius: small ? 6 : 10, borderWidth: focus && i === Math.min(value.length, length - 1) ? 1.8 : 1.2, borderColor: error ? color.error : focus && i === Math.min(value.length, length - 1) ? color.primary : dark ? color.darkLine : color.border, backgroundColor: dark ? color.darkCard : color.white }, ring && { maxWidth: 52, borderRadius: 12, borderWidth: 1.5 }, ring && focus && !error && i === Math.min(value.length, length - 1) && { boxShadow: `0 0 0 3px ${color.fresh}` }]}><Txt raw v={small ? 'sub' : ring ? 't25' : 'h1'} c={dark ? 'white' : 'text'}>{value[i] ?? ''}</Txt></View>
       ))}
       <TextInput ref={ref} value={value} onChangeText={(s) => onChange(s.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={length} autoFocus={!small} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Enter OTP')} caretHidden
         style={[StyleSheet.absoluteFill, { opacity: 0.011, fontSize: 1 }]} />
@@ -173,15 +173,15 @@ export function Otp({ length, value, onChange, error, dark, small }: { length: n
 
 // ---------- page parts ----------
 export const BackBtn = ({ c = 'text', onPress }: { c?: Color; onPress?: () => void }) => { const nav = useNavigation<any>(); return <Tap label="Back" onPress={onPress ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Tabs' }] })))} style={{ paddingVertical: 6, paddingRight: 6 }}><Icon name="arrow-left" size={25} c={c} /></Tap>; };
-export const Header = ({ title, right, back = true, onBack, sub, green, v }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant }) => {
+export const Header = ({ title, right, back = true, onBack, sub, green, v, tall }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant; tall?: boolean }) => {
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
+  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: tall ? 68 : 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
     {back ? <BackBtn c={green ? 'white' : 'text'} onPress={onBack} /> : null}<View style={x.flex}><Txt v={v ?? (back ? 'title' : 'h2')} c={green ? 'white' : 'text'} n={2}>{title}</Txt>{sub ? <Txt v="small" c={green ? 'white' : 'text2'}>{sub}</Txt> : null}</View>{right}
   </View></View>;
 };
-type ScreenProps = { children: ReactNode; header?: ReactNode; footer?: ReactNode; refresh?: { refreshing: boolean; onRefresh: () => void }; style?: StyleProp<ViewStyle>; bg?: Color; fixed?: boolean; safeBottom?: boolean; under?: ReactNode; onEnd?: () => void };
+type ScreenProps = { children: ReactNode; header?: ReactNode; footer?: ReactNode; /** Buttons in the white bar of the approved designs. */ stick?: ReactNode; refresh?: { refreshing: boolean; onRefresh: () => void }; style?: StyleProp<ViewStyle>; bg?: Color; fixed?: boolean; safeBottom?: boolean; under?: ReactNode; onEnd?: () => void };
 /** Page with an optional fixed header and footer. Content is centred and limited on wide screens. */
-export function Screen({ children, header, footer, refresh, style, bg = 'bg', fixed, safeBottom = true, under, onEnd }: ScreenProps) {
+export function Screen({ children, header, footer, stick, refresh, style, bg = 'bg', fixed, safeBottom = true, under, onEnd }: ScreenProps) {
   const { bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color[bg] }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
@@ -189,15 +189,16 @@ export function Screen({ children, header, footer, refresh, style, bg = 'bg', fi
       {fixed ? <View style={[x.flex, x.limit, style]}>{children}</View> : (
         <ScrollView style={x.flex} keyboardShouldPersistTaps="handled" refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} colors={[color.primary]} tintColor={color.primary} /> : undefined}
           scrollEventThrottle={200} onScroll={onEnd ? ({ nativeEvent: e }) => { if (e.layoutMeasurement.height + e.contentOffset.y > e.contentSize.height - 300) onEnd(); } : undefined}
-          contentContainerStyle={[x.limit, { padding: PAD, gap: 12, paddingBottom: PAD + (footer || !safeBottom ? 0 : bottom) }, style]}>{children}</ScrollView>
+          contentContainerStyle={[x.limit, { padding: PAD, gap: 12, paddingBottom: PAD + (footer || stick || !safeBottom ? 0 : bottom) }, style]}>{children}</ScrollView>
       )}
+      {stick ? <Stick>{stick}</Stick> : null}
       {footer ? <View style={{ backgroundColor: color[bg] }}><View style={[x.limit, { paddingHorizontal: PAD, paddingTop: 10, paddingBottom: Math.max(bottom, 12), gap: 8 }]}>{footer}</View></View> : null}
     </KeyboardAvoidingView>
   );
 }
 export const Loader = ({ c = 'primary', style }: { c?: Color; style?: StyleProp<ViewStyle> }) => <View style={[x.center, { padding: 40, flexGrow: 1 }, style]} accessibilityLabel={t('Loading')}><ActivityIndicator size="large" color={color[c]} /></View>;
-export const Empty = ({ icon = 'tray', title, body, action, actionIcon, onAction, page }: { icon?: IconName; title: string; body?: string; action?: string; actionIcon?: IconName; onAction?: () => void; /** The only thing on the page: it stands lower. */ page?: boolean }) => (
-  <View style={[{ alignItems: 'center', justifyContent: page ? 'flex-start' : 'center', paddingHorizontal: 24, paddingTop: page ? 84 : 28, paddingBottom: 20, gap: 10, flexGrow: 1 }]}><Icon name={icon} size={56} c="faint" /><Txt v="t19" style={x.textC}>{title}</Txt>{body ? <Txt v="t15" c="text2" style={x.textC}>{body}</Txt> : null}{action ? <Btn title={action} icon={actionIcon} onPress={onAction} tall style={x.mt8} /> : null}</View>
+export const Empty = ({ icon = 'tray', title, body, action, actionIcon, onAction, busy, page }: { icon?: IconName; title: string; body?: string; action?: string; actionIcon?: IconName; onAction?: () => void; busy?: boolean; /** The only thing on the page: it stands lower. */ page?: boolean }) => (
+  <View style={[{ alignItems: 'center', justifyContent: page ? 'flex-start' : 'center', paddingHorizontal: 24, paddingTop: page ? 84 : 28, paddingBottom: 20, gap: 10, flexGrow: 1 }]}><Icon name={icon} size={56} c="faint" /><Txt v="t19" style={x.textC}>{title}</Txt>{body ? <Txt v="t15" c="text2" style={x.textC}>{body}</Txt> : null}{action ? <Btn title={action} icon={actionIcon} busy={busy} onPress={onAction} tall style={x.mt8} /> : null}</View>
 );
 /** offline: what this page says without internet, for example that nothing is lost. */
 export const Failed = ({ error, retry, offline = 'Please check the connection and try again.', page }: { error: ApiError; retry: () => void; offline?: string; page?: boolean }) => <Empty page={page} icon={error.code === 'OFFLINE' ? 'wifi-off' : 'alert-circle-outline'} title={error.code === 'OFFLINE' ? 'No internet connection' : 'This could not be loaded'} body={error.code === 'OFFLINE' ? offline : error.message} action="Try again" actionIcon="refresh" onAction={retry} />;

@@ -1,6 +1,18 @@
 import type { NavigationState, PartialState } from '@react-navigation/native';
 import { Platform } from 'react-native';
 
+/** Pages with an own address, so that a link from outside can open them. Google Play asks for one where an account can be deleted. */
+const PAGES: Record<string, string> = { 'delete-account': 'DeleteAccount' };
+const address = () => { const [, base, last] = Platform.OS === 'web' ? window.location.pathname.match(/^(.*\/)([^/]+)\/?$/) ?? [] : []; return { base, page: PAGES[last ?? ''] }; };
+const GOAL = 'burpsly.goal';
+/** Somebody who opened such a page may have to sign in first. The browser remembers it until then, because the Google sign-in leaves the app for a moment. */
+export const goal = {
+  set: (page: string) => { if (Platform.OS === 'web') sessionStorage.setItem(GOAL, page); },
+  take: () => { if (Platform.OS !== 'web') return null; const page = sessionStorage.getItem(GOAL); sessionStorage.removeItem(GOAL); return page; },
+};
+/** The page to open first, above the start page. */
+export const firstPage = (signedIn: boolean) => address().page ?? (signedIn ? goal.take() : null);
+
 type State = NavigationState | PartialState<NavigationState> | undefined;
 /** How many times "Back" works from here: pages above the first one, plus one for a tab that is not the first. */
 export const depthOf = (s: State): number => (s ? (s.index ?? 0) + s.routes.reduce((n, r) => n + (r.state?.index ? 1 : 0), 0) : 0);
@@ -30,7 +42,11 @@ export function followBrowserBack(nav: { getRootState: () => NavigationState | u
     if (at() < depth() && document.querySelector('[aria-modal="true"]')) { document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' })); sync(); return; }
     for (let n = depth() - at(); n > 0 && nav.canGoBack(); n--) nav.goBack();
   };
+  // A page with an own address keeps it. The page below gets the address of the app, so loading it again does not open the first one once more.
+  const { base, page } = address(), own = window.location.pathname;
+  if (page) window.history.replaceState(window.history.state, '', base);
   sync();
+  if (page) window.history.replaceState(window.history.state, '', own);
   const off = nav.addListener('state', sync);
   window.addEventListener('popstate', onBack);
   return () => { off(); clearTimeout(going); window.removeEventListener('popstate', onBack); };

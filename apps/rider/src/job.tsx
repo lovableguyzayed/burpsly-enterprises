@@ -1,11 +1,11 @@
-import { Bar, Btn, call, Card, Chip, color, day, Empty, Header, Icon, Line, Load, MapBox, nav, navigateTo, Note, Otp, Pair, Photo, Pic, post, resetTo, rs, Screen, t, Tap, time, toast, Txt, useAction, useData, Veg, x, Round } from '@burpsly/mobile';
+import { Bar, Btn, call, Card, Chip, color, day, Empty, Header, Icon, Line, Load, MapBox, nav, navigateTo, Note, Otp, Pair, Photo, Pic, post, resetTo, rs, Screen, t, typed, Tap, time, toast, Txt, useAction, useData, Veg, x, Round } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { DarkPage, LightPage, Stops, TwoFacts } from './parts';
 
 const help = (o: any) => nav.navigate('NewTicket', { subject: t('Order #{no}', { no: o.no }), orderId: o.id });
-const where = (a: any) => `${a.line},\n${a.city} - ${a.pincode}`;
+const where = (a: any) => `${typed(a.line)},\n${a.city} - ${a.pincode}`;
 /** The active order. The server says which step is next, so the page is right after a restart too. */
 export function Job() {
   const d = useData('/rider/home', { live: ['order', 'connect'], every: 20_000 }), { busy, run } = useAction(), [code, setCode] = useState(''), { height } = useWindowDimensions();
@@ -45,6 +45,6 @@ export function OrderInfo() {
   const { id } = useRoute<any>().params, d = useData(`/rider/orders/${id}`, { live: ['order'] }), o = d.data;
   return <Screen header={<Header title={o ? t('Order #{no}', { no: o.no }) : 'Order Details'} sub={o ? `${day(o.createdAt, true)}, ${time(o.createdAt)}` : undefined} />} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => { const s = OSTATUS[o.status] ?? ['In Progress', 'warning', 'yellowSoft']; return <>
     {o.parts.map((p: any) => <Card key={p.id} style={x.g8}><View style={x.between}><View style={x.flex}><Txt raw v="sub">{p.restaurant.name}</Txt><Txt raw v="small" c="text2">{`#${p.no} • ${p.restaurant.address}`}</Txt></View><Tap label="Call Restaurant" onPress={() => call(p.restaurant.phone)}><Round icon="phone" size={36} /></Tap></View><Line />{p.items.map((i: any) => <View key={i.id} style={[x.row, x.g10]}><Photo src={i.photo} name={i.name} w={38} /><View style={x.flex}><View style={[x.row, x.g6]}><Txt raw v="bodyM" style={{ flexShrink: 1 }}>{i.name}</Txt><Veg veg={i.isVeg} size={11} /></View>{i.options.length || i.note ? <Txt raw v="small" c="text2">{[...i.options, i.note].filter(Boolean).join(' • ')}</Txt> : null}</View><Txt raw v="bodyB">{`x${i.qty}`}</Txt></View>)}{['rejected', 'cancelled'].includes(p.status) ? <Chip text="Cancelled" c="error" bg="pinkSoft" /> : null}{!['delivered', 'rejected', 'cancelled'].includes(p.status) ? <Btn small kind="soft" icon="chat-processing-outline" title="Chat with the restaurant" onPress={() => nav.navigate('OrderChat', { id: p.id, title: p.restaurant.name })} /> : null}</Card>)}
-    <Card style={x.g8}><View style={x.between}><Txt v="sub">Customer</Txt><Chip text={s[0]} c={s[1]} bg={s[2]} /></View><Txt raw v="bodyM">{o.customer.name}</Txt><Txt raw c="text2">{where(o.address)}</Txt>{o.instructions ? <Txt raw c="orangeDeep">{o.instructions}</Txt> : null}</Card>
+    <Card style={x.g8}><View style={x.between}><Txt v="sub">Customer</Txt><Chip text={s[0]} c={s[1]} bg={s[2]} /></View><Txt raw v="bodyM">{typed(o.customer.name)}</Txt><Txt raw c="text2">{where(o.address)}</Txt>{o.instructions ? <Txt raw c="orangeDeep">{o.instructions}</Txt> : null}</Card>
     <Card style={x.g8}><Pair k="Your earnings" v={rs(o.riderFee, true)} bold /><Pair k="Payment" v={t(o.payment.type === 'cod' ? 'Cash on Delivery' : 'Paid online')} /><Pair k="Order Amount" v={rs(o.bill.total)} /><Pair k="Distance" v={`${o.distanceKm} km`} />{o.times.delivered ? <Pair k="Delivered" v={`${day(o.times.delivered)}, ${time(o.times.delivered)}`} /> : null}</Card><Note icon="headset" title="Need Help?" body="Contact our support team for any queries" right={<Icon name="chevron-right" />} onPress={() => help(o)} /></>; }}</Load></Screen>;
 }

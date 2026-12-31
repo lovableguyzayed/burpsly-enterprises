@@ -78,6 +78,16 @@ Check against A7-A9: 580 + 0 + 20 = 600, saving 80.
 - Rider earning = base + rate per km. Cash collected on COD is recorded as owed by the rider.
 - GreenPoints: 10 for rating, 20 more for completing every rating.
 
+## Deleting an account
+
+Settings > Delete account in all three apps (`packages/mobile/src/closing.tsx`, `server/src/services/closing.ts`). The same page has an address for people without the app: `/app/customer/delete-account`, `/app/restaurant/delete-account` and `/app/rider/delete-account`. Google Play asks for this address in the Data safety form.
+
+- Confirmed with a 6-digit code to the phone number of the account.
+- Stopped by an open or unpaid order, cash not handed in, or a balance that is not zero. A balance is paid out from the same page, also below the minimum withdrawal.
+- Removed: name, number, email, photos, addresses, saved payment methods, searches, favourites, points, support messages, own chat messages, review texts, rider papers and bank details. Restaurants go offline with their menu.
+- Kept for the tax records: orders, bills, ledger, payouts and the tax details of a restaurant. They show "Deleted account" and "Address removed" instead of the person.
+- On a trial server (`DEMO_MODE=true`) the sample accounts (numbers starting 98765) cannot be deleted.
+
 ## Validation
 
 Phone: 10 digits starting 6-9. OTP: 5-minute life, 5 attempts, resend after 25 seconds, stored hashed. Item: name 1-60, description up to 200, price above 0, preparation 1-180 minutes, photo JPG/PNG. Instructions up to 150. Feedback up to 500. PIN code, GSTIN, IFSC and UPI ID formats checked. Prices are always recalculated on the server.
@@ -121,7 +131,7 @@ Main links: owner 1-n restaurants 1-n categories 1-n items 1-n option groups 1-n
 
 | Service | Used for | Without a key |
 |---|---|---|
-| SMS (MSG91 or Twilio) | Login and delivery OTP | Development mode prints the OTP in the server log |
+| SMS (MSG91 or Twilio) | Codes for login, delivery and account deletion | Development mode prints the code in the server log |
 | Razorpay | UPI, cards, wallets, refunds | COD works; online payment is disabled with a clear message |
 | Google sign-in | A2, B2, D1 | Button explains it is not set up |
 | WhatsApp Business | OTP over WhatsApp in B2 | Same |

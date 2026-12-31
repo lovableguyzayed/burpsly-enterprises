@@ -53,7 +53,7 @@ npm run server
 | http://localhost:4000/app/restaurant/ | 98765 00010 (Foodies Restaurant) or 98765 00011 (Spice Hub Restaurant) |
 | http://localhost:4000/app/rider/ | 98765 00001 (Bengaluru) or 98765 00002 (Noida) |
 
-Login codes appear in the terminal of the server (`[development SMS]`) until an SMS key is set.
+Login codes, and the codes that confirm deleting an account, appear in the terminal of the server (`[development SMS]`) until an SMS key is set.
 
 To try a full order: order from Spice Hub as the customer, accept it in the restaurant app (98765 00011), and keep the rider app (98765 00001) online in another window. Use separate browser windows or phones. The customer app shows the delivery code; the rider app shows the pickup code.
 

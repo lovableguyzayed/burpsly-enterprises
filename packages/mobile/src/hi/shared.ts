@@ -53,7 +53,9 @@ The restaurant and the rider of your order see what they need to deliver it. The
 Payment details | पेमेंट की जानकारी
 Card and UPI details are entered on the page of the payment company and are not stored by Burpsly. | कार्ड और UPI की जानकारी पेमेंट कंपनी के पेज पर डाली जाती है। Burpsly इसे सेव नहीं करता।
 Your choices | आपके विकल्प
-You can change your profile, delete addresses and searches, and turn off offers. To close your account, write to us in Help & Support. | आप प्रोफ़ाइल बदल सकते हैं, पते और खोज डिलीट कर सकते हैं और ऑफ़र बंद कर सकते हैं। अकाउंट बंद करने के लिए मदद और सपोर्ट में लिखें।
+You can change your profile, delete addresses and searches, and turn off offers. | आप प्रोफ़ाइल बदल सकते हैं, पते और खोज हटा सकते हैं और ऑफ़र बंद कर सकते हैं।
+Deleting your account | अकाउंट डिलीट करना
+Open Settings in the app, choose Delete account and confirm with a code. We then remove your name, number, email, photo, addresses, searches, GreenPoints, support messages and the text of your ratings. For riders we also remove the vehicle papers, and for riders and restaurants the bank details. Bills, payouts and the tax details of restaurants stay in our tax records, without the name of the person. | ऐप में सेटिंग्स खोलें, "अकाउंट डिलीट करें" चुनें और कोड डालकर पुष्टि करें। इसके बाद हम आपका नाम, नंबर, ईमेल, फ़ोटो, पते, खोज, GreenPoints, सपोर्ट के संदेश और रेटिंग में लिखी बातें हटा देते हैं। राइडर के वाहन के कागज़ात और राइडर व रेस्टोरेंट के बैंक विवरण भी हटा देते हैं। बिल, पेआउट और रेस्टोरेंट के टैक्स विवरण हमारे टैक्स रिकॉर्ड में रहते हैं, लेकिन व्यक्ति के नाम के बिना।
 A new OTP was sent | नया OTP भेजा गया
 By continuing, you agree to our | आगे बढ़ने पर ये लागू होते हैं:
 Server address | सर्वर का पता
@@ -124,6 +126,63 @@ Language | भाषा
 Offers and news | ऑफ़र और खबरें
 Messages about offers from Burpsly | Burpsly के ऑफ़र के संदेश
 Delete this account? | यह खाता डिलीट करें?
+Delete account | अकाउंट डिलीट करें
+What happens | क्या होगा
+Your name, number, addresses and photo are removed | आपका नाम, नंबर, पते और फ़ोटो हट जाएँगे
+Your {n} GreenPoints are lost | आपके {n} GreenPoints ख़त्म हो जाएँगे
+Your {n} GreenPoints and your unused coupons are lost | आपके {n} GreenPoints और बचे हुए कूपन ख़त्म हो जाएँगे
+Your unused coupons are lost | आपके बचे हुए कूपन ख़त्म हो जाएँगे
+Your GreenPoints are lost | आपके GreenPoints ख़त्म हो जाएँगे
+Bills of past orders are kept without your name, for our tax records | पुराने ऑर्डर के बिल टैक्स रिकॉर्ड के लिए रहेंगे, लेकिन आपके नाम के बिना
+Your name, number, photo and bank details are removed | आपका नाम, नंबर, फ़ोटो और बैंक विवरण हट जाएँगे
+Your restaurant and its menu are taken off Burpsly | आपका रेस्टोरेंट और उसका मेनू Burpsly से हट जाएगा
+Your {n} restaurants and their menus are taken off Burpsly | आपके {n} रेस्टोरेंट और उनके मेनू Burpsly से हट जाएँगे
+Past bills and the tax details of your restaurant are kept, for our tax records | पुराने बिल और आपके रेस्टोरेंट के टैक्स विवरण टैक्स रिकॉर्ड के लिए रहेंगे
+Your name, number, photo, papers and bank details are removed | आपका नाम, नंबर, फ़ोटो, कागज़ात और बैंक विवरण हट जाएँगे
+Your rating and order history are lost | आपकी रेटिंग और पुराने ऑर्डर की सूची ख़त्म हो जाएगी
+Records of past deliveries and payouts are kept without your name, for our tax records | पुरानी डिलीवरी और पेआउट का रिकॉर्ड टैक्स के लिए रहेगा, लेकिन आपके नाम के बिना
+This cannot be undone. | इसे बाद में वापस नहीं लाया जा सकता।
+Keep account | अकाउंट रखें
+Sign in with your mobile number, read this page and confirm with a code. Then your Burpsly account is deleted. | अपने मोबाइल नंबर से लॉगिन करें, यह पेज पढ़ें और कोड डालकर पुष्टि करें। इसके बाद आपका Burpsly अकाउंट डिलीट हो जाता है।
+Delete your account? | अपना अकाउंट डिलीट करें?
+Delete my account | मेरा अकाउंट डिलीट करें
+The money is on its way to your bank | पैसा आपके बैंक भेजा जा रहा है
+An order is still on the way | एक ऑर्डर अभी चल रहा है
+You can delete your account after order #{no} is delivered. | ऑर्डर #{no} डिलीवर होने के बाद आप अकाउंट डिलीट कर सकते हैं।
+Track order | ऑर्डर ट्रैक करें
+See order | ऑर्डर देखें
+An order is not paid yet | एक ऑर्डर का भुगतान बाकी है
+Please pay for order #{no} or cancel it first. | पहले ऑर्डर #{no} का भुगतान करें या उसे रद्द करें।
+A customer is paying right now | एक ग्राहक अभी भुगतान कर रहा है
+Please try again in a few minutes. | कृपया कुछ मिनट बाद फिर कोशिश करें।
+You still hold {amount} in cash | आपके पास अभी {amount} कैश है
+Please hand in the cash of your deliveries first. | कृपया पहले डिलीवरी का कैश जमा करें।
+See wallet | वॉलेट देखें
+{amount} is on its way to your bank | {amount} आपके बैंक भेजा जा रहा है
+You can delete your account as soon as the payout is done. | पेआउट पूरा होते ही आप अकाउंट डिलीट कर सकते हैं।
+See payouts | पेआउट देखें
+Your balance is minus {amount} | आपका बैलेंस माइनस {amount} है
+Please write to us, so that we can settle it. After that you can delete your account. | कृपया हमें लिखें, ताकि हिसाब पूरा हो सके। इसके बाद आप अकाउंट डिलीट कर सकते हैं।
+This is a sample account | यह नमूना अकाउंट है
+Everybody uses it to try Burpsly, so it cannot be deleted. Sign in with your own number to try this page. | इसे सब लोग Burpsly आज़माने के लिए इस्तेमाल करते हैं, इसलिए यह डिलीट नहीं हो सकता। इस पेज को आज़माने के लिए अपने नंबर से लॉगिन करें।
+You still have {amount} with us | आपका {amount} हमारे पास बाकी है
+We send it to your UPI ID {id}. After that you can delete your account. | हम इसे आपकी UPI ID {id} पर भेजेंगे। इसके बाद आप अकाउंट डिलीट कर सकते हैं।
+We send it to your bank account ending in {id}. After that you can delete your account. | हम इसे आपके बैंक खाते में भेजेंगे, जिसके आख़िरी अंक {id} हैं। इसके बाद आप अकाउंट डिलीट कर सकते हैं।
+Send {amount} to my bank | {amount} मेरे बैंक भेजें
+Please add your bank account first, so that we can send it to you. | कृपया पहले अपना बैंक खाता जोड़ें, ताकि हम पैसा भेज सकें।
+Add bank account | बैंक खाता जोड़ें
+Enter the code | कोड डालें
+We sent 6 digits to {phone}, to be sure it is you. | हमने {phone} पर 6 अंक भेजे हैं, ताकि पक्का हो कि यह आप ही हैं।
+New code in {time} | नया कोड {time} में
+Send a new code | नया कोड भेजें
+A new code was sent | नया कोड भेज दिया गया
+Your account was deleted | आपका अकाउंट डिलीट हो गया
+Deleted account | डिलीट किया गया अकाउंट
+Address removed | पता हटा दिया गया
+Cancelled by the customer | ग्राहक ने रद्द किया
+Something is still open, so the account cannot be deleted yet. | अभी कुछ बाकी है, इसलिए अकाउंट डिलीट नहीं हो सकता।
+Everybody uses this sample account, so it cannot be deleted. | यह नमूना अकाउंट सब लोग इस्तेमाल करते हैं, इसलिए यह डिलीट नहीं हो सकता।
+This account has no mobile number | इस अकाउंट में मोबाइल नंबर नहीं है
 No account yet | अभी कोई खाता नहीं
 Add a bank account or UPI ID to receive your money. | पैसे पाने के लिए बैंक खाता या UPI ID जोड़ें।
 The account numbers do not match | खाता नंबर मेल नहीं खाते

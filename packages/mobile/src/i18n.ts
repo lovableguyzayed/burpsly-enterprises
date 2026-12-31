@@ -32,5 +32,7 @@ export function rs(paise: number, decimals = false) {
 /** Whole rupees, for charts and narrow places. */
 export const rsWhole = (paise: number) => rs(Math.round(paise / 100) * 100);
 export const phoneText = (p?: string | null) => (p ? `${p.slice(0, 5)} ${p.slice(5)}` : '');
+/** What people typed is never translated, except for the words that stand in its place after they deleted the account. */
+export const typed = (s: string) => (['Deleted account', 'Address removed'].includes(s) ? t(s) : s);
 export const items = (n: number) => t(n === 1 ? '{n} Item' : '{n} Items', { n });
 export const mins = (e: { min: number; max: number }) => t('{a}–{b} mins', { a: e.min, b: e.max });

@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appId, del, patch, post, put, serverIsFixed, session, setLanguage, setServer, signOut, updateUser } from './api';
+import { DeleteAccount, DeleteCode } from './closing';
 import { call, choosePhoto } from './device';
 import { confirm, toast, unread, useAction, useData, useSecondsTo } from './hooks';
 import { versionTime } from './updates';
@@ -108,7 +109,7 @@ function Chat({ d, mine, send, closed, title, sub }: { d: any; mine: string; sen
   const list = useRef<any>(null);
   const go = () => run('send', async () => { const b = text.trim(); if (!b) return; await send(b); setText(''); await d.reload(); });
   return <Screen fixed header={<Header title={title} sub={sub} />} footer={closed ? <Txt c="text2" style={x.textC}>{closed}</Txt> : <View style={[x.row, x.g8, { alignItems: 'flex-end' }]}><Field box={x.flex} value={text} onChangeText={setText} placeholder="Write a message" maxLength={1000} onSubmitEditing={go} returnKeyType="send" /><Btn title="Send" busy={Boolean(busy)} disabled={!text.trim()} onPress={go} /></View>}>
-    <Load from={d}>{() => <ScrollView ref={list} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: PAD, gap: 10, flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">{(d.data.messages as Msg[]).length ? (d.data.messages as Msg[]).map((m) => { const me = m.sender === mine; return <View key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: me ? color.tint : color.white, borderWidth: 1, borderColor: me ? '#CFE5D8' : color.line, borderRadius: 14, padding: 10, gap: 2 }}>{!me ? <Txt raw v="smallB" c="primary">{m.sender_name}</Txt> : null}<Txt raw>{m.body}</Txt><Txt v="tiny" c="text3" style={x.textR}>{time(m.created_at)}</Txt></View>; }) : <Empty icon="message-text-outline" title="No messages yet" />}</ScrollView>}</Load>
+    <Load from={d}>{() => <ScrollView ref={list} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: PAD, gap: 10, flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">{(d.data.messages as Msg[]).length ? (d.data.messages as Msg[]).map((m) => { const me = m.sender === mine; return <View key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: me ? color.tint : color.white, borderWidth: 1, borderColor: me ? '#CFE5D8' : color.line, borderRadius: 14, padding: 10, gap: 2 }}>{!me ? <Txt raw v="smallB" c="primary">{m.sender_name || t('Rider')}</Txt> : null}<Txt raw>{m.body}</Txt><Txt v="tiny" c="text3" style={x.textR}>{time(m.created_at)}</Txt></View>; }) : <Empty icon="message-text-outline" title="No messages yet" />}</ScrollView>}</Load>
   </Screen>;
 }
 function Ticket() {
@@ -156,7 +157,7 @@ function Settings() {
     <Card style={{ paddingVertical: 2 }}><MenuRow icon="translate" title="Language" body={lang === 'hi' ? 'हिन्दी' : 'English'} onPress={() => setOpen(true)} last={!user && serverIsFixed} />
       {user ? <MenuRow icon="bullhorn-outline" title="Offers and news" body="Messages about offers from Burpsly" right={<Toggle label="Offers and news" on={user.notify.offers} onChange={(v) => change('offers', v)} />} last={serverIsFixed} /> : null}
       {!serverIsFixed ? <MenuRow icon="server-network" title="Server address" body={session.get().server} onPress={() => nav.navigate('ServerAddress')} last /> : null}</Card>
-    <Card style={{ paddingVertical: 2 }}><MenuRow icon="file-document-outline" title="Terms & Conditions" onPress={() => nav.navigate('Legal', { page: 'terms' })} /><MenuRow icon="shield-check-outline" title="Privacy Policy" onPress={() => nav.navigate('Legal', { page: 'privacy' })} /><MenuRow icon="information-outline" title="About Us" onPress={() => nav.navigate('About')} last /></Card>
+    <Card style={{ paddingVertical: 2 }}><MenuRow icon="file-document-outline" title="Terms & Conditions" onPress={() => nav.navigate('Legal', { page: 'terms' })} /><MenuRow icon="shield-check-outline" title="Privacy Policy" onPress={() => nav.navigate('Legal', { page: 'privacy' })} /><MenuRow icon="information-outline" title="About Us" onPress={() => nav.navigate('About')} last={!user} />{user ? <MenuRow icon="account-remove-outline" c="error" bg="pinkSoft" title="Delete account" onPress={() => nav.navigate('DeleteAccount')} last /> : null}</Card>
     {user ? <Btn title="Log Out" icon="logout" kind="dangerLine" onPress={logout} /> : null}
     {versionTime ? <Txt raw v="small" c="text2" style={x.textC}>{t('App version of {when}', { when: dateTime(versionTime) })}</Txt> : null}
     <PickSheet open={open} onClose={() => setOpen(false)} title="Language" value={lang} options={[{ value: 'en' as const, label: 'English' }, { value: 'hi' as const, label: 'हिन्दी' }]} onPick={setLanguage} />
@@ -186,4 +187,4 @@ function AddBank() {
       <Field label="Account number again" value={f.again} onChangeText={(v) => set('again')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={18} required error={error} /><Field label="IFSC" value={f.ifsc} onChangeText={(v) => set('ifsc')(v.toUpperCase())} autoCapitalize="characters" maxLength={11} placeholder="HDFC0001234" required /></>}
   </Screen>;
 }
-export const sharedScreens = { Legal, About, Notifications, Help, NewTicket, Ticket, OrderChat, LoginHelp, EditProfile, Settings, BankAccounts, AddBank, ServerAddress };
+export const sharedScreens = { Legal, About, Notifications, Help, NewTicket, Ticket, OrderChat, LoginHelp, EditProfile, Settings, DeleteAccount, DeleteCode, BankAccounts, AddBank, ServerAddress };
