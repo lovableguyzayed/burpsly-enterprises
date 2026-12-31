@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { bearer, needAdmin, permissions } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { bad, hashPassword, inr, notFound, parse, realDay, sha, whole } from '../lib.ts';
+import { bad, choose, hashPassword, inr, notFound, parse, realDay, sha, whole } from '../lib.ts';
 import { dropAdmin, dropUser, emit } from '../live.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { broadcast, logActivity, notify } from '../services/messages.ts';
@@ -34,16 +34,17 @@ admin.get('/admin/me', needAdmin(null), async (req, res) => {
 // In all of these $1 is the last day and $2 the city or null.
 const shown = `o.status <> 'payment_pending' and ($2::text is null or o.address->>'city' = $2)`;
 const span = (at: string, days: number) => `o.${at} >= $1::date - ${days} and o.${at} < $1::date + 1`;
+/** Delivered later than promised, or open for too long. Used for the number on the dashboard and for the list behind it. */
+const late = async () => `(o.status not in ('cancelled','payment_pending') and coalesce(o.delivered_at, now()) > coalesce(o.confirmed_at, o.created_at) + (o.eta_max + ${Number((await getSettings()).delay_minutes)}) * interval '1 minute')`;
 /** Orders for each hour or day (k), read once. Counting them again for every hour or day made the page slow. */
 const per = (k: string, at: string, days: number) => `select ${k} k, count(*)::int n, count(distinct o.rider_id)::int riders, coalesce(sum(o.total) filter (where o.status = 'delivered'),0)::float revenue from orders o where ${shown} and ${span(at, days)} group by 1`;
 admin.get('/admin/dashboard', needAdmin('dashboard'), async (req, res) => {
   const d = day(req.query.date) ?? (await one('select current_date d')).d, city = String(req.query.city || '') || null;
   const base = `from orders o where ${shown}`;
   const on = (n: number) => `o.created_at >= $1::date - ${n} and o.created_at < $1::date - ${n} + 1`;
-  const s = await getSettings();
-  const late = `(o.status not in ('cancelled') and coalesce(o.delivered_at, now()) > coalesce(o.confirmed_at, o.created_at) + (o.eta_max + ${Number(s.delay_minutes)}) * interval '1 minute')`;
+  const isLate = await late();
   const kpi = (n: number) => one(`select count(*)::int orders, count(distinct o.rider_id)::int riders, coalesce(sum(o.total) filter (where o.status = 'delivered'),0)::float revenue,
-      count(*) filter (where o.status = 'confirmed')::int pending, count(*) filter (where ${late})::int delayed, count(*) filter (where o.status = 'cancelled')::int cancelled,
+      count(*) filter (where o.status = 'confirmed')::int pending, count(*) filter (where ${isLate})::int delayed, count(*) filter (where o.status = 'cancelled')::int cancelled,
       (select count(distinct p.restaurant_id)::int from order_parts p join orders o on o.id = p.order_id where ${shown} and ${on(n)}) restaurants ${base} and ${on(n)}`, [d, city]);
   const tickets = (n: number) => one(`select count(*) filter (where role = 'customer' and kind <> 'feedback')::int complaints, count(*) filter (where role = 'rider')::int rider_issues from tickets t where t.created_at >= $1::date - ${n} and t.created_at < $1::date - ${n} + 1`, [d]);
   const [now, before, t0, t1, hours, live, cities, activity, week, counts, places] = await Promise.all([
@@ -81,13 +82,13 @@ admin.get('/admin/activity', needAdmin('dashboard'), async (req, res) => { res.j
 // ---------- orders ----------
 admin.get('/admin/orders', needAdmin('orders'), async (req, res) => {
   const q = search(String(req.query.q || '').replace(/^#?ORD/i, '')), typed = q.slice(1, -1);
-  const status: Record<string, string> = { active: `o.status in ('confirmed','preparing','on_the_way','out_for_delivery')`, delivered: `o.status = 'delivered'`, cancelled: `o.status = 'cancelled'`, payment_pending: `o.status = 'payment_pending'`, no_rider: `o.status in ('confirmed','preparing') and o.rider_id is null` };
+  const status: Record<string, string> = { active: `o.status in ('confirmed','preparing','on_the_way','out_for_delivery')`, delivered: `o.status = 'delivered'`, cancelled: `o.status = 'cancelled'`, payment_pending: `o.status = 'payment_pending'`, no_rider: `o.status in ('confirmed','preparing') and o.rider_id is null`, pending: `o.status = 'confirmed'`, delayed: await late() };
   // Who and where the words fit is looked up first. Asking that for every single order made the search slow.
   const [people, places] = typed ? await Promise.all([many(`select id from users where role = 'customer' and (name ilike $1 or phone ilike $1)`, [q]), many('select id from restaurants where name ilike $1', [q])]) : [[], []];
   const values = [q, day(req.query.date), String(req.query.city || ''), people.map((u) => u.id), places.map((r) => r.id), /^\d{1,9}$/.test(typed) ? Number(typed) : null];
   res.json(await list(req, `select o.id, o.no, o.customer_no, o.status, o.total, o.payment_type, o.created_at, o.address->>'city' city, coalesce(nullif(u.name,''),'Customer') customer, u.phone, (select name from users where id = o.rider_id) rider,
       (select string_agg(r.name, ', ' order by p.id) from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id) restaurants, count(*) over()::int as "full"
-    from orders o join users u on u.id = o.user_id where ${status[String(req.query.status)] ?? 'true'} and ($1 = '%%' or o.user_id = any($4::bigint[]) or o.no::text like $1 or o.customer_no ilike $1
+    from orders o join users u on u.id = o.user_id where ${choose(status, req.query.status) ?? 'true'} and ($1 = '%%' or o.user_id = any($4::bigint[]) or o.no::text like $1 or o.customer_no ilike $1
         or o.id in (select p.order_id from order_parts p where p.no = $6) or exists (select 1 from order_parts p where p.order_id = o.id and p.restaurant_id = any($5::bigint[])))
       and ($2::date is null or (o.created_at >= $2::date and o.created_at < $2::date + 1)) and ($3 = '' or o.address->>'city' = $3) order by o.id desc`, values));
 });
@@ -102,7 +103,7 @@ admin.get('/admin/riders', needAdmin('riders'), async (req, res) => {
   const f: Record<string, string> = { online: 'r.online', offline: 'not r.online', unverified: 'not r.verified', blocked: 'u.blocked', free: `r.online and r.verified and not u.blocked and not exists (select 1 from orders o where o.rider_id = u.id and o.status not in ('delivered','cancelled'))` };
   res.json(await list(req, `select u.id, u.name, u.phone, u.email, u.photo, u.blocked, r.vehicle, r.plate, r.city, r.online, r.verified, r.located_at, (select count(*)::int from orders o where o.rider_id = u.id and o.status = 'delivered') deliveries, (select round(avg(rider),1) from ratings where rider_id = u.id) rating,
       (select coalesce(sum(amount),0)::int from ledger l where l.rider_id = u.id and l.kind in ('cash_collected','cash_deposit')) cash, (select count(*)::int from rider_documents d where d.user_id = u.id and d.status = 'pending') pending_docs, count(*) over()::int as "full"
-    from users u join riders r on r.user_id = u.id where ${f[String(req.query.status)] ?? 'true'} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or r.plate ilike $1 or r.city ilike $1) order by u.id desc`, [search(req.query.q)]));
+    from users u join riders r on r.user_id = u.id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1 or r.plate ilike $1 or r.city ilike $1) order by u.id desc`, [search(req.query.q)]));
 });
 admin.get('/admin/riders/:id', needAdmin('riders'), async (req, res) => {
   const id = pid(req.params.id);
@@ -167,7 +168,7 @@ admin.get('/admin/restaurants', needAdmin('restaurants'), async (req, res) => {
   const f: Record<string, string> = { open: 'restaurant_open(r)', closed: 'not restaurant_open(r)', waiting: 'not r.approved' };
   res.json(await list(req, `select r.id, r.code, r.name, r.logo, r.phone, r.city, r.address, r.state, r.pincode, r.lat, r.lng, r.cuisines, r.approved, r.is_open, restaurant_open(r) open_now, r.commission_pct, r.gstin, r.fssai, u.name owner_name, u.phone owner_phone, (select round(avg(food),1) from restaurant_ratings x where x.restaurant_id = r.id) rating,
       (select count(*)::int from order_parts p where p.restaurant_id = r.id and p.status = 'delivered') orders, (select coalesce(sum(amount),0)::int from ledger l where l.restaurant_id = r.id) balance, count(*) over()::int as "full"
-    from restaurants r join users u on u.id = r.owner_id where ${f[String(req.query.status)] ?? 'true'} and ($1 = '%%' or r.name ilike $1 or r.code ilike $1 or r.city ilike $1 or u.phone ilike $1 or u.name ilike $1) order by r.id desc`, [search(req.query.q)]));
+    from restaurants r join users u on u.id = r.owner_id where ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or r.name ilike $1 or r.code ilike $1 or r.city ilike $1 or u.phone ilike $1 or u.name ilike $1) order by r.id desc`, [search(req.query.q)]));
 });
 const saveRestaurant = async (req: any, rid: number | null) => {
   const b = parse(schemas.restaurant, req.body);
@@ -217,7 +218,7 @@ admin.post('/admin/customers/:id/block', needAdmin('customers'), async (req, res
 admin.get('/admin/menu', needAdmin('menu'), async (req, res) => {
   const f: Record<string, string> = { active: 'i.active', inactive: 'not i.active', veg: 'i.is_veg', nonveg: 'not i.is_veg' };
   res.json(await list(req, `select i.id, i.name, i.description, i.photos[1] photo, i.price, i.is_veg, i.active, i.highlighted, c.name category, r.name restaurant, count(*) over()::int as "full" from items i join categories c on c.id = i.category_id join restaurants r on r.id = i.restaurant_id
-    where not i.deleted and ${f[String(req.query.status)] ?? 'true'} and ($1 = '%%' or i.name ilike $1 or c.name ilike $1 or r.name ilike $1) order by r.name, c.position, i.position`, [search(req.query.q)]));
+    where not i.deleted and ${choose(f, req.query.status) ?? 'true'} and ($1 = '%%' or i.name ilike $1 or c.name ilike $1 or r.name ilike $1) order by r.name, c.position, i.position`, [search(req.query.q)]));
 });
 admin.patch('/admin/menu/:id', needAdmin('menu'), async (req, res) => {
   const i = await one('update items set active = $2 where id = $1 and not deleted returning name, active', [pid(req.params.id), Boolean(req.body?.active)]);
@@ -288,9 +289,9 @@ admin.post('/admin/campaigns', needAdmin('notifications'), async (req, res) => {
 
 // ---------- support ----------
 admin.get('/admin/tickets', needAdmin('support'), async (req, res) => {
-  const st = ['open', 'answered', 'resolved'].includes(String(req.query.status)) ? String(req.query.status) : null;
+  const st: Record<string, string> = { open: `t.status = 'open'`, answered: `t.status = 'answered'`, resolved: `t.status = 'resolved'`, complaints: `t.role = 'customer' and t.kind <> 'feedback'`, rider_issues: `t.role = 'rider'` };
   res.json(await list(req, `select t.*, coalesce(nullif(u.name,''), '+91 ' || t.phone) name, o.no order_no, (select body from messages m where m.ticket_id = t.id order by id desc limit 1) last, count(*) over()::int as "full" from tickets t left join users u on u.id = t.user_id left join orders o on o.id = t.order_id
-    where ($2::text is null or t.status = $2) and ($1 = '%%' or t.subject ilike $1 or u.name ilike $1 or t.phone ilike $1 or o.no::text ilike $1) order by t.status = 'open' desc, t.updated_at desc`, [search(req.query.q), st]));
+    where ${choose(st, req.query.status) ?? 'true'} and ($1 = '%%' or t.subject ilike $1 or u.name ilike $1 or t.phone ilike $1 or o.no::text ilike $1) order by t.status = 'open' desc, t.updated_at desc`, [search(req.query.q)]));
 });
 admin.get('/admin/tickets/:id', needAdmin('support'), async (req, res) => {
   const t = await one(`select t.*, coalesce(nullif(u.name,''), '+91 ' || t.phone) name, u.email, o.no order_no from tickets t left join users u on u.id = t.user_id left join orders o on o.id = t.order_id where t.id = $1`, [pid(req.params.id)]);

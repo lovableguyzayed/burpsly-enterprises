@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { need, optional } from '../auth.ts';
 import { config } from '../config.ts';
 import { many, one, pool, transaction } from '../db/pool.ts';
-import { airKm, bad, digits, notFound, parse, roadKm, token, whole } from '../lib.ts';
+import { airKm, bad, choose, digits, notFound, parse, roadKm, token, whole } from '../lib.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { checkOptions, couponProblem, loadCart } from '../services/cart.ts';
 import { cancelOrder, orderView, placeOrder } from '../services/orders.ts';
@@ -72,7 +72,7 @@ customer.get('/restaurants', optional, async (req, res) => {
   if (Number(req.query.rating)) list = list.filter((r) => r.rating >= Number(req.query.rating));
   if (Number(req.query.maxCost)) list = list.filter((r) => r.cost_for_one <= Number(req.query.maxCost));
   const sorts: Record<string, (a: any, b: any) => number> = { rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0), time: (a, b) => a.eta.min - b.eta.min, cost: (a, b) => a.cost_for_one - b.cost_for_one, distance: (a, b) => (a.distance_km ?? 0) - (b.distance_km ?? 0) };
-  list.sort(sorts[String(req.query.sort)] ?? (cat === 'Top Rated' ? sorts.rating : byPopular));
+  list.sort(choose(sorts, req.query.sort) ?? (cat === 'Top Rated' ? sorts.rating : byPopular));
   const dishes = q ? await many(`select i.id, i.name, i.price, i.photos[1] photo, i.is_veg, r.id restaurant_id, r.name restaurant_name from items i join restaurants r on r.id = i.restaurant_id
     where i.active and not i.deleted and i.name ilike $1 and r.id = any($2) and ($3 or i.is_veg) order by i.name limit 20`, [like, list.map((r) => r.id), req.query.veg !== '1']) : [];
   if (req.user && q.length > 1) await pool.query('insert into recent_searches (user_id, term) values ($1,$2) on conflict (user_id, term) do update set searched_at = now()', [req.user.id, q]);
@@ -182,7 +182,7 @@ const TABS: Record<string, string> = {
   preparing: `o.status in ('confirmed','preparing')`, on_the_way: `o.status in ('on_the_way','out_for_delivery')`,
 };
 customer.get('/orders', only, async (req, res) => {
-  const tab = TABS[String(req.query.tab)] ?? 'true';
+  const tab = choose(TABS, req.query.tab) ?? 'true';
   const days = Math.min(whole(req.query.days) ?? 0, 36_500) || null, before = whole(req.query.before);
   const q = '%' + String(req.query.q || '').trim().replace(/[\\%_#]/g, '') + '%';
   const rows = await many(`select o.id from orders o where o.user_id = $1 and ${tab} and ($2::int is null or o.created_at > now() - $2 * interval '1 day') and ($3::bigint is null or o.id < $3)

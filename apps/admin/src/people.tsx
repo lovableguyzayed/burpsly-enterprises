@@ -10,9 +10,11 @@ export function useOpen(): [number | null, (id: number | null) => void] { const 
 const Who = ({ src, name, sub }: { src?: string | null; name: string; sub: string }) => <span className="cell"><Face src={src} name={name} /><span><b>{name || 'Customer'}</b><small>{sub}</small></span></span>;
 
 // ---------- orders ----------
+/** Lists that only the dashboard opens. */
+const FROM_DASHBOARD: [string, string][] = [['pending', 'Pending'], ['delayed', 'Delayed']];
 export function Orders() {
-  const [open, setOpen] = useOpen(), [n, setN] = useState(0);
-  return <><Head title="Orders" sub="Find an order, give it to a rider or cancel it" /><List path="/admin/orders" refresh={n} search="Order, customer, phone or restaurant" filters={[['active', 'Active'], ['no_rider', 'No rider yet'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['payment_pending', 'Payment pending']]} onRow={(r) => setOpen(r.id)}
+  const [open, setOpen] = useOpen(), [n, setN] = useState(0), [sp] = useSearchParams();
+  return <><Head title="Orders" sub="Find an order, give it to a rider or cancel it" /><List path="/admin/orders" refresh={n} search="Order, customer, phone or restaurant" filters={[...FROM_DASHBOARD.filter(([k]) => k === sp.get('status')), ['active', 'Active'], ['no_rider', 'No rider yet'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['payment_pending', 'Payment pending']]} onRow={(r) => setOpen(r.id)}
     columns={[{ h: 'Order', c: (o) => <><b>#ORD{o.no}</b><small>{ago(o.created_at)}</small></> }, { h: 'Customer', c: (o) => <><b>{o.customer}</b><small>{phone(o.phone)}</small></> }, { h: 'Restaurants', c: (o) => <span className="clip">{o.restaurants}</span> }, { h: 'City', c: (o) => o.city }, { h: 'Rider', c: (o) => o.rider ?? '–' }, { h: 'Status', c: (o) => <Status s={o.status} /> }, { h: 'Amount', right: true, c: (o) => <><b>{rs(o.total)}</b><small>{o.payment_type === 'cod' ? 'Cash' : 'Online'}</small></> }]} />{open ? <Order key={open} id={open} onClose={() => { setOpen(null); }} onChange={() => setN((k) => k + 1)} /> : null}</>;
 }
 function Order({ id, onClose, onChange }: { id: number; onClose: () => void; onChange: () => void }) {

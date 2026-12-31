@@ -21,6 +21,8 @@ export function parse<T>(schema: ZodType<T>, data: unknown): T {
 
 /** Whole number above zero from an address, or null. */
 export const whole = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+/** One entry of a fixed list. A word that every object knows, such as "constructor", is not in the list. */
+export const choose = <T>(list: Record<string, T>, key: unknown): T | undefined => (Object.hasOwn(list, String(key)) ? list[String(key)] : undefined);
 /** A real calendar day as YYYY-MM-DD, or null. */
 export const realDay = (v: unknown) => { const s = String(v ?? ''), d = new Date(`${s}T00:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s) ? s : null; };
 

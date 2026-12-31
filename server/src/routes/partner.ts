@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { need, ownOutlet } from '../auth.ts';
 import { many, one, pool, transaction, type Db } from '../db/pool.ts';
-import { bad, inr, notFound, parse, realDay, whole } from '../lib.ts';
+import { bad, choose, inr, notFound, parse, realDay, whole } from '../lib.ts';
 import { id as idSchema, schemas } from '../schemas.ts';
 import { logActivity, notifyAdmin } from '../services/messages.ts';
 import * as orders from '../services/orders.ts';
@@ -64,7 +64,7 @@ at.get('/insights', async (req, res) => {
 // ---------- orders ----------
 const PART_TABS: Record<string, string> = { new: `p.status = 'new'`, preparing: `p.status in ('accepted','preparing')`, ready: `p.status = 'ready'`, completed: `p.status in ('picked_up','delivered','rejected','cancelled')` };
 at.get('/orders', async (req, res) => {
-  const tab = PART_TABS[String(req.query.tab)] ?? 'true', before = whole(req.query.before);
+  const tab = choose(PART_TABS, req.query.tab) ?? 'true', before = whole(req.query.before);
   const q = '%' + String(req.query.q || '').trim().replace(/[\\%_#]/g, '') + '%';
   const rows = await many(`select p.id, p.no, p.status, p.created_at, p.expires_at, p.ready_by, p.distance_km, (p.item_total + p.packaging_fee + p.delivery_fee - p.discount) total, coalesce(nullif(u.name,''),'Customer') customer,
       case when p.status in ('new','accepted','preparing','ready') then u.phone end phone, o.address->>'line' line, o.address->>'city' city, (select sum(qty)::int from order_items i where i.part_id = p.id) items, o.rider_id is not null has_rider
@@ -237,7 +237,7 @@ at.get('/earnings/analysis', async (req, res) => {
 });
 at.get('/transactions', async (req, res) => {
   const before = whole(req.query.before), kinds: Record<string, string> = { orders: `('order_earning')`, delivery: `('delivery_fee')`, charges: `('commission')`, payouts: `('payout','payout_reversal')`, other: `('bonus')` };
-  const k = kinds[String(req.query.kind)];
+  const k = choose(kinds, req.query.kind);
   const rows = await many(`${TX} and ($2::bigint is null or l.id < $2) ${k ? `and l.kind in ${k}` : ''} order by l.id desc limit 40`, [req.outlet.id, before]);
   res.json({ rows, next: rows.length === 40 ? rows[39].id : null });
 });

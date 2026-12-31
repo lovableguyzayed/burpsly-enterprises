@@ -747,6 +747,22 @@ test('a rider who gets an order from the admin is told about it, once', async ()
   await onDuty();
 });
 
+test('admin: the numbers "Pending" and "Delayed" on the dashboard have a list of the same orders', async () => {
+  const [late, fresh] = [await place(cod, [[itemA, 1]]), await place(cod, [[itemA, 1]])], list = (status: string) => ok(boss('GET', `/admin/orders?status=${status}`)), ids = async (status: string) => (await list(status)).rows.map((o: any) => o.id);
+  await pool.query(`update orders set confirmed_at = now() - interval '5 hours' where id = $1`, [late]);
+  const { now } = await ok(boss('GET', '/admin/dashboard')), delayed = await ids('delayed'), pending = await ids('pending');
+  assert.ok(delayed.includes(late) && !delayed.includes(fresh), 'only the late order');
+  assert.ok(pending.includes(late) && pending.includes(fresh));
+  assert.equal((await list('delayed')).total, now.delayed); assert.equal((await list('pending')).total, now.pending);
+  for (const id of [late, fresh]) await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  assert.ok(!(await ids('delayed')).includes(late), 'a cancelled order is not late');
+});
+
+test('a word that every object knows is not a filter', async () => {
+  for (const [who, paths] of [[boss, ['orders', 'riders', 'restaurants', 'menu', 'tickets'].map((p) => `/admin/${p}?status=constructor`)], [cust, ['/orders?tab=constructor', '/restaurants?sort=constructor']], [ownerA, [`/partner/${A}/orders?tab=constructor`, `/partner/${A}/transactions?kind=constructor`]]] as [Api, string[]][])
+    for (const p of paths) assert.equal((await who('GET', p)).status, 200, p);
+});
+
 test('two customers who order from the same two restaurants at the same moment do not block each other', async () => {
   // Made by hand: the test before this one has used up the logins of this address.
   const friend = (await one(`insert into users (role, phone) values ('customer','9000000031') returning id`)).id, api = client('friend');
