@@ -80,7 +80,7 @@ rider.get('/rider/earnings', async (req, res) => {
 });
 rider.get('/rider/orders', async (req, res) => {
   const before = whole(req.query.before);
-  const rows = await many(`select o.id, o.no, o.status, o.created_at, o.delivered_at, o.rider_fee, o.total, o.payment_type, coalesce(nullif(u.name,''),'Customer') customer, o.address->>'city' city,
+  const rows = await many(`select o.id, o.no, o.status, o.created_at, o.delivered_at, case when o.status = 'cancelled' then 0 else o.rider_fee end rider_fee, o.total, o.payment_type, coalesce(nullif(u.name,''),'Customer') customer, o.address->>'city' city,
       (select string_agg(r.name, ', ' order by p.id) from order_parts p join restaurants r on r.id = p.restaurant_id where p.order_id = o.id and p.status <> 'rejected') restaurants
     from orders o join users u on u.id = o.user_id where o.rider_id = $1 and ($2::bigint is null or o.id < $2) order by o.id desc limit 30`, [req.user.id, before]);
   res.json({ rows, next: rows.length === 30 ? rows[29].id : null });

@@ -8,6 +8,7 @@ import { many, one, pool } from '../src/db/pool.ts';
 import { createSchema } from '../src/db/reset.ts';
 import { hashPassword } from '../src/lib.ts';
 import { settle, tick } from '../src/services/orders.ts';
+import { io as connect } from 'socket.io-client';
 
 if (!config.databaseUrl.endsWith('_test')) throw new Error('Tests erase the database, so its name must end with _test');
 const base = 'http://localhost:4999';
@@ -437,6 +438,17 @@ test('a rider whose app went quiet is asked after the riders whose app is open',
   await onDuty();
 });
 
+test('a cancelled order is not shown to the rider as money earned', async () => {
+  await onDuty();
+  const id = await place(cod, [[itemA, 1]]);
+  await ok(act(ownerA, A, (await partOf(id, A)).id, 'accept'));
+  await ok(rider('POST', `/rider/offers/${(await ok(rider('GET', '/rider/home'))).offer.id}/accept`));
+  await ok(boss('POST', `/admin/orders/${id}/cancel`, { reason: 'Test' }));
+  assert.equal((await ok(rider('GET', '/rider/orders'))).rows.find((o: any) => o.id === id).rider_fee, 0);
+  assert.equal((await ok(rider('GET', `/rider/orders/${id}`))).riderFee, 0);
+  assert.equal(await one(`select 1 from ledger where order_id = $1 and kind = 'delivery_earning'`, [id]), undefined);
+});
+
 test('background work: one broken order does not stop the others', async () => {
   const broken = await place(cod, [[itemA, 1]]), good = await place(cod, [[itemB, 1]]);
   await pool.query(`update order_parts set expires_at = now() - interval '1 second' where order_id = any($1)`, [[broken, good]]);
@@ -478,4 +490,16 @@ test('impossible dates and numbers never end in a server error', async () => {
   assert.ok((await rider('GET', '/rider/orders?before=1.5')).status < 500);
   assert.equal((await ok(cust('PUT', '/me', { name: 'Test\u0000 Customer' }))).name, 'Test Customer');
   await fails(boss('POST', '/admin/offers', { code: 'BADDAY', title: 'x', type: 'FLAT', value: 100, ends_at: '2026-13-45' }), 400, /date/);
+});
+
+test('an admin who is switched off loses the live connection at once', async () => {
+  const { id } = await ok(boss('POST', '/admin/users', { name: 'Temp', email: 'temp@example.com', username: 'temp', role: 'support', active: true, password: 'correct horse battery' }));
+  const { token } = await ok(guest('POST', '/auth/admin/login', { login: 'temp', password: 'correct horse battery' }));
+  const s = connect(base, { auth: { token }, transports: ['websocket'], reconnection: false });
+  try {
+    await new Promise<void>((yes, no) => { s.on('connect', () => yes()); s.on('connect_error', no); });
+    const gone = new Promise<string>((yes) => s.on('disconnect', yes));
+    await ok(boss('PUT', `/admin/users/${id}`, { name: 'Temp', email: 'temp@example.com', username: 'temp', role: 'support', active: false }));
+    assert.equal(await Promise.race([gone, new Promise((r) => setTimeout(() => r('still connected'), 3000))]), 'io server disconnect');
+  } finally { s.close(); }
 });

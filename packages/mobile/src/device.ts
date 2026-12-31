@@ -21,7 +21,7 @@ let audio: AudioContext | null = null;
 export function ring() {
   if (!web) return Vibration.vibrate([0, 500, 200, 500]);
   try {
-    (navigator as any).vibrate?.([500, 200, 500]);
+    if ((navigator as any).userActivation?.hasBeenActive) (navigator as any).vibrate?.([500, 200, 500]);
     audio ??= new AudioContext();
     if (audio.state === 'suspended') audio.resume().catch(() => {});
     const now = audio.currentTime;
