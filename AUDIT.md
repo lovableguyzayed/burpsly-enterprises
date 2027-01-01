@@ -11,10 +11,10 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 
 - **Faisla:** trial ke liye taiyar. Asli grahakon ke liye tab, jab SMS ki key lag jaye aur asli phone par ek baar jaanch ho jaye (Android emulator par asli APK chal chuki hai, Round 5). Online payment ke liye Razorpay ki key bhi chahiye; tab tak cash order chalte hain.
 - User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha, phir 11, 14 aur issue 49 par "haan, teeno bana do". **Saare 14 samples app me ban gaye**, har ek me "Meri salah" wala design (neeche "Round 3" aur "Round 4"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
-- Issues 1 se 117: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) yahan test nahi ho paya. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
+- Issues 1 se 118: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) yahan test nahi ho paya. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
 - Automatic tests: 82 me se 82 pass (32 purane, 50 naye). Type check saaf. Charon web apps bane.
 - **Phone me update kyun nahi aaya (1 Jan 2027):** trial server abhi bhi 29 Dec raat 9:55 baje wala version chala raha hai. Wo APK 1.0.3 se purana hai, isliye apps sahi hi kuch nahi dikhate. Render par `burpsly-demo` me "Manual Deploy" > "Deploy latest commit" karna hai (auto deploy band hai). Poori baat: "Round 5".
-- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par issue 107 tak sab usme hai. **Round 5 ke fix (108 se 117) abhi sirf `claude/festive-bohr-47fa1b` me hain.** Trial branch me daalne se pehle user ki haan chahiye. Nayi APK nahi chahiye, ye sab update se phone me pahunchega.
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par issue 107 tak sab usme hai. **Round 5 ke fix (108 se 118) abhi sirf `claude/festive-bohr-47fa1b` me hain.** Trial branch me daalne se pehle user ki haan chahiye. Nayi APK nahi chahiye, ye sab update se phone me pahunchega.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -383,6 +383,7 @@ Ye sab mere apne local server par hua, jise emulator "trial server" samajh raha 
 1. Render jaisa build (wahi command, Node 22.18.0) bina error bana.
 2. Update ki 52 me se 52 files teeno app ke liye sahi download hui.
 3. `downloads/` wali asli APK 1.0.3, Android 7.0 emulator par: teeno app ne update khud dhoondha, "New version is ready" dikhaya, "Restart now" se naya version chala. "Later" dabane par agli baar kholte hi naya version chala. Login aur chalu order bane rahe.
+4. Aage ke deploy bhi aazmaye (issue 118): wahi commit dobara deploy karna, download beech me tootna, purane code par wapas jaana, aur sirf docs badalna. Ab phone charon me sahi chalta hai.
 
 **Phone me kaise pehchanein:** app me Settings ki aakhri line "App version of ..." dekhein. 29 Dec dikhe to purana version hai, naye update ke baad nayi tareekh dikhegi. Ye line ho hi nahi to purani APK lagi hai: `downloads/` se 1.0.3 daalein.
 
@@ -413,6 +414,7 @@ Ye kamiyan browser me dikhti hi nahi, isliye pehle nahi mili.
 | 115 | Medium | Functionality | `server/public/map.js` | Map ki file nayi likhai me thi. Jis phone ka WebView kabhi update nahi hua, wahan map poora khali aata tha | Rider ko raasta aur customer ko tracking nahi dikhti | **Theek.** Chromium 51 wale WebView me nishaan, raasta aur naam dikhe |
 | 116 | Low | Functionality | Customer aur rider ka OTP page, restaurant ka pickup code | Keyboard ka ✓ dabane par kuch nahi hota tha | Ek fizool kadam | **Theek.** Android app, aur browser me Enter se |
 | 117 | Low | UI | Rider ka kaam wala page, "Order Placed" | Agla kadam page ke beech se khulta tha, naam aur pata upar chhup jate the. 360 px par "Confirmed" do line me toot jata tha | Chhoti pareshani | **Theek.** Android app |
+| 118 | Medium | Backend | `scripts/build-updates.mjs`, `routes/updates.ts` | Har build me app ki code file andar se thodi badal jati hai, par uska naam wahi rehta tha, aur server phone se kehta tha "ye file kabhi nahi badlegi". Phone apni purani copy utha kar naye update ko mana kar deta tha | Update chup-chaap fail: purane code par wapas jaane wala deploy phone tak nahi pahunchta, beech me toota download dobara deploy ke baad atak jata, aur app ka code na badla ho tab bhi phone har baar bekaar koshish karta | **Theek.** File ka naam ab uske content se banta hai, aur update ki pehchaan app ke code se. Android app: teeno jo isi wajah se atke the, nikal gaye. Toota download aur purane code par wapas jaana bhi chala. App ka code na badla ho to phone ko kuch nahi jata |
 
 Aakhir me, isi code par: 82 me se 82 test pass, type check saaf, charon web apps bane, browser me do restaurants ka poora order (galat code, double tap, rating, admin tak) pass. Purane aur naye web version ke 154 page ki tasveerein mila kar dekhi (78 English 390 px, 76 Hindi 360 px): look nahi badla.
 
