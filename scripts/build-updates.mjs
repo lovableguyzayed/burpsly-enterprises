@@ -3,7 +3,7 @@
 // The server offers the result at /updates/<app>/manifest (server/src/routes/updates.ts).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -32,14 +32,20 @@ for (const app of apps) {
   execFileSync('npx', ['expo', 'export', '--platform', 'android', '--output-dir', 'dist-android'], { cwd, env, shell, stdio: 'inherit' });
   const expoClient = JSON.parse(execFileSync('npx', ['expo', 'config', '--type', 'public', '--json'], { cwd, env, shell, encoding: 'utf8' }));
   const { bundle, assets } = JSON.parse(readFileSync(`${out}/metadata.json`, 'utf8')).fileMetadata.android;
+  // Expo names the bundle after its source code, but the bytes differ in every build (the name of a temporary folder is inside).
+  // Phones keep a file for good under its address, so the address has to follow the bytes. Otherwise they check old bytes against the new hash and refuse the update.
+  const named = bundle.replace(/[^\\/]+$/, `${hash('md5', readFileSync(`${out}/${bundle}`), 'hex')}.hbc`);
+  renameSync(`${out}/${bundle}`, `${out}/${named}`);
   const file = (path, ext, contentType) => {
     const data = readFileSync(`${out}/${path}`);
     return { hash: hash('sha256', data, 'base64url'), key: hash('md5', data, 'hex'), contentType, fileExtension: `.${ext}`, url: `files/${path.replaceAll('\\', '/')}` };
   };
   const types = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', ttf: 'font/ttf' };
-  const body = { runtimeVersion: expoClient.runtimeVersion, launchAsset: file(bundle, 'bundle', 'application/javascript'), assets: assets.map((a) => file(a.path, a.ext, types[a.ext] ?? 'application/octet-stream')) };
-  const h = hash('sha256', createdAt + JSON.stringify(body), 'hex');
-  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  const body = { runtimeVersion: expoClient.runtimeVersion, launchAsset: file(named, 'bundle', 'application/javascript'), assets: assets.map((a) => file(a.path, a.ext, types[a.ext] ?? 'application/octet-stream')) };
+  // The first three groups of the id stand for the code, the others for its time. So a phone that runs this code already is offered nothing, and the same commit built
+  // again keeps its id: a phone stores only one update for each time and would refuse a second one after a download that stopped halfway.
+  const code = hash('sha256', JSON.stringify([bundle, assets.map((a) => a.path), expoClient]), 'hex'), time = hash('sha256', createdAt, 'hex');
+  const id = `${code.slice(0, 8)}-${code.slice(8, 12)}-4${code.slice(12, 15)}-8${time.slice(0, 3)}-${time.slice(3, 15)}`;
   writeFileSync(`${out}/update.json`, JSON.stringify({ id, createdAt, ...body, metadata: {}, extra: { expoClient } }));
   console.log(`${id}  ${createdAt}  ${assets.length} files`);
 }

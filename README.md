@@ -86,7 +86,7 @@ Phones with version 1.0.2 or newer get later changes to screens, texts and app c
 1. `npm run build:web` on the server also builds the update. It needs the server address in `EXPO_PUBLIC_API_URL` (on render.com the address is found automatically).
 2. The app looks for an update when it opens, and at most every 15 minutes when it comes back to the front. It downloads the update, then asks "New version is ready": Restart now or Later. With Later it starts the next time the app is opened.
 
-The last line of Settings in each app shows the running version: "App version of …". If no update arrives, compare it with the last deploy: a server that was not deployed again has nothing newer to offer. If that line is missing, an old APK is installed, and the phone needs the current one from `downloads/` once.
+The last line of Settings in each app shows the running version: "App version of …". If no update arrives, compare it with the last deploy: a server that was not deployed again, or a change that did not touch this app, has nothing newer to offer. If that line is missing, an old APK is installed, and the phone needs the current one from `downloads/` once.
 
 A new APK is still needed for: icon, app name, phone permissions, and any package with Android code. In that case raise `runtimeVersion` in the three `app.config.js` files, so that older apps ignore updates they cannot run. If an update crashes on start, the app returns to its previous version.
 
