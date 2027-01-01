@@ -13,7 +13,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 - User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha, phir 11, 14 aur issue 49 par "haan, teeno bana do". **Saare 14 samples app me ban gaye**, har ek me "Meri salah" wala design (neeche "Round 3" aur "Round 4"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
 - Issues 1 se 107: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) aur 95 (asli phone) yahan test nahi ho paye. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
 - Automatic tests: 82 me se 82 pass (32 purane, 50 naye). Type check saaf. Charon web apps bane.
-- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026) par issue 102 tak ke badlav usme hain. **Round 4 ke badlav (11, 14, issue 49, 104 se 107) abhi sirf `claude/festive-bohr-47fa1b` me hain**, trial branch me daalne ke liye user ki haan chahiye. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par **saare badlav usme hain**, issue 107 tak, round 4 bhi. Aage koi naya badlav wahan daalne se pehle phir poochna hai. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -74,7 +74,7 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 7. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
 8. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 9. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Issue 102 tak ka code trial branch me pahunch chuka hai; round 4 ke liye pehle user ki haan.
+10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Saara naya code trial branch me pahunch chuka hai.
 
 ### Zaroori nahi, sirf sujhav
 
