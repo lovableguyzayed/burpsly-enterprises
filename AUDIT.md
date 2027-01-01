@@ -77,7 +77,7 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 7. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
 8. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 9. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" > "Deploy latest commit". **1 Jan 2027, subah 9:51 tak nahi hua tha, isi wajah se phone me update nahi aaya.** Isse pehle Round 5 ke fix trial branch me daalne ki haan de dein, to ek hi deploy me sab aa jayega.
+10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" > "Deploy latest commit". **1 Jan 2027, subah 10:35 tak nahi hua tha, isi wajah se phone me update nahi aaya.** Isse pehle Round 5 ke fix trial branch me daalne ki haan de dein, to ek hi deploy me sab aa jayega.
 
 ### Zaroori nahi, sirf sujhav
 
@@ -374,7 +374,7 @@ Kami app me nahi hai. Trial server naya hua hi nahi.
 | Phone me padi APK 1.0.3 | 29 Dec 2026, raat 10:42 se 10:59 baje |
 | Trial branch ka naya code (`7fb50dd`) | 1 Jan 2027, subah 6:44 baje |
 
-Server ke paas jo update hai wo phone wali app se bhi purana hai, isliye app sahi hi kuch nahi dikhati. Server 1 Jan ko subah 9:51 baje tak nahi badla tha: "Manual Deploy" ya to dabaya nahi gaya, ya safal nahi hua. Trial server ko sirf dekha hai, badla kuch nahi.
+Server ke paas jo update hai wo phone wali app se bhi purana hai, isliye app sahi hi kuch nahi dikhati. Server 1 Jan ko subah 10:35 baje tak nahi badla tha: "Manual Deploy" ya to dabaya nahi gaya, ya safal nahi hua. Trial server ko sirf dekha hai, badla kuch nahi.
 
 ## Saboot ki update ka raasta theek hai
 
@@ -384,6 +384,8 @@ Ye sab mere apne local server par hua, jise emulator "trial server" samajh raha 
 2. Update ki 52 me se 52 files teeno app ke liye sahi download hui.
 3. `downloads/` wali asli APK 1.0.3, Android 7.0 emulator par: teeno app ne update khud dhoondha, "New version is ready" dikhaya, "Restart now" se naya version chala. "Later" dabane par agli baar kholte hi naya version chala. Login aur chalu order bane rahe.
 4. Aage ke deploy bhi aazmaye (issue 118): wahi commit dobara deploy karna, download beech me tootna, purane code par wapas jaana, aur sirf docs badalna. Ab phone charon me sahi chalta hai.
+5. Aakhri code par phir se: teeno app ka data mita kar APK 1.0.3 ko naya jaisa kiya. Teeno ne aakhri version liya aur us par chali.
+6. Deploy se trial ka data nahi mitega: 29 Dec wale version ke banaye database par naya version chalaya. 26 users aur 402 orders bane rahe, purane login se 52 page khule, aur purane version par diya order naye version par deliver hua. Purani restaurant app (4 ank wala code) bhi login karti hai.
 
 **Phone me kaise pehchanein:** app me Settings ki aakhri line "App version of ..." dekhein. 29 Dec dikhe to purana version hai, naye update ke baad nayi tareekh dikhegi. Ye line ho hi nahi to purani APK lagi hai: `downloads/` se 1.0.3 daalein.
 
