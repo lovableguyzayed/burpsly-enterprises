@@ -16,7 +16,7 @@ async function look() {
     last = Date.now();
     if (!(await Updates.checkForUpdateAsync()).isAvailable || !(await Updates.fetchUpdateAsync()).isNew) return;
     ready = true;
-    if (askStore.get().ask) return; // never replace a question that is open
+    while (askStore.get().ask) await new Promise((done) => setTimeout(done, 2000)); // never replace a question that is open
     if (await confirm({ title: 'New version is ready', body: 'Restart the app to use it. If you choose Later, it starts the next time you open the app.', ok: 'Restart now', cancel: 'Later' })) await Updates.reloadAsync();
   } catch { /* offline or no update: try again later */ } finally { busy = false; }
 }
