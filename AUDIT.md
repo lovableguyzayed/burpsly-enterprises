@@ -9,11 +9,12 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 
 ## Abhi ki sthiti (yahan se aage shuru karein)
 
-- **Faisla:** trial ke liye taiyar. Asli grahakon ke liye tab, jab SMS ki key lag jaye aur asli Android phone par ek baar jaanch ho jaye. Online payment ke liye Razorpay ki key bhi chahiye; tab tak cash order chalte hain.
+- **Faisla:** trial ke liye taiyar. Asli grahakon ke liye tab, jab SMS ki key lag jaye aur asli phone par ek baar jaanch ho jaye (Android emulator par asli APK chal chuki hai, Round 5). Online payment ke liye Razorpay ki key bhi chahiye; tab tak cash order chalte hain.
 - User ne 31 Dec 2026 ko "IMPLEMENT KARO" likha, phir 11, 14 aur issue 49 par "haan, teeno bana do". **Saare 14 samples app me ban gaye**, har ek me "Meri salah" wala design (neeche "Round 3" aur "Round 4"). Purani screen, sample aur asli app ek saath: `docs/ui-samples/index.html`.
-- Issues 1 se 107: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) aur 95 (asli phone) yahan test nahi ho paye. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
+- Issues 1 se 117: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) yahan test nahi ho paya. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
 - Automatic tests: 82 me se 82 pass (32 purane, 50 naye). Type check saaf. Charon web apps bane.
-- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par **saare badlav usme hain**, issue 107 tak, round 4 bhi. Aage koi naya badlav wahan daalne se pehle phir poochna hai. **Trial server abhi purana hi hai.** Wo tab badlega jab user Render par "Manual Deploy" dabaye (auto deploy band hai). Phone ke apps (APK 1.0.3) uske baad khud update maangenge, nayi APK nahi chahiye.
+- **Phone me update kyun nahi aaya (1 Jan 2027):** trial server abhi bhi 29 Dec raat 9:55 baje wala version chala raha hai. Wo APK 1.0.3 se purana hai, isliye apps sahi hi kuch nahi dikhate. Render par `burpsly-demo` me "Manual Deploy" > "Deploy latest commit" karna hai (auto deploy band hai). Poori baat: "Round 5".
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par issue 107 tak sab usme hai. **Round 5 ke fix (108 se 117) abhi sirf `claude/festive-bohr-47fa1b` me hain.** Trial branch me daalne se pehle user ki haan chahiye. Nayi APK nahi chahiye, ye sab update se phone me pahunchega.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -32,7 +33,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Ek restaurant mana kare, order cancel ho | Kaam karta hai | 12 alag halat me teeno apps ki screens dekhi, sab bina refresh badli |
 | Live tracking aur "Share live location" wala page | Kaam karta hai | Browser; internet tod kar aur jod kar bhi |
 | Naya restaurant aur naya rider: shuru se approval tak | Kaam karta hai | Browser |
-| Photo upload: camera ya gallery (logo, item, documents, profile) | Kaam karta hai | Browser, server ke asli suraksha niyam ke saath. Asli phone ka camera aur ijazat: Test nahi ho paya |
+| Photo upload: camera ya gallery (logo, item, documents, profile) | Kaam karta hai | Browser, aur asli Android app me (emulator): ijazat dena aur mana karna, camera, kaatna, gallery. Profile, dish aur rider ka licence server tak pahunche. Trial par abhi toota hua hai (issue 108), deploy ke baad chalega |
 | Kamai, withdrawal, settlement, rider wallet | Kaam karta hai | Browser + test |
 | Admin panel (14 pages), 4 roles, reports, CSV | Kaam karta hai | Browser; 411 orders, ₹1,00,715 database se barabar |
 | Invoice PDF | Kaam karta hai | PDF khuli |
@@ -42,8 +43,10 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 | Online payment aur refund | Test nahi ho paya (asli Razorpay) | Nakli Razorpay ke saath poora chala: payment, cancel, refund |
 | OTP ka SMS | Test nahi ho paya (asli SMS) | Nakli MSG91 ke saath chala. Key chahiye |
 | Google login | Test nahi ho paya (asli Google) | Nakli Google ke saath chala: naya account, purane account se jodna, galat email. Key chahiye |
-| Map ki tasveer | Test nahi ho paya | Is computer se map server band hai. Nishaan aur naam sahi jagah dikhe |
-| Android phone, Safari, Firefox | Test nahi ho paya | Yahan sirf Chromium browser hai |
+| Map ki tasveer | Test nahi ho paya | Is computer se map server band hai. Nishaan, raasta aur naam sahi jagah dikhe, Android app me bhi |
+| Phone ke apps ka apne aap update | Kaam karta hai | Android emulator, asli APK 1.0.3: teeno app ne update khud dhoondha, "Restart now" aur "Later" dono chale, login bana raha |
+| Android app (APK) | Kaam karta hai | Android 7.0 emulator, chhoti screen (360 × 640): teeno app me login, order, pickup code, delivery, form, chat, Hindi, account delete ("Round 5") |
+| Asli phone, naye Android version, Safari, Firefox | Test nahi ho paya | Yahan sirf Chromium browser aur Android 7.0 ka emulator hai |
 | App band ho tab notification | Missing | Firebase account chahiye |
 | Account delete (customer, restaurant, rider) | Kaam karta hai | Browser + 6 test: chalu order, haath ka cash, baaki paisa, galat code, aur Google Play ke liye web link |
 | Phone me pade purane apps, naye server ke saath | Kaam karta hai | Purane version (`492c159`) ke teeno apps se poora order chala, saare page khule |
@@ -67,14 +70,14 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 
 1. Keys: SMS (MSG91 ya Twilio), Razorpay, Google login. Server ki settings me daalni hain, chat me nahi. Inke bina asli OTP aur online payment nahi chalenge.
 2. Firebase account: app band hone par order ki khabar ke liye. Iske baad naya APK banega.
-3. Asli Android phone par ek baar jaanch: map, vibration, location, camera aur uski ijazat, photo kaatna. Camera khula ho aur Android app band kar de to photo dobara leni pad sakti hai; tab gallery se chunein.
+3. Asli phone par ek baar jaanch: map ki tasveer, vibration, asli location, call. Camera, ijazat aur photo kaatna Android emulator par chal chuke hain. Camera khula ho aur Android app band kar de to photo dobara leni pad sakti hai; tab gallery se chunein.
 4. Faisla: online order ka payment adhura chhoot jaye to coupon 30 minute tak us order me phansa rehta hai. Payment ka tarika bina pooche nahi badla.
 5. Faisla: khana uthne ke baad admin order cancel kare to restaurant aur rider ko paisa milega ya nahi. Abhi nahi milta.
 6. Faisla: account delete karke usi number se naya account banane par pehle order ka offer, coupon aur invite ke points dobara mil sakte hain. Rokna ho to delete ke baad bhi number ki ek pehchaan rakhni padegi. Abhi nahi rakhte.
 7. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
 8. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 9. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" dabana. Saara naya code trial branch me pahunch chuka hai.
+10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" > "Deploy latest commit". **1 Jan 2027, subah 9:51 tak nahi hua tha, isi wajah se phone me update nahi aaya.** Isse pehle Round 5 ke fix trial branch me daalne ki haan de dein, to ek hi deploy me sab aa jayega.
 
 ### Zaroori nahi, sirf sujhav
 
@@ -313,7 +316,7 @@ Aakhir me: naye apps se poora order (galat code, double tap, rating, admin tak) 
 | 92 | Medium | Logic | `services/orders.ts` | Theek usi pal hold par rakhe gaye restaurant ko bhi naya order mil sakta tha | Order jise koi nahi banayega | **Theek.** Test |
 | 93 | Low | Functionality | Web app: Google login | Google ka jawab der se aaye to login page par hi atka rehta tha (code padh kar mila) | Dobara login karna padta | Theek kiya. Asli Google ke bina: Test nahi ho paya |
 | 94 | High | Backend (security) | Photo upload, `services/photo.ts` | Phone apni photo me khinchne ki jagah (GPS), samay aur phone ka naam chhupa kar likhta hai. Android app se bheji photo isi tarah khule folder me rakhi jati thi | Koi bhi photo download karke ghar ki jagah nikal sakta tha | **Theek.** Test: 13 tarah ki photo, aur asli upload. Pehle se rakhi photos waisi hi hain, faisla chahiye. Asli phone par Test nahi ho paya |
-| 95 | Medium | Functionality | Rider: Documents (Android) | Kaagaz ki photo hamesha 4:3 me kat jati thi | Kinare kat jate, document reject ho sakta tha | Theek kiya (sample 10). Asli phone par Test nahi ho paya |
+| 95 | Medium | Functionality | Rider: Documents (Android) | Kaagaz ki photo hamesha 4:3 me kat jati thi | Kinare kat jate, document reject ho sakta tha | **Theek** (sample 10). Android emulator: licence ki photo camera se bina kaate gayi (Round 5) |
 | 96 | Low | Functionality | Photo wale form | Photo jaate waqt "Save" dabane par kuch nahi hota tha, message bhi nahi | Lagta hai button kharab hai | **Theek.** Browser |
 | 97 | Low | UI | Sab apps | Khuli sheet ke peeche message chhup jata tha; sawaal ka dabba sheet ke neeche khul sakta tha | Error dikhta hi nahi | **Theek.** Browser |
 | 98 | Medium | Logic | Restaurant: Home, Earnings | Aaj ab tak ki kamai kal ke poore din se, aur chalu hafta, mahina, saal pichhle poore wale se milaya jata tha | Har subah ghata dikhta tha | **Theek.** Test (purane code par fail) |
@@ -354,3 +357,65 @@ User ne likha: "haan, teeno bana do". Teeno bane, asli app sample se milayi, phi
 Aakhir me, isi code par: 82 me se 82 test pass; type check saaf; naye apps se poora order (galat code, double tap, rating, admin tak) pass; teeno app ke 81 page English (360 aur 390 px) aur 81 page Hindi (320 px), admin ke 14 page: kuch kata ya toota nahi.
 
 **Trial ka update dobara aazmaya** (Render wali build aur start command, purane version ke data par, isi computer par): 401 orders waise hi rahe, teeno phone update bane aur APK 1.0.3 ke engine se mel khate hain, purani restaurant app `1234` se aur nayi `123456` se login hui. Asli trial server ko haath nahi lagaya.
+
+---
+
+# Round 5: phone me update nahi aaya, aur asli Android app ki jaanch (1 Jan 2027)
+
+User ne likha: "3 no application me abhi bhi update nahi aya hai".
+
+## Vajah
+
+Kami app me nahi hai. Trial server naya hua hi nahi.
+
+| Kya | Kab bana |
+|---|---|
+| Trial server par chal raha version (`de41c42`) aur uske paas pada update | 29 Dec 2026, raat 9:55 baje |
+| Phone me padi APK 1.0.3 | 29 Dec 2026, raat 10:42 se 10:59 baje |
+| Trial branch ka naya code (`7fb50dd`) | 1 Jan 2027, subah 6:44 baje |
+
+Server ke paas jo update hai wo phone wali app se bhi purana hai, isliye app sahi hi kuch nahi dikhati. Server 1 Jan ko subah 9:51 baje tak nahi badla tha: "Manual Deploy" ya to dabaya nahi gaya, ya safal nahi hua. Trial server ko sirf dekha hai, badla kuch nahi.
+
+## Saboot ki update ka raasta theek hai
+
+Ye sab mere apne local server par hua, jise emulator "trial server" samajh raha tha:
+
+1. Render jaisa build (wahi command, Node 22.18.0) bina error bana.
+2. Update ki 52 me se 52 files teeno app ke liye sahi download hui.
+3. `downloads/` wali asli APK 1.0.3, Android 7.0 emulator par: teeno app ne update khud dhoondha, "New version is ready" dikhaya, "Restart now" se naya version chala. "Later" dabane par agli baar kholte hi naya version chala. Login aur chalu order bane rahe.
+
+**Phone me kaise pehchanein:** app me Settings ki aakhri line "App version of ..." dekhein. 29 Dec dikhe to purana version hai, naye update ke baad nayi tareekh dikhegi. Ye line ho hi nahi to purani APK lagi hai: `downloads/` se 1.0.3 daalein.
+
+## Asli Android app me kya chala kar dekha
+
+| App | Kya kiya |
+|---|---|
+| Teeno | Phone ke keyboard se login aur OTP, logout, dobara login, app band karke kholna, update lena |
+| Customer | Paanchon tab, restaurant, item, cart, delivery instructions, order lagana, apni wajah likh kar cancel karna, tracking map, pata likhna, copy aur share, profile photo, support chat, naya account banana aur delete karna (galat code bhi), phone ka Back button, Hindi |
+| Restaurant | Paanchon tab, order ka page aur map, call button, "Reject" ka sawaal, pickup code, dish ki photo, nayi dish jodna, Analysis, bina internet wali patti, phone ka Back button |
+| Rider | Document ki photo, naya order apne aap aana, lena, restaurant pahunchna, pickup, delivery code (galat aur sahi), poora karna, location ki ijazat dena aur mana karna |
+
+Nahi ho paya: asli phone, Android 7.0 ke alawa koi version, asli GPS jagah (emulator me Google Play services nahi hai), map ki tasveer, asli SMS, Google aur WhatsApp login, online payment.
+
+## Issues (round 5)
+
+Ye kamiyan browser me dikhti hi nahi, isliye pehle nahi mili.
+
+| # | Priority | Type | File / screen | Kya dikkat aur vajah | User par asar | Status |
+|---|---|---|---|---|---|---|
+| 108 | High | Functionality | `packages/mobile/src/api.ts` `upload` | Phone ki app se ek bhi photo server tak nahi jati thi. Phone ka `fetch` asli file maangta hai, app use sirf file ka pata de rahi thi | Logo, dish, profile aur rider ke documents phone se nahi ja sakte the. Naye rider ka approval atak jata | **Theek.** Android app: profile photo (camera, kaatna), dish ki photo (gallery) aur rider ka licence server tak pahunche |
+| 109 | Medium | Functionality | `packages/mobile/src/api.ts` `api` | Bhejne me koi bhi galti ho, app "No internet connection" bolti thi | Asli vajah chhup jati, user internet dhoondhta rehta | **Theek.** Ab sirf network ki galti ko internet ki galti kaha jata hai |
+| 110 | Medium | Functionality | `packages/mobile/src/updates.ts` | Update aate waqt koi aur sawaal khula ho to "New version is ready" dikhta hi nahi tha | Update aa kar bhi pata nahi chalta | **Theek.** Android app: "Log out?" khula tha, use band karte hi update wala sawaal aaya |
+| 111 | High | Functionality | Neeche se khulne wale box: restaurant ka pickup code, "Delivery instructions" | Keyboard khud nahi khulta tha. Android 7 par khane ko chhoone se bhi nahi | Restaurant pickup code likh hi nahi pata, order wahin ruk jata | **Theek.** Android app: keyboard khud khulta hai, aur band karke dobara chhoone par bhi |
+| 112 | Medium | UI | Restaurant ke form ("Add New Item"), rider ka delivery OTP, apni wajah likhne wala box | Chhoti screen par keyboard ke peeche Save button, OTP ke dabbe ya box ke button chhup jate the | Keyboard band kiye bina kaam poora nahi hota | **Theek.** Teeno jagah Android app me dekha |
+| 113 | Medium | UI | Rider login, Documents, account delete, restaurant ka order page aur Analysis, customer ka restaurant page | Page ka aakhri hissa phone ke apne buttons ke peeche reh jata tha | Aakhri line, card ya button nahi dikhta | **Theek.** Android app |
+| 114 | Medium | UI | Kai pages | Phone ki ghadi aur battery safed page par safed thi. Scroll karne par likhai ghadi ke peeche chali jati thi | Samay nahi dikhta, likhai gad-mad | **Theek.** Ghadi ke peeche page ke rang ki patti rehti hai |
+| 115 | Medium | Functionality | `server/public/map.js` | Map ki file nayi likhai me thi. Jis phone ka WebView kabhi update nahi hua, wahan map poora khali aata tha | Rider ko raasta aur customer ko tracking nahi dikhti | **Theek.** Chromium 51 wale WebView me nishaan, raasta aur naam dikhe |
+| 116 | Low | Functionality | Customer aur rider ka OTP page, restaurant ka pickup code | Keyboard ka ✓ dabane par kuch nahi hota tha | Ek fizool kadam | **Theek.** Android app, aur browser me Enter se |
+| 117 | Low | UI | Rider ka kaam wala page, "Order Placed" | Agla kadam page ke beech se khulta tha, naam aur pata upar chhup jate the. 360 px par "Confirmed" do line me toot jata tha | Chhoti pareshani | **Theek.** Android app |
+
+Aakhir me, isi code par: 82 me se 82 test pass, type check saaf, charon web apps bane, browser me do restaurants ka poora order (galat code, double tap, rating, admin tak) pass. Purane aur naye web version ke 154 page ki tasveerein mila kar dekhi (78 English 390 px, 76 Hindi 360 px): look nahi badla.
+
+## Look ki chhoti baatein (bina sample ke nahi chhui)
+
+Sirf chhoti screen (360 px) par: rider ke Home par upar ke do card alag unchai ke hain; rider login me "Mobile number" ka halka likha hua kat jata hai; customer login me keyboard khulne par "Continue" aadha chhup jata hai (keyboard ka ✓ chalta hai).
