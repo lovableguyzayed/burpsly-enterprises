@@ -14,7 +14,7 @@ Log: customer, restaurant owner, rider aur admin (Super Admin, Ops, Finance, Sup
 - Issues 1 se 118: **sab thik kiye. Critical, High, Medium ya Low: ek bhi khula nahi.** 93 (asli Google) yahan test nahi ho paya. Jo bacha hai wo user ke faisle, keys aur asli phone ki jaanch hai ("Aage kya chahiye").
 - Automatic tests: 82 me se 82 pass (32 purane, 50 naye). Type check saaf. Charon web apps bane.
 - **Phone me update kyun nahi aaya (1 Jan 2027):** trial server abhi bhi 29 Dec raat 9:55 baje wala version chala raha hai. Wo APK 1.0.3 se purana hai, isliye apps sahi hi kuch nahi dikhate. Render par `burpsly-demo` me "Manual Deploy" > "Deploy latest commit" karna hai (auto deploy band hai). Poori baat: "Round 5".
-- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par issue 107 tak sab usme hai. **Round 5 ke fix (108 se 118) abhi sirf `claude/festive-bohr-47fa1b` me hain.** Trial branch me daalne se pehle user ki haan chahiye. Nayi APK nahi chahiye, ye sab update se phone me pahunchega.
+- Trial branch `claude/gracious-keller-33dj4h`: user ki haan ("Ok karo", 31 Dec 2026 aur 1 Jan 2027) par issue 118 tak sab usme hai (Round 5 ke 11 fix bhi). Nayi APK nahi chahiye: Render par deploy ke baad ye sab update se phone me pahunchega.
 
 ### Feature table (abhi, saare fix ke baad)
 
@@ -77,7 +77,7 @@ Admin ke 65 alag jawab purane aur naye code se milaye: 0 farq.
 7. Faisla: pehle upload hui photos. Unme khinchne ki jagah (GPS) chhupi ho sakti hai (issue 94), aur badle hue purane documents aur profile photos bhi server par padi hain. Unhe saaf ya delete karna hai? Data ka mamla hai, isliye pooche bina haath nahi lagaya. Trial server par ye sawaal nahi banta: wahan upload hui files har restart par khud mit jati hain. Ye tabhi lagu hai jab koi asli server pehle se chal raha ho.
 8. Terms aur Privacy ki likhai vakeel se dikhwana. Privacy me account delete wala hissa naya hai.
 9. Play Store ke "Data safety" form me account delete ka pata dena: `<server>/app/customer/delete-account`, rider app ke liye `/app/rider/delete-account`, restaurant app ke liye `/app/restaurant/delete-account`.
-10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" > "Deploy latest commit". **1 Jan 2027, subah 10:35 tak nahi hua tha, isi wajah se phone me update nahi aaya.** Isse pehle Round 5 ke fix trial branch me daalne ki haan de dein, to ek hi deploy me sab aa jayega.
+10. Trial server ko naya karna: Render par service `burpsly-demo` khol kar "Manual Deploy" > "Deploy latest commit". **1 Jan 2027, dopahar 12:19 tak nahi hua tha, isi wajah se phone me update nahi aaya.** Issue 118 tak ka sab kuch trial branch me hai, isliye ek hi deploy kaafi hai.
 
 ### Zaroori nahi, sirf sujhav
 
@@ -374,7 +374,7 @@ Kami app me nahi hai. Trial server naya hua hi nahi.
 | Phone me padi APK 1.0.3 | 29 Dec 2026, raat 10:42 se 10:59 baje |
 | Trial branch ka naya code (`7fb50dd`) | 1 Jan 2027, subah 6:44 baje |
 
-Server ke paas jo update hai wo phone wali app se bhi purana hai, isliye app sahi hi kuch nahi dikhati. Server 1 Jan ko subah 10:35 baje tak nahi badla tha: "Manual Deploy" ya to dabaya nahi gaya, ya safal nahi hua. Trial server ko sirf dekha hai, badla kuch nahi.
+Server ke paas jo update hai wo phone wali app se bhi purana hai, isliye app sahi hi kuch nahi dikhati. Server 1 Jan ko dopahar 12:19 baje tak nahi badla tha: "Manual Deploy" ya to dabaya nahi gaya, ya safal nahi hua. Trial server ko sirf dekha hai, badla kuch nahi.
 
 ## Saboot ki update ka raasta theek hai
 
