@@ -118,5 +118,4 @@ export function TabBar({ tabs, active, onPress, rounded }: { tabs: Omit<TabDef, 
 }
 /** Bell with a dot when something is new. */
 export const Bell = ({ c = 'text' }: { c?: Color }) => { const n = unread.use(); return <Tap label={n ? t('Notifications, {n} new', { n }) : 'Notifications'} onPress={() => nav.navigate('Notifications')}><Icon name="bell-outline" size={27} c={c} />{n ? <View style={{ position: 'absolute', right: 1, top: 1, width: 9, height: 9, borderRadius: 5, backgroundColor: c === 'white' ? color.orange : '#E5322D', borderWidth: 1, borderColor: c === 'white' ? color.header : '#fff' }} /> : null}</Tap>; };
-export const Bar = ({ light }: { light?: boolean }) => <StatusBar style={light ? 'light' : 'dark'} />;
 export const isWeb = Platform.OS === 'web';

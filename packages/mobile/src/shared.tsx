@@ -1,7 +1,6 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appId, del, patch, post, put, serverIsFixed, session, setLanguage, setServer, signOut, updateUser } from './api';
 import { DeleteAccount, DeleteCode } from './closing';
 import { call, google } from './device';
@@ -56,9 +55,8 @@ export const LegalLine = ({ join = 'and' }: { join?: string }) => {
 export function ServerAddress() {
   const [url, setUrl] = useState(session.get().server);
   const { busy, run } = useAction();
-  const { top } = useSafeAreaInsets();
   
-  return <Screen style={{ paddingTop: top + 48 }}><Txt v="h1">Server address</Txt><Txt c="text2">Enter the address of your Burpsly server. The phone and the server must be on the same network, or the server must be on the internet.</Txt>
+  return <Screen style={{ paddingTop: 48 }}><Txt v="h1">Server address</Txt><Txt c="text2">Enter the address of your Burpsly server. The phone and the server must be on the same network, or the server must be on the internet.</Txt>
     <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.10:4000" />
     <Btn title="Connect" busy={Boolean(busy)} disabled={url.trim().length < 4} onPress={() => run('go', async () => { try { await setServer(url.trim()); } catch { throw new Error('No Burpsly server was found at this address'); } toast('Connected'); if (nav.isReady() && nav.canGoBack()) nav.goBack(); })} /></Screen>;
 }

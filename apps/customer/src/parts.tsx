@@ -48,7 +48,7 @@ export function Timeline({ order }: { order: any }) {
     <View key={k} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
       {i > 0 ? <View style={{ position: 'absolute', top: 14, left: '-28%', width: '56%', borderTopWidth: 1.6, borderStyle: 'dashed', borderColor: done ? color.success : '#D3D9DC' }} /> : null}
       <Round size={29} icon={i < at || (i === 0 && done) ? 'check-bold' : icon} iconSize={16} c={done ? 'white' : 'text2'} bg={done ? 'bright' : 'grey'} />
-      <Txt v={i === at ? 'tiny' : 'tiny'} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 11 }}>{time(order.times[k])}</Txt> : null}
+      <Txt v="tiny" fit={!STATUS[k].includes(' ')} c={done ? 'text' : 'text2'} style={x.textC}>{STATUS[k]}</Txt>{order.times[k] && done ? <Txt v="tiny" c={i === at ? 'primary' : 'text2'} style={{ fontSize: 11 }}>{time(order.times[k])}</Txt> : null}
     </View>); })}</View>;
 }
 

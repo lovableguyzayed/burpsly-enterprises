@@ -42,7 +42,7 @@ function PickupCode({ part, base, onClose, onDone }: { part: { id: number; arriv
   const check = () => run('verify', async () => { try { onDone(await post(`${base}/orders/${part!.id}/verify-pickup`, { code })); toast('The rider is confirmed. Hand over the food.'); } catch (e: any) { setError(e.message); setCode(''); } }); // a sheet covers the messages of the page, so the error stands here
   return <Sheet open={Boolean(part)} onClose={onClose} title="Verify pickup code" footer={<Btn tall title="Verify" busy={Boolean(busy)} disabled={code.length < 4} onPress={check} />}>
     <Txt v="t15" c="text2">{part?.arrived ? 'Ask the rider for the 4-digit code and enter it here.' : 'The rider gets the 4-digit code after arriving here. Ask for it then.'}</Txt>
-    <Otp length={4} value={code} onChange={(s) => { setError(null); setCode(s); }} error={Boolean(error)} />{error ? <Txt c="error">{error}</Txt> : null}</Sheet>;
+    <Otp length={4} value={code} onChange={(s) => { setError(null); setCode(s); }} onDone={check} error={Boolean(error)} />{error ? <Txt c="error">{error}</Txt> : null}</Sheet>;
 }
 const Confirmed = () => <View style={[x.row, x.g10, x.flex]}><Icon name="check-circle" size={26} c="success" /><Txt v="t14B" c="primary" style={x.flex}>The rider is confirmed. Hand over the food.</Txt></View>;
 
@@ -148,7 +148,7 @@ export function Order() {
   const buttons = !p ? null : isNew ? <Stick>{no}{main('accept', 'Accept', 'check', t('Order #{no} accepted', { no: p.no }), { minutes: ready })}</Stick>
     : cooking ? <Stick>{p.arrivedAt ? null : no}{p.status === 'accepted' ? main('preparing', 'Mark as Preparing', 'silverware-fork-knife', 'Marked as preparing') : main('ready', 'Mark as Ready', 'check', 'Marked as ready')}</Stick>
     : p.status === 'ready' ? <Stick>{p.pickupVerified ? <Confirmed /> : <Btn tall icon="shield-check-outline" title="Verify pickup code" style={x.flex} disabled={off} onPress={() => setVerify(true)} />}</Stick> : null;
-  return <><GreenPage cover={0} header={<Header green v="t23" title={p ? t('Order #{no}', { no: p.no }) : 'Order Details'} right={p ? <StatusTag white s={p.status} /> : undefined} />} refresh={d} footer={buttons} style={{ paddingHorizontal: 14, paddingTop: 14 }}><Bar light />
+  return <><GreenPage alone cover={0} header={<Header green v="t23" title={p ? t('Order #{no}', { no: p.no }) : 'Order Details'} right={p ? <StatusTag white s={p.status} /> : undefined} />} refresh={d} footer={buttons} style={{ paddingHorizontal: 14, paddingTop: 14 }}><Bar light />
     <Load from={d} page offline="Your orders are safe. Please check the connection and try again." wait={<><Box><Skel w="50%" h={26} /></Box><Box style={x.g12}><Skel w="30%" /><Skel h={48} /><Skel h={48} /><Skel /></Box><Box style={x.g12}><Skel h={42} /><Skel h={42} /></Box></>}>{body}</Load></GreenPage>
     <PickSheet open={pick && (isNew || cooking)} onClose={() => setPick(false)} title="Ready in" value={isNew ? ready : undefined} options={[...new Set([...TIMES, ...(isNew ? [ready] : [])])].sort((a, b) => a - b).map((m) => ({ value: m, label: t('{n} minutes', { n: m }) }))} onPick={(m) => (isNew ? setMinutes(m) : act('ready-time', { minutes: m }, 'The ready time was changed'))} />
     <PickupCode part={verify && p?.status === 'ready' && !p.pickupVerified ? { id: p.id, arrived: Boolean(p.arrivedAt) } : null} base={base!} onClose={() => setVerify(false)} onDone={(r) => { setVerify(false); d.setData(r); }} /></>;

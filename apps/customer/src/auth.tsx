@@ -2,14 +2,13 @@ import { BackBtn, backTo, Bar, Btn, cleanPhone, Field, GoogleG, googleSignIn, Le
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** People who sign in while browsing return to where they were. New people first enter their name. */
 export function afterLogin(isNew: boolean) {
   if (isNew) resetTo('EditProfile', { first: true });
   else resetTo('Tabs');
 }
-const TopRow = () => { const { top } = useSafeAreaInsets(); return <View style={[x.between, { paddingTop: top + 8 }]}><BackBtn /><Tap onPress={() => (nav.canGoBack() && nav.getRootState()!.routes.some((r) => r.name === 'Tabs') ? backTo('Tabs') : resetTo('Tabs'))} label="Skip"><Txt v="big" c="primary">Skip</Txt></Tap></View>; };
+const TopRow = () => <View style={[x.between, { paddingTop: 8 }]}><BackBtn /><Tap onPress={() => (nav.canGoBack() && nav.getRootState()!.routes.some((r) => r.name === 'Tabs') ? backTo('Tabs') : resetTo('Tabs'))} label="Skip"><Txt v="big" c="primary">Skip</Txt></Tap></View>;
 
 export function Login() {
   const go = useNavigation<any>(), { width } = useWindowDimensions();
@@ -34,7 +33,7 @@ export function VerifyOtp() {
   return <Screen style={{ paddingHorizontal: 24, gap: 16, flexGrow: 1 }}><Bar /><TopRow />
     <View style={x.mt16}><Txt v="hero">{t('Enter')} <Txt v="hero" c="primary">OTP</Txt></Txt><Txt v="big" c="text2" style={x.mt8}>We have sent a 6 digit OTP to</Txt></View>
     <View style={x.between}><Txt raw v="title">{`+91 ${phoneText(phone)}`}</Txt><Tap label="Change" onPress={() => go.goBack()}><Txt v="big" c="primary">Change</Txt></Tap></View>
-    <Otp length={6} value={code} error={Boolean(o.error)} onChange={(c) => { setCode(c); o.clear(); }} />{o.error ? <Txt c="error" style={x.textC}>{o.error}</Txt> : null}
+    <Otp length={6} value={code} error={Boolean(o.error)} onChange={(c) => { setCode(c); o.clear(); }} onDone={() => verify()} />{o.error ? <Txt c="error" style={x.textC}>{o.error}</Txt> : null}
     <View style={[x.row, x.center, x.g4, x.mt8]}>{o.left ? <><Txt v="big" c="text2">Resend OTP in</Txt><Txt raw v="bigB" c="primary">{o.clock}</Txt></> : <Tap label="Resend OTP" onPress={() => { setCode(''); o.resend(); }}><Txt v="bigB" c="primary">Resend OTP</Txt></Tap>}</View>
     <Btn title="Verify OTP" big busy={o.busy === 'verify'} disabled={code.length < 6} onPress={() => verify()} style={x.mt8} />
     <View style={{ flexGrow: 1 }} /><LegalLine />

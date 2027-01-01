@@ -1,4 +1,4 @@
-import { Bar, color, createStore, get, Icon, nav, openTab, post, resetTo, ring, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
+import { Bar, color, createStore, get, Icon, nav, openTab, post, resetTo, ring, Screen, t, Tap, Txt, useLive, whereAmI, x, type Color } from '@burpsly/mobile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -35,12 +35,11 @@ export const CallRound = ({ dark, onPress }: { dark?: boolean; onPress: () => vo
 export function DarkPage({ title, sub, onCall, children, sheet = true }: { title: string; sub: string; onCall: () => void; children: ReactNode; sheet?: boolean }) {
   const { top, bottom } = useSafeAreaInsets();
   return <View style={x.page}><Bar light /><View style={{ paddingTop: top + 8, paddingBottom: sheet ? 34 : 44, backgroundColor: color.dark }}><View style={[x.row, x.limit, x.g16, { paddingHorizontal: 12 }]}><Back c="white" /><View style={x.flex}><Txt raw v="title" c="white">{title}</Txt><Txt c="white">{sub}</Txt></View><CallRound dark onPress={onCall} /></View></View>
-    <View style={[x.flex, x.limit, { marginTop: sheet ? -20 : -30, borderTopLeftRadius: sheet ? 26 : 0, borderTopRightRadius: sheet ? 26 : 0, backgroundColor: sheet ? color.bg : 'transparent', overflow: 'hidden' }]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + 16 }}>{children}</ScrollView></View></View>;
+    <View style={[x.flex, x.limit, { marginTop: sheet ? -20 : -30, borderTopLeftRadius: sheet ? 26 : 0, borderTopRightRadius: sheet ? 26 : 0, backgroundColor: sheet ? color.bg : 'transparent', overflow: 'hidden' }]}><ScrollView key={sub} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + 16 }}>{children}</ScrollView></View></View>;
 }
 export function LightPage({ title, sub, onCall, children }: { title: string; sub: string; onCall?: () => void; children: ReactNode }) {
-  const { top, bottom } = useSafeAreaInsets();
-  return <View style={x.page}><Bar /><View style={[x.bb, { paddingTop: top + 8, paddingBottom: 12 }]}><View style={[x.row, x.limit, { paddingHorizontal: 12 }]}><View style={{ width: 48 }}><Back /></View><View style={[x.flex, x.center]}><Txt raw v="title">{title}</Txt><Txt c="text2">{sub}</Txt></View><View style={{ width: 48 }}>{onCall ? <CallRound onPress={onCall} /> : null}</View></View></View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[x.limit, { padding: 20, gap: 16, paddingBottom: bottom + 20 }]}>{children}</ScrollView></View>;
+  const { top } = useSafeAreaInsets();
+  return <Screen key={sub} style={{ padding: 20, paddingBottom: 20, gap: 16 }} header={<><Bar /><View style={[x.bb, { paddingTop: top + 8, paddingBottom: 12 }]}><View style={[x.row, x.limit, { paddingHorizontal: 12 }]}><View style={{ width: 48 }}><Back /></View><View style={[x.flex, x.center]}><Txt raw v="title">{title}</Txt><Txt c="text2">{sub}</Txt></View><View style={{ width: 48 }}>{onCall ? <CallRound onPress={onCall} /> : null}</View></View></View></>}>{children}</Screen>;
 }
 /** Pickup and drop joined by a dashed line. */
 export function Stops({ pickups, drop, pickupKm, dropKm, dark, colors, notes }: { pickups: string[]; drop: string; pickupKm: number; dropKm: number; dark?: boolean; colors: [string, string]; notes?: [string, string] }) {

@@ -1,5 +1,5 @@
 import { askReason, cache, Chip, color, createStore, dateTime, Empty, Header, Icon, Loader, logout, nav, openTab, PAD, post, remember, ring, rs, Screen, session, t, Tap, toast, Txt, useData, useLive, x, type Color } from '@burpsly/mobile';
-import React, { useEffect, useRef, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,16 +25,17 @@ export function Watch() {
 }
 
 /** Page with the green top and a first card that overlaps it, as drawn. */
-export function GreenPage({ header, children, refresh, footer, style, cover = 38, onEnd }: { header: ReactNode; children: ReactNode; refresh?: { refreshing: boolean; refresh: () => void }; footer?: ReactNode; style?: StyleProp<ViewStyle>; cover?: number; onEnd?: () => void }) {
+export function GreenPage({ header, children, refresh, footer, style, cover = 38, onEnd, alone }: { header: ReactNode; children: ReactNode; refresh?: { refreshing: boolean; refresh: () => void }; footer?: ReactNode; style?: StyleProp<ViewStyle>; cover?: number; onEnd?: () => void; /** Without the tabs below it: the end stays above the phone's own buttons. */ alone?: boolean }) {
+  const { bottom } = useSafeAreaInsets();
   return <View style={x.page}>{header}<ScrollView style={x.flex} keyboardShouldPersistTaps="handled" refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.refresh} colors={[color.primary]} /> : undefined} scrollEventThrottle={200} onScroll={onEnd ? ({ nativeEvent: e }) => { if (e.layoutMeasurement.height + e.contentOffset.y > e.contentSize.height - 300) onEnd(); } : undefined}>
-    <View style={[x.abs, { top: 0, left: 0, right: 0, height: cover, backgroundColor: color.header }]} /><View style={[x.limit, { paddingHorizontal: 10, paddingBottom: PAD, gap: 12 }, style]}>{children}</View></ScrollView>{footer}</View>;
+    <View style={[x.abs, { top: 0, left: 0, right: 0, height: cover, backgroundColor: color.header }]} /><View style={[x.limit, { paddingHorizontal: 10, paddingBottom: PAD + (alone && !footer ? bottom : 0), gap: 12 }, style]}>{children}</View></ScrollView>{footer}</View>;
 }
 /** Large page title in the green top. */
 export const TopTitle = ({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) => <Header green back={false} v="t23" title={title} sub={sub} right={right} />;
 /** White sheet with round corners under a green header, for forms. */
 export const GreenForm = ({ title, children, footer, right }: { title: string; children: ReactNode; footer?: ReactNode; right?: ReactNode }) => {
-  const { bottom } = useSafeAreaInsets();
-  return <View style={x.page}><Header green title={title} right={right} /><View style={[x.abs, { top: 0, left: 0, right: 0, height: 130, backgroundColor: color.header, zIndex: -1 }]} /><View style={[x.flex, { backgroundColor: color.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' }]}><Screen style={{ padding: 20, gap: 14 }} footer={footer} safeBottom>{children}</Screen>{!footer ? <View style={{ height: bottom }} /> : null}</View></View>;
+  const { bottom } = useSafeAreaInsets(), [above, setAbove] = useState(0);
+  return <View style={x.page}><View onLayout={(e) => setAbove(e.nativeEvent.layout.height)}><Header green title={title} right={right} /></View><View style={[x.abs, { top: 0, left: 0, right: 0, height: 130, backgroundColor: color.header, zIndex: -1 }]} /><View style={[x.flex, { backgroundColor: color.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' }]}><Screen header={null} above={above} style={{ padding: 20, gap: 14 }} footer={footer}>{children}</Screen>{!footer ? <View style={{ height: bottom }} /> : null}</View></View>;
 };
 export const NoOutlet = ({ d }: { d: { data?: any[] } }) => d.data ? <Screen><Empty icon="store-off-outline" title="No restaurant is linked to this number" body="Burpsly adds new restaurants. Please contact support." action="Contact Support" onAction={() => nav.navigate('NewTicket', { subject: t('New restaurant') })} /><Tap label="Log Out" onPress={logout} style={x.center}><Txt v="bodyM" c="error">Log Out</Txt></Tap></Screen> : <Loader />;
 

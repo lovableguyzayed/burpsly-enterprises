@@ -2,6 +2,7 @@ import { askReason, Badge, Bar, Btn, call, Card, Chip, color, dateTime, Empty, F
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allCount, Bill, CodeCard, count, HEADLINE, isOpen, liveParts, METHOD, needLogin, OrderTop, PART, PartnerCard, PartRow, reorder, restaurantsText, signedIn, STATUS, TABS, Timeline, Together } from './parts';
 
 const STAR_WORDS = ['Very Bad', 'Bad', 'Okay', 'Good', 'Excellent'];
@@ -51,9 +52,9 @@ export function OrdersTab() {
 
 // ---------- after placing ----------
 export function OrderPlaced() {
-  const { id } = useRoute<any>().params, d = useOrder(id), o = d.data;
+  const { id } = useRoute<any>().params, d = useOrder(id), o = d.data, { top } = useSafeAreaInsets();
   const toDetails = () => nav.navigate('OrderDetails', { id });
-  return <View style={x.flex}><Screen safeBottom={false} style={{ paddingTop: 52 }} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => <>
+  return <View style={x.flex}><Screen safeBottom={false} style={{ paddingTop: Math.max(52 - top, 12) }} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }}><Bar /><Load from={d}>{() => <>
     <View style={[x.row, x.g16]}><Round icon={o.status === 'cancelled' ? 'close-thick' : 'check'} size={54} iconSize={34} c={o.status === 'cancelled' ? 'error' : 'primary'} bg={o.status === 'cancelled' ? 'pinkSoft' : 'tint'} /><View style={x.flex}><Txt v="h2">{o.status === 'cancelled' ? 'Order cancelled' : 'Order Placed!'}</Txt><Txt c="text2">{o.status === 'cancelled' ? o.cancelReason : 'Thank you! Your order has been placed successfully.'}</Txt></View></View>
     <Card tone="tintSoft" pad={12} onPress={toDetails} style={[x.row, x.g12]}><Icon name="shopping-outline" size={24} c="primary" /><View style={x.flex}><Txt v="bodyM">{t('Order ID: #{no}', { no: o.customerNo })}</Txt><Txt raw v="small" c="text2">{dateTime(o.createdAt)}</Txt></View><LinkText title="View details" onPress={toDetails} /></Card>
     {o.status !== 'cancelled' ? <Card style={x.g16}><View style={[x.between, { alignItems: 'flex-start' }]}><View style={x.flex}><Txt v="sub">{HEADLINE[o.status]}</Txt>{o.eta ? <Txt c="text2">{t('Estimated delivery in')} <Txt raw v="bodyM" c="primary">{mins(o.eta)}</Txt></Txt> : null}</View>{isOpen(o) ? <View style={[x.end, x.g4]}><Chip text="LIVE" dot /><Txt v="tiny" c="primary" onPress={() => nav.navigate('Track', { id })}>Live tracking</Txt></View> : null}</View><Timeline order={o} /></Card> : null}

@@ -1,4 +1,4 @@
-import { backTo, Bar, Btn, call, Card, Check, Chip, color, copy, day, Empty, Field, Icon, Line, Load, mins, nav, PAD, phoneText, Photo, put, rs, Screen, share, showOnMap, Stars, Stepper, t, Tabs, Tap, toast, Txt, useAction, useData, Veg, weekday, x } from '@burpsly/mobile';
+import { Bar, Btn, call, Card, Check, Chip, color, copy, day, Empty, Field, Icon, Line, Load, mins, nav, PAD, phoneText, Photo, put, rs, Screen, share, showOnMap, Stars, Stepper, t, Tabs, Tap, toast, Txt, useAction, useClock, useData, Veg, weekday, x } from '@burpsly/mobile';
 import { useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
@@ -12,7 +12,7 @@ export const shortCount = (n: number) => (n >= 1000 ? `${Math.floor(n / 100) / 1
 const CartBelow = ({ cart }: { cart: any }) => { const { bottom } = useSafeAreaInsets(); return <View pointerEvents="box-none" style={[x.abs, x.limit, { left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: Math.max(bottom, 12), marginHorizontal: 'auto' }]}><CartBar cart={cart} /></View>; };
 
 export function Restaurant() {
-  const { id } = useRoute<any>().params, c = choice.use(), { top } = useSafeAreaInsets(), { width } = useWindowDimensions();
+  const { id } = useRoute<any>().params, c = choice.use(), { top, bottom } = useSafeAreaInsets(), { width } = useWindowDimensions();
   const d = useData(`/restaurants/${id}?${nearQuery(c.address)}`), cart = useCart();
   const [tab, setTab] = useState('menu'), [vegOnly, setVeg] = useState(false);
   const { busy, run } = useAction();
@@ -21,9 +21,9 @@ export function Restaurant() {
   const like = () => { if (needLogin()) run('like', async () => { d.setData({ ...r, favorite: !r.favorite }); try { await put('/favorites', { restaurantId: r.id, on: !r.favorite }); } catch (e) { d.setData(r); throw e; } }); };
   const row = (i: any, last: boolean) => <Tap key={i.id} label={i.name} onPress={() => nav.navigate('Item', { id: i.id })} style={[x.row, x.g12, { paddingVertical: 12, alignItems: 'stretch' }, !last && x.bb]}><Photo src={i.photos[0]} name={i.name} w={76} h={68} />
     <View style={[x.flex, x.g2]}><Txt raw v="bodyB">{i.name}</Txt><Txt raw v="small" c="text2" n={2} style={{ maxWidth: 200 }}>{i.description}</Txt><Txt raw v="bodyB" c="primary">{rs(i.price)}</Txt></View><View style={[x.end, { justifyContent: 'space-between', gap: 8 }]}><Veg veg={i.is_veg} /><Btn small kind="line" title="ADD" busy={busy === `i${i.id}`} disabled={!r.open_now} onPress={() => add(i)} style={{ minWidth: 54, minHeight: 30, borderColor: color.primary }} /></View></Tap>;
-  const h = Math.min(width, 900) * 0.36 + top * 0.4;
-  return <View style={x.page}><Bar light /><Load from={d}>{() => { const list = r.items.filter((i: any) => !vegOnly || i.is_veg), best = list.filter((i: any) => r.bestsellers.includes(i.id)); return <>
-    <ScrollView contentContainerStyle={{ paddingBottom: 100 }}><Photo src={r.cover} name={r.name} w="100%" h={h} r={0} />
+  const h = Math.min(width, 900) * 0.36 + top * 0.4, clock = useClock(h - 18);
+  return <View style={x.page}><Load from={d}>{() => { const list = r.items.filter((i: any) => !vegOnly || i.is_veg), best = list.filter((i: any) => r.bestsellers.includes(i.id)); return <>
+    <ScrollView scrollEventThrottle={16} onScroll={clock.scroll} contentContainerStyle={{ paddingBottom: 100 + bottom }}><Photo src={r.cover} name={r.name} w="100%" h={h} r={0} />
       <View style={{ backgroundColor: color.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, marginTop: -18 }}><View style={[x.limit, { padding: PAD, gap: 12 }]}>
         <View style={[x.top, x.g12]}><Photo src={r.logo} name={r.name} w={58} r={9} /><View style={[x.flex, x.g4]}><Txt raw v="h2">{r.name}</Txt><View style={[x.row, x.g4]}><Icon name="star" size={15} style={{ color: color.star }} /><Txt raw c="text2">{`${r.rating?.toFixed(1) ?? t('New')}  •  ${mins(r.eta)}${r.distance_km != null ? `  •  ${r.distance_km} km` : ''}`}</Txt></View><Txt raw c="text2">{r.cuisines.join(', ')}</Txt>{r.free_above != null ? <Txt c="primary">{t('Free delivery on orders above {amount}', { amount: rs(r.free_above) })}</Txt> : null}</View></View>
         {!r.open_now ? <Card tone="creamSoft"><Txt v="bodyM" c="orangeDeep">This restaurant is closed now. You can look at the menu.</Txt></Card> : !r.delivers ? <Card tone="creamSoft"><Txt v="bodyM" c="orangeDeep">This restaurant does not deliver to your address.</Txt></Card> : null}
@@ -32,9 +32,9 @@ export function Restaurant() {
         {tab === 'menu' ? <><Tap role="checkbox" checked={vegOnly} label="Veg only" onPress={() => setVeg(!vegOnly)} style={[x.row, x.g8, { alignSelf: 'flex-end', marginBottom: -30, zIndex: 2 }]}><Check on={vegOnly} size={16} /><Txt v="small">Veg only</Txt></Tap>
           {r.categories.map((k: any) => { const l = list.filter((i: any) => i.category_id === k.id); return l.length ? <View key={k.id}><Txt v="bodyB">{k.name}</Txt>{l.map((i: any, n: number) => row(i, n === l.length - 1))}</View> : null; })}
           {best.length ? <View><Txt v="bodyB">Bestsellers</Txt>{best.map((i: any, n: number) => row(i, n === best.length - 1))}</View> : null}{!list.length ? <Empty icon="silverware" title="No items to show" /> : null}</> : tab === 'reviews' ? <Reviews id={r.id} /> : <Info r={r} />}
-      </View></View></ScrollView>
+      </View></View></ScrollView>{clock.strip}
     <View pointerEvents="box-none" style={[x.abs, x.between, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><FloatBtn icon={r.favorite ? 'heart' : 'heart-outline'} on={r.favorite} label="Favorite" onPress={like} /></View><CartBelow cart={cart.data} /></>; }}</Load>
-    {!r ? <View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View> : null}</View>;
+    {!r ? <><Bar /><View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View></> : null}</View>;
 }
 function Reviews({ id }: { id: number }) {
   const d = useData(`/restaurants/${id}/reviews`);
@@ -50,17 +50,17 @@ export function Item() {
   const d = useData(`/items/${id}`), cart = useCart();
   const [chosen, setChosen] = useState<number[] | null>(null), [shut, setShut] = useState<number[]>([]), [note, setNote] = useState(''), [qty, setQty] = useState(1), [page, setPage] = useState(0), [missing, setMissing] = useState<number | null>(null);
   const { busy, run } = useAction();
-  const i = d.data;
-  if (!i) return <Screen style={{ paddingTop: top + 60 }}><Load from={d}>{() => null}</Load><View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View></Screen>;
+  const i = d.data, h = Math.min(width * 0.58, 420), clock = useClock(h - 30);
+  if (!i) return <Screen style={{ paddingTop: 60 }}><Bar /><Load from={d}>{() => null}</Load><View style={[x.abs, { top: top + 8, left: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /></View></Screen>;
   // Like the design, the first choice of a required group is already selected.
   const picked = chosen ?? i.groups.filter((g: any) => g.required && !g.multiple && g.options.length).map((g: any) => g.options[0].id);
   const price = i.price + i.groups.flatMap((g: any) => g.options).filter((o: any) => picked.includes(o.id)).reduce((n: number, o: any) => n + o.price, 0);
   const toggle = (g: any, o: number) => { setMissing(null); const others = g.multiple ? picked : picked.filter((p: number) => !g.options.some((y: any) => y.id === p)); setChosen(picked.includes(o) ? (g.required && !g.multiple ? picked : picked.filter((p: number) => p !== o)) : [...others, o]); };
   const add = () => { const g = i.groups.find((y: any) => y.required && !y.options.some((o: any) => picked.includes(o.id))); if (g) { setMissing(g.id); setShut(shut.filter((s) => s !== g.id)); return toast(t('Please select: {name}', { name: g.name }), 'error'); } if (needLogin('Please sign in to order')) run('add', async () => { cart.setData(await cartApi.add({ itemId: i.id, qty, optionIds: picked, note: note.trim() })); toast(t('{name} added', { name: i.name })); back(); }); };
   const like = () => { if (needLogin()) run('like', async () => { d.setData({ ...i, favorite: !i.favorite }); try { await put('/favorites', { itemId: i.id, on: !i.favorite }); } catch (e) { d.setData(i); throw e; } }); };
-  const h = Math.min(width * 0.58, 420), can = i.active && i.open_now;
-  return <View style={x.page}><Bar light />
-    <Screen style={{ padding: 0, maxWidth: undefined }} footer={<View style={[x.row, x.g16]}><Stepper big value={qty} min={1} onChange={setQty} /><Tap label="Add to Cart" disabled={!can || busy === 'add'} onPress={add} style={[x.row, x.flex, { backgroundColor: color.cta, borderRadius: 10, minHeight: 50, paddingHorizontal: 14, opacity: can && busy !== 'add' ? 1 : 0.5 }]}><Txt v="bigB" c="white" style={[x.flex, x.textC]}>{can ? 'Add to Cart' : i.active ? 'Closed now' : 'Not available'}</Txt><View style={{ width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.4)', marginRight: 14 }} /><Txt raw v="bigB" c="white">{rs(price * qty)}</Txt></Tap></View>}>
+  const can = i.active && i.open_now;
+  return <View style={x.page}>
+    <Screen header={null} onScroll={clock.scroll} style={{ padding: 0, maxWidth: undefined }} footer={<View style={[x.row, x.g16]}><Stepper big value={qty} min={1} onChange={setQty} /><Tap label="Add to Cart" disabled={!can || busy === 'add'} onPress={add} style={[x.row, x.flex, { backgroundColor: color.cta, borderRadius: 10, minHeight: 50, paddingHorizontal: 14, opacity: can && busy !== 'add' ? 1 : 0.5 }]}><Txt v="bigB" c="white" style={[x.flex, x.textC]}>{can ? 'Add to Cart' : i.active ? 'Closed now' : 'Not available'}</Txt><View style={{ width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.4)', marginRight: 14 }} /><Txt raw v="bigB" c="white">{rs(price * qty)}</Txt></Tap></View>}>
       <View><ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={50} onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>{(i.photos.length ? i.photos : [null]).map((p: string, n: number) => <Photo key={n} src={p} name={i.name} w={width as any} h={h} r={0} />)}</ScrollView>{i.photos.length > 1 ? <View style={[x.abs, x.row, x.center, x.g8, { bottom: 32, left: 0, right: 0 }]}>{i.photos.map((_: any, n: number) => <View key={n} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: n === page ? '#fff' : 'rgba(255,255,255,0.35)' }} />)}</View> : null}</View>
       <View style={[x.limit, { backgroundColor: color.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, marginTop: -30, padding: PAD, paddingTop: 20, gap: 12 }]}>
         <View style={x.g6}><View style={[x.row, x.g10]}><Veg veg={i.is_veg} size={18} /><Txt raw v="h2" style={x.flex}>{i.name}</Txt></View>{i.description ? <Txt raw c="text2" style={{ maxWidth: 300 }}>{i.description}</Txt> : null}
@@ -71,6 +71,6 @@ export function Item() {
           {open ? g.options.map((o: any) => { const on = picked.includes(o.id); return <Tap key={o.id} role={g.multiple ? 'checkbox' : 'radio'} checked={on} label={o.name} onPress={() => toggle(g, o.id)} style={[x.row, x.g10, { paddingVertical: 3 }]}><Check radio={!g.multiple} on={on} /><Txt raw style={x.flex}>{o.name}</Txt><Txt raw c="primary">{rs(o.price)}</Txt></Tap>; }) : null}</View>; })}
         <View style={x.g8}><View style={[x.row, x.g10]}><Txt v="bodyB">Special Instructions</Txt><Chip text="Optional" /></View><Field value={note} onChangeText={setNote} count={150} placeholder="Add instructions (e.g., no onions, less spicy...)" /></View>
         <Tap label={i.restaurant_name} onPress={() => nav.navigate('Restaurant', { id: i.restaurant_id })}><Txt v="small" c="primary">{t('From {name}', { name: i.restaurant_name })}</Txt></Tap>
-      </View></Screen>
+      </View></Screen>{clock.strip}
     <View pointerEvents="box-none" style={[x.abs, x.row, x.g10, { top: top + 8, left: 16, right: 16 }]}><FloatBtn icon="arrow-left" label="Back" onPress={back} /><View style={x.flex} /><FloatBtn icon="export-variant" label="Share" onPress={() => share(t('{item} from {name} on Burpsly: {price}', { item: i.name, name: i.restaurant_name, price: rs(i.price) }))} /><FloatBtn icon={i.favorite ? 'heart' : 'heart-outline'} on={i.favorite} label="Favorite" onPress={like} /></View></View>;
 }

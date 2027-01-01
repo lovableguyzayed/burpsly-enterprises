@@ -1,9 +1,10 @@
 import Icons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
-  type ImageSourcePropType, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  type ImageSourcePropType, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -26,11 +27,11 @@ export const Pic = ({ name, w, h, style }: { name: string; w: number | `${number
 export type IconName = string;
 export const Icon = ({ name, size = 20, c = 'text', style }: { name: IconName; size?: number; c?: Color; style?: StyleProp<TextStyle> }) => <Icons name={name as any} size={size} color={color[c]} style={style} />;
 
-type TxtProps = { v?: Variant; c?: Color; n?: number; children: ReactNode; style?: StyleProp<TextStyle>; onPress?: () => void; raw?: boolean; testID?: string };
+type TxtProps = { v?: Variant; c?: Color; n?: number; /** One word in a narrow place: a phone makes it smaller and does not break it. */ fit?: boolean; children: ReactNode; style?: StyleProp<TextStyle>; onPress?: () => void; raw?: boolean; testID?: string };
 /** Text. A plain English string is translated by itself; use raw for names people typed. */
-export function Txt({ v = 'body', c = 'text', n, children, style, onPress, raw, testID }: TxtProps) {
+export function Txt({ v = 'body', c = 'text', n, fit, children, style, onPress, raw, testID }: TxtProps) {
   language.use();
-  return <Text testID={testID} style={[type[v], { color: color[c] }, style]} numberOfLines={n} onPress={onPress} maxFontSizeMultiplier={1.3} accessibilityRole={onPress ? 'link' : undefined} suppressHighlighting>{typeof children === 'string' && !raw ? t(children) : children}</Text>;
+  return <Text testID={testID} style={[type[v], { color: color[c] }, style]} {...(fit && Platform.OS !== 'web' ? { numberOfLines: 1, adjustsFontSizeToFit: true } : { numberOfLines: n })} onPress={onPress} maxFontSizeMultiplier={1.3} accessibilityRole={onPress ? 'link' : undefined} suppressHighlighting>{typeof children === 'string' && !raw ? t(children) : children}</Text>;
 }
 
 /** An amount that never breaks and is never cut: in a narrow place a long one gets smaller letters. */
@@ -86,8 +87,14 @@ export function Skel({ w = '100%', h = 16, r = 7, style }: { w?: number | `${num
   }, []);
   return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: '#E6ECE9', opacity: a }, style]} />;
 }
+/** Space for the phone's own buttons at the bottom. An open keyboard lies over them, so then nothing is kept free and a small phone shows more of the form. */
+function useBottom() {
+  const { bottom } = useSafeAreaInsets(), [typing, setTyping] = useState(false);
+  useEffect(() => { const on = [Keyboard.addListener('keyboardDidShow', () => setTyping(true)), Keyboard.addListener('keyboardDidHide', () => setTyping(false))]; return () => on.forEach((s) => s.remove()); }, []);
+  return typing ? 0 : bottom;
+}
 /** Buttons that stay at the bottom of the page. */
-export const Stick = ({ children }: { children: ReactNode }) => { const { bottom } = useSafeAreaInsets(); return <View style={{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.edge, paddingTop: 12, paddingBottom: Math.max(bottom, 12) }}><View style={[x.limit, x.row, x.g10, { paddingHorizontal: 14 }]}>{children}</View></View>; };
+export const Stick = ({ children }: { children: ReactNode }) => { const bottom = useBottom(); return <View style={{ backgroundColor: color.white, borderTopWidth: 1, borderColor: color.edge, paddingTop: 12, paddingBottom: Math.max(bottom, 12) }}><View style={[x.limit, x.row, x.g10, { paddingHorizontal: 14 }]}>{children}</View></View>; };
 export const Line = ({ dashed, style }: { dashed?: boolean; style?: StyleProp<ViewStyle> }) => <View style={[{ height: 0, borderTopWidth: 1, borderColor: dashed ? '#D5DBD8' : color.line, borderStyle: dashed ? 'dashed' : 'solid' }, style]} />;
 export const Chip = ({ text, c = 'primary', bg = 'tint', dot, icon, style }: { text: string; c?: Color; bg?: Color; dot?: boolean; icon?: IconName; style?: StyleProp<ViewStyle> }) => (
   <View style={[x.row, { gap: 4, alignSelf: 'flex-start', backgroundColor: color[bg], borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }, style]}>
@@ -136,6 +143,20 @@ export const Stepper = ({ value, onChange, min = 0, max = 20, big, busy }: { val
 };
 
 // ---------- form fields ----------
+/** Text input whose keyboard opens in every place. Android opens none for a field that got the focus before its page or sheet stood, and Android 7 none for a tap into a field that still has the focus. */
+export const Input = React.forwardRef<any, TextInputProps>((p, ref) => {
+  const own = useRef<any>(null);
+  useImperativeHandle(ref, () => own.current);
+  const wake = () => { if (Platform.OS === 'android' && own.current?.isFocused() && !Keyboard.isVisible()) { own.current.blur(); own.current.focus(); } };
+  useEffect(() => {
+    if (!p.autoFocus || Platform.OS !== 'android') return;
+    let looks = 0, open = 0;
+    // Open once is not enough: that can be the keyboard of the page before, which is just closing.
+    const id = setInterval(() => { if (Keyboard.isVisible()) open++; else { open = 0; wake(); } if (open > 1 || ++looks > 5) clearInterval(id); }, 500);
+    return () => clearInterval(id);
+  }, []);
+  return <TextInput ref={own} onPressIn={wake} {...p} />;
+});
 type FieldProps = TextInputProps & { label?: string; error?: string | null; icon?: IconName; hint?: string; required?: boolean; left?: ReactNode; right?: ReactNode; count?: number; box?: StyleProp<ViewStyle> };
 /** No line height here, not even undefined: Android turns that into 0 and the typed text becomes invisible. */
 const { lineHeight: _unused, ...inputText } = StyleSheet.flatten(type.body)!;
@@ -147,7 +168,7 @@ export const Field = React.forwardRef<any, FieldProps>(({ label, error, icon, hi
       {label ? <Txt v="bodyM">{t(label)}{required ? <Text style={{ color: color.error }}> *</Text> : null}</Txt> : null}
       <View style={[multiline ? x.top : x.row, { borderWidth: 1, borderColor: error ? color.error : focus ? color.primary : color.border, borderRadius: 10, backgroundColor: color.white, paddingHorizontal: 12, gap: 10, minHeight: multiline ? 84 : 48 }]}>
         {left}{icon ? <Icon name={icon} size={20} c="text2" style={multiline ? x.mt12 : undefined} /> : null}
-        <TextInput ref={ref} placeholder={placeholder ? t(placeholder) : undefined} placeholderTextColor={color.text3} multiline={multiline} maxLength={count ?? p.maxLength} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={label ? t(label) : placeholder ? t(placeholder) : undefined} maxFontSizeMultiplier={1.3}
+        <Input ref={ref} placeholder={placeholder ? t(placeholder) : undefined} placeholderTextColor={color.text3} multiline={multiline} maxLength={count ?? p.maxLength} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={label ? t(label) : placeholder ? t(placeholder) : undefined} maxFontSizeMultiplier={1.3}
           style={[inputText, { flex: 1, minWidth: 0, color: color.text, paddingVertical: multiline ? 12 : 8, textAlignVertical: multiline ? 'top' : 'center' }, multiline && { minHeight: 82 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), style]} {...p} />
         {count ? <Txt v="small" c="text3" style={multiline ? { alignSelf: 'flex-end', paddingBottom: 8 } : undefined}>{`${(p.value ?? '').length}/${count}`}</Txt> : null}{right}
       </View>
@@ -159,7 +180,7 @@ export const SearchBox = ({ value, onChange, placeholder, autoFocus, onSubmit, s
   <Field box={style} icon="magnify" value={value} onChangeText={onChange} placeholder={placeholder} autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={onSubmit} maxLength={60} right={value ? <Tap label="Clear" onPress={() => onChange('')}><Icon name="close-circle" size={18} c="text3" /></Tap> : null} />
 );
 /** OTP boxes over one hidden input, so SMS autofill and paste work. */
-export function Otp({ length, value, onChange, error, dark, small, ring }: { length: number; value: string; onChange: (s: string) => void; error?: boolean; dark?: boolean; /** Small boxes inside a page: no automatic focus. */ small?: boolean; /** The next box has a light ring, as in the approved design. */ ring?: boolean }) {
+export function Otp({ length, value, onChange, onDone, error, dark, small, ring }: { length: number; value: string; onChange: (s: string) => void; /** The tick or Enter on the keyboard, when all digits are there. */ onDone?: () => void; error?: boolean; dark?: boolean; /** Small boxes inside a page: no automatic focus. */ small?: boolean; /** The next box has a light ring, as in the approved design. */ ring?: boolean }) {
   const ref = useRef<any>(null);
   const [focus, setFocus] = useState(false);
   return (
@@ -167,31 +188,42 @@ export function Otp({ length, value, onChange, error, dark, small, ring }: { len
       {Array.from({ length }, (_, i) => (
         <View key={i} style={[x.center, { flex: 1, maxWidth: length > 4 ? 54 : 74, height: small ? 32 : length > 4 ? 58 : 66, borderRadius: small ? 6 : 10, borderWidth: focus && i === Math.min(value.length, length - 1) ? 1.8 : 1.2, borderColor: error ? color.error : focus && i === Math.min(value.length, length - 1) ? color.primary : dark ? color.darkLine : color.border, backgroundColor: dark ? color.darkCard : color.white }, ring && { maxWidth: 52, borderRadius: 12, borderWidth: 1.5 }, ring && focus && !error && i === Math.min(value.length, length - 1) && { boxShadow: `0 0 0 3px ${color.fresh}` }]}><Txt raw v={small ? 'sub' : ring ? 't25' : 'h1'} c={dark ? 'white' : 'text'}>{value[i] ?? ''}</Txt></View>
       ))}
-      <TextInput ref={ref} value={value} onChangeText={(s) => onChange(s.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={length} autoFocus={!small} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Enter OTP')} caretHidden
+      <Input ref={ref} value={value} onChangeText={(s) => onChange(s.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={length} autoFocus={!small} onSubmitEditing={() => { if (value.length === length) onDone?.(); }} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Enter OTP')} caretHidden
         style={[StyleSheet.absoluteFill, { opacity: 0.011, fontSize: 1 }]} />
     </Pressable>
   );
 }
 
 // ---------- page parts ----------
+/** Colour of the phone's own clock and battery. The pages below and the other tabs stay loaded, so the page in front has to ask for its colour again each time it comes back. */
+export function Bar({ light }: { light?: boolean }) {
+  const [n, again] = useState(0);
+  useFocusEffect(useCallback(() => again((k) => k + 1), []));
+  return <StatusBar key={n} style={light ? 'light' : 'dark'} />;
+}
+/** For a page that begins with a photo under the phone's clock. When the photo has scrolled away, a strip in the page colour keeps the clock readable. Write `strip` after the scrolling part. */
+export function useClock(photo: number) {
+  const { top } = useSafeAreaInsets(), [past, setPast] = useState(false);
+  return { scroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => setPast(e.nativeEvent.contentOffset.y > photo - top), strip: <><Bar light={!past} />{past ? <View style={[x.abs, { top: 0, left: 0, right: 0, height: top, backgroundColor: color.bg }]} /> : null}</> };
+}
 export const BackBtn = ({ c = 'text', onPress }: { c?: Color; onPress?: () => void }) => { const nav = useNavigation<any>(); return <Tap label="Back" onPress={onPress ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Tabs' }] })))} style={{ paddingVertical: 6, paddingRight: 6 }}><Icon name="arrow-left" size={25} c={c} /></Tap>; };
 export const Header = ({ title, right, back = true, onBack, sub, green, v, tall }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void; sub?: string; green?: boolean; v?: Variant; /** Height in the approved designs, instead of 56. */ tall?: number }) => {
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><View style={[x.row, x.limit, { minHeight: tall ?? 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
+  return <View style={{ paddingTop: top, backgroundColor: green ? color.header : color.bg }}><Bar light={green} /><View style={[x.row, x.limit, { minHeight: tall ?? 56, paddingHorizontal: PAD, gap: 14, paddingVertical: 8 }]}>
     {back ? <BackBtn c={green ? 'white' : 'text'} onPress={onBack} /> : null}<View style={x.flex}><Txt v={v ?? (back ? 'title' : 'h2')} c={green ? 'white' : 'text'} n={2}>{title}</Txt>{sub ? <Txt v="small" c={green ? 'white' : 'text2'}>{sub}</Txt> : null}</View>{right}
   </View></View>;
 };
-type ScreenProps = { children: ReactNode; header?: ReactNode; footer?: ReactNode; /** Buttons in the white bar of the approved designs. */ stick?: ReactNode; refresh?: { refreshing: boolean; onRefresh: () => void }; style?: StyleProp<ViewStyle>; bg?: Color; fixed?: boolean; safeBottom?: boolean; under?: ReactNode; onEnd?: () => void };
-/** Page with an optional fixed header and footer. Content is centred and limited on wide screens. */
-export function Screen({ children, header, footer, stick, refresh, style, bg = 'bg', fixed, safeBottom = true, under, onEnd }: ScreenProps) {
-  const { bottom } = useSafeAreaInsets();
+type ScreenProps = { children: ReactNode; /** null: the page starts under the phone's clock, for a photo, or it stands inside another page. */ header?: ReactNode; /** Height of what stands above it in that page, so that the keyboard covers nothing. */ above?: number; footer?: ReactNode; /** Buttons in the white bar of the approved designs. */ stick?: ReactNode; refresh?: { refreshing: boolean; onRefresh: () => void }; style?: StyleProp<ViewStyle>; bg?: Color; fixed?: boolean; safeBottom?: boolean; under?: ReactNode; onEnd?: () => void; onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void };
+/** Page with an optional fixed header and footer. Content is centred and limited on wide screens. The space of the phone's own buttons comes on top of any paddingBottom, and without a header nothing scrolls behind the phone's clock. */
+export function Screen({ children, header, footer, stick, refresh, style, bg = 'bg', fixed, safeBottom = true, under, above, onEnd, onScroll }: ScreenProps) {
+  const { top } = useSafeAreaInsets(), bottom = useBottom(), end = Number(StyleSheet.flatten(style)?.paddingBottom ?? PAD) + (footer || stick || !safeBottom ? 0 : bottom);
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color[bg] }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
-      {under}{header}
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color[bg] }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={above}>
+      {under}{header === undefined ? <View style={{ height: top }} /> : header}
       {fixed ? <View style={[x.flex, x.limit, style]}>{children}</View> : (
         <ScrollView style={x.flex} keyboardShouldPersistTaps="handled" refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} colors={[color.primary]} tintColor={color.primary} /> : undefined}
-          scrollEventThrottle={200} onScroll={onEnd ? ({ nativeEvent: e }) => { if (e.layoutMeasurement.height + e.contentOffset.y > e.contentSize.height - 300) onEnd(); } : undefined}
-          contentContainerStyle={[x.limit, { padding: PAD, gap: 12, paddingBottom: PAD + (footer || stick || !safeBottom ? 0 : bottom) }, style]}>{children}</ScrollView>
+          scrollEventThrottle={onScroll ? 16 : 200} onScroll={onScroll ?? (onEnd ? ({ nativeEvent: e }) => { if (e.layoutMeasurement.height + e.contentOffset.y > e.contentSize.height - 300) onEnd(); } : undefined)}
+          contentContainerStyle={[x.limit, { padding: PAD, gap: 12 }, style, { paddingBottom: end }]}>{children}</ScrollView>
       )}
       {stick ? <Stick>{stick}</Stick> : null}
       {footer ? <View style={{ backgroundColor: color[bg] }}><View style={[x.limit, { paddingHorizontal: PAD, paddingTop: 10, paddingBottom: Math.max(bottom, 12), gap: 8 }]}>{footer}</View></View> : null}
@@ -230,12 +262,12 @@ function ToastLine() {
 }
 /** Panel from the bottom of the screen. */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
-  const { bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets(), bottom = useBottom();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', paddingTop: top + 8 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: color.overlay }]} onPress={onClose} accessibilityLabel={t('Close')} />
-        <View style={[x.limit, { backgroundColor: color.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '86%', paddingBottom: Math.max(bottom, 14) }]}>
+        <View style={[x.limit, { backgroundColor: color.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '86%', flexShrink: 1, paddingBottom: Math.max(bottom, 14) }]}>
           <View style={[x.between, x.g12, { padding: 16 }]}><Txt v="title" style={x.flex}>{title}</Txt><Tap label="Close" onPress={onClose}><Icon name="close" size={24} /></Tap></View>
           <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 12 }}>{children}</ScrollView>
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>{footer}</View> : null}
@@ -253,17 +285,17 @@ export const PickSheet = <T,>({ open, onClose, title, options, value, onPick }: 
 export function Overlays() {
   const { ask, n, done } = askStore.use();
   const [reason, setReason] = useState<string | null>(null);
-  const [other, setOther] = useState('');
+  const [other, setOther] = useState(''), { top } = useSafeAreaInsets();
   useEffect(() => { setReason(null); setOther(''); }, [ask]);
   const text = reason === 'Other' ? other.trim() : reason ? t(reason) : '';
   return (
     <>
       <Modal key={n} visible={Boolean(ask)} transparent animationType="fade" onRequestClose={() => done?.(null)} statusBarTranslucent navigationBarTranslucent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={[x.center, { flex: 1, backgroundColor: color.overlay, padding: 24 }]}>
-          {ask ? <View style={{ backgroundColor: color.white, borderRadius: 18, padding: 20, width: '100%', maxWidth: 400, gap: 12 }} accessibilityViewIsModal>
-            <Txt v="title">{ask.title}</Txt>{ask.body ? <Txt c="text2">{ask.body}</Txt> : null}
+        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={[x.center, { flex: 1, backgroundColor: color.overlay, padding: 24, paddingTop: Math.max(top, 24) }]}>
+          {ask ? <View style={{ backgroundColor: color.white, borderRadius: 18, padding: 20, width: '100%', maxWidth: 400, gap: 12, flexShrink: 1 }} accessibilityViewIsModal>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}><Txt v="title">{ask.title}</Txt>{ask.body ? <Txt c="text2">{ask.body}</Txt> : null}
             {ask.reasons?.map((r) => <Tap key={r} role="radio" checked={reason === r} label={r} onPress={() => setReason(r)} style={[x.row, x.g10, { paddingVertical: 5 }]}><Check radio on={reason === r} /><Txt style={x.flex}>{r}</Txt></Tap>)}
-            {reason === 'Other' ? <Field value={other} onChangeText={setOther} placeholder="Write the reason" count={200} multiline autoFocus /> : null}
+            {reason === 'Other' ? <Field value={other} onChangeText={setOther} placeholder="Write the reason" count={200} multiline autoFocus /> : null}</ScrollView>
             <View style={[x.row, x.g10, x.mt4]}>{ask.cancel !== '' ? <Btn title={ask.cancel ?? 'No, go back'} kind="white" onPress={() => done?.(null)} style={x.flex} /> : null}<Btn title={ask.ok ?? 'Yes'} kind={ask.danger ? 'danger' : 'fill'} disabled={Boolean(ask.reasons) && !text} onPress={() => done?.(ask.reasons ? text : true)} style={x.flex} /></View>
           </View> : null}
         </KeyboardAvoidingView>

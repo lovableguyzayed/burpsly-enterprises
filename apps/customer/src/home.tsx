@@ -2,7 +2,6 @@ import { Badge, Bar, Bell, Box, Btn, Card, Check, color, copy, day, del, Empty, 
 import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { choice, nearQuery, needLogin, reorder, WithCart } from './parts';
 
 // ---------- offers ----------
@@ -51,12 +50,12 @@ const Place = ({ r, offer }: { r: any; offer?: any }) => { const l = offer && of
 const CATS: [string, string, string][] = [['Popular', 'catPopular', 'Popular'], ['Top Rated', 'catTop', 'Top Rated'], ['Pure Veg', 'catVeg', 'Pure Veg'], ['Biryani', 'catBiryani', 'Biryani'], ['Pizza', 'catPizza', 'Pizza'], ['Burger', 'catBurger', 'Burger'], ['Desserts', 'catDesserts', 'Desserts']];
 const Head = ({ title, onPress }: { title: string; onPress: () => void }) => <View style={[x.between, x.g10, x.mt8]}><Txt v="t17" style={x.flex}>{title}</Txt><LinkText icon={null} v="bodyB" title="View all" onPress={onPress} /></View>;
 export function HomeTab() {
-  const { token, user } = session.use(), c = choice.use(), { top } = useSafeAreaInsets(), { width } = useWindowDimensions(), hi = language.use() === 'hi';
+  const { token, user } = session.use(), c = choice.use(), { width } = useWindowDimensions(), hi = language.use() === 'hi';
   const d = useData(`/home?${nearQuery(c.address)}${token ? '' : '&guest=1'}`, { live: ['order'] }), h = d.data, w = Math.min(width, MAX_WIDTH) - 28;
   const { busy, run } = useAction(), points = h?.user?.points ?? user?.points ?? 0;
   useEffect(() => { if (h) unread.set(h.unread); }, [h]);
-  if (!h && !d.error) return <Screen safeBottom={false} style={{ padding: 14, paddingTop: top + 18, gap: 14 }}><Bar /><Skel w="60%" h={26} /><Skel h={50} /><Skel h={150} /><Skel h={84} /><Skel h={210} /></Screen>;
-  return <WithCart tab><Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ padding: 14, paddingTop: top + 18 }}><Bar />
+  if (!h && !d.error) return <Screen safeBottom={false} style={{ padding: 14, paddingTop: 18, gap: 14 }}><Bar /><Skel w="60%" h={26} /><Skel h={50} /><Skel h={150} /><Skel h={84} /><Skel h={210} /></Screen>;
+  return <WithCart tab><Screen safeBottom={false} refresh={{ refreshing: d.refreshing, onRefresh: d.refresh }} style={{ padding: 14, paddingTop: 18 }}><Bar />
     <View style={[x.between, x.g10]}><View style={x.flex}><Txt c="text2">{user?.name ? t('Hi {name}! 👋', { name: user.name.split(' ')[0] }) : 'Hi! 👋'}</Txt><Txt v="t22" style={[{ maxWidth: 230 }, hi ? null : { lineHeight: Math.round(type.t22.fontSize * 1.27) }]}>What would you like to eat today?</Txt></View>
       <View style={[x.row, x.g8]}>{token ? <><Bell /><Tap label={t('GreenPoints: {n}', { n: points })} onPress={() => nav.navigate('Points')} style={[x.row, x.g4, { backgroundColor: color.tint, borderRadius: 10, paddingHorizontal: 11, minHeight: 40 }]}><Icon name="leaf" size={18} c="primary" /><Txt raw v="t14B" c="primary">{String(points)}</Txt></Tap></> : <Btn mid title="Sign in" onPress={() => nav.navigate('Login')} />}</View></View>
     <Tap label="Search" onPress={() => openTab('Search', { focus: Date.now() })} style={[x.row, x.g10, { borderWidth: 1, borderColor: color.border, borderRadius: 12, paddingHorizontal: 14, minHeight: 50, backgroundColor: '#fff', marginTop: 2 }]}><Icon name="magnify" size={24} c="text2" /><Txt c="text2" n={1} style={x.flex}>Search food or restaurant</Txt></Tap>
