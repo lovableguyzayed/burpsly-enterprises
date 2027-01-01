@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File as PhoneFile } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { language } from './i18n';
@@ -30,8 +31,10 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 75_000); // a sleeping free server needs about a minute to wake up
   try {
     res = await fetch(`${server}/api${path}`, { method, signal: stop.signal, headers: { ...(form ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: form ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
+  } catch (e: any) {
     if (stop.signal.aborted) throw new ApiError(0, 'The server is taking too long. Please try again.', 'SLOW');
+    // No connection is a TypeError in a browser and "fetch failed" on a phone. Any other fault must not be called "no internet".
+    if (!(e instanceof TypeError) && !String(e?.message).startsWith('fetch failed')) throw e;
     online.set(false); throw new ApiError(0, 'No internet connection. Please check and try again.', 'OFFLINE'); } finally { clearTimeout(timer); }
   if (!online.get()) online.set(true);
   const data = await res.json().catch(() => undefined);
@@ -107,10 +110,15 @@ async function smaller(file: Blob): Promise<Blob> {
   } catch { return file; } // not a photo: the server says so
 }
 /** Sends a chosen photo and returns its address on the server. */
-export async function upload(photo: { uri: string; mimeType?: string; file?: Blob }, path = '/uploads') {
-  const form = new FormData(), png = photo.mimeType?.includes('png');
+export async function upload(photo: { uri: string; file?: Blob }, path = '/uploads') {
+  const form = new FormData();
   // In a browser the file itself is sent. Reading it back from its blob: address is not allowed by the server's own security rules.
   if (photo.file) form.append('file', await smaller(photo.file), 'photo');
-  else form.append('file', { uri: photo.uri, name: png ? 'photo.png' : 'photo.jpg', type: png ? 'image/png' : 'image/jpeg' } as any);
+  else {
+    // On a phone fetch needs a real file. It refuses a part like { uri, name, type }, so no photo ever left the phone.
+    const file = new PhoneFile(photo.uri);
+    if (!file.exists) throw new ApiError(0, 'This photo could not be opened. Please choose another one.');
+    form.append('file', file as Blob);
+  }
   return (await api('POST', path, form)).url as string;
 }
