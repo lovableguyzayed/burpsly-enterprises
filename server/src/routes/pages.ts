@@ -63,7 +63,7 @@ pages.get('/pay/:id', async (req, res) => {
   res.type('html').send(shell(title, `<main><h1 id="t">${lang === 'hi' ? `${amount} का ${pay}` : `${pay} ${amount}`}</h1><p id="m">${order} #${esc(p.customer_no)}</p><button id="b">${now}</button></main>
 <script nonce="${nonce}" src="https://checkout.razorpay.com/v1/checkout.js"></script><script nonce="${nonce}">
 const o=${JSON.stringify(options).replace(/</g, '\\u003c')},[received,back,checking,unsure,later,broken]=${JSON.stringify([received, back, checking, unsure, later, broken])},t=document.getElementById('t'),m=document.getElementById('m'),b=document.getElementById('b');
-o.handler=async(r)=>{b.hidden=true;m.textContent=checking;try{const x=await fetch('/api/payments/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(r)});if(!x.ok)throw 0;t.textContent=received;m.textContent=back}catch{t.textContent=unsure;m.textContent=later}};
+o.handler=async(r)=>{b.hidden=true;m.textContent=checking;try{const x=await fetch('/api/payments/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(r)});if(!x.ok)throw 0;t.textContent=received;m.textContent=back}catch(e){t.textContent=unsure;m.textContent=later}};
 const open=()=>{if(!window.Razorpay){m.textContent=broken;return}new Razorpay(o).open()};b.onclick=open;open();
 </script>`, box, `lang="${lang}"`));
 });
